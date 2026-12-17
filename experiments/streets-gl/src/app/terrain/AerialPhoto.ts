@@ -257,8 +257,15 @@ export default class AerialPhoto {
 					continue;
 				}
 
-				const real = shrink(await createImageBitmap(blob));
-				const shown = shrink(await createImageBitmap(new ImageData(pixels, TilePixels, TilePixels)));
+				// Decoded in another way than the game does, so that a fault of the browser is not taken for a fault of the picture
+				const image = new Image();
+				image.src = URL.createObjectURL(blob);
+				await image.decode();
+				const real = shrink(image);
+				URL.revokeObjectURL(image.src);
+				const whole = <CanvasRenderingContext2D>Object.assign(document.createElement('canvas'), {width: TilePixels, height: TilePixels}).getContext('2d');
+				whole.putImageData(new ImageData(pixels, TilePixels, TilePixels), 0, 0);
+				const shown = shrink(whole.canvas);
 				const difference = real.reduce((sum, value, i) => sum + Math.abs(value - shown[i]), 0) / real.length;
 				checked++;
 

@@ -61,8 +61,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
   // Loads the area now, behind this page. False = it is the one already loaded
   function load(i) {
     if (area === i) { draw(); return false; }
-    const dialog = picker.closest('dialog');
-    if (dialog) dialog.close();
+    picker.closest('#areaPick')?.close(); // in training one choice is enough; on the start page the window stays
     area = i;
     restart();
     draw();
@@ -119,6 +118,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
       onPlay(button.dataset.play);
     });
   }
+  $('.done').addEventListener('click', () => $('#setup').close());
   $('.force').addEventListener('click', () => { force = true; });
   $('.retry').addEventListener('click', () => location.reload());
   draw();

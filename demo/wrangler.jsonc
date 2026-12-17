@@ -3,5 +3,6 @@
   "name": "orientation-simulator",
   "pages_build_output_dir": "dist",
   "compatibility_date": "2026-12-01",
-  "d1_databases": [{ "binding": "DB", "database_name": "identification-simulator", "database_id": "d3664a0a-db64-44aa-b7ec-0eb76a0cc155", "migrations_dir": "migrations" }]
+  "d1_databases": [{ "binding": "DB", "database_name": "identification-simulator", "database_id": "d3664a0a-db64-44aa-b7ec-0eb76a0cc155", "migrations_dir": "migrations" }],
+  "durable_objects": { "bindings": [{ "name": "RELAY", "class_name": "Room", "script_name": "orientation-simulator-relay" }] }
 }

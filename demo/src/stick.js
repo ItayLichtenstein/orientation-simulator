@@ -1,8 +1,8 @@
 // The phone as a stick, phone side. The way it is held when the player starts is the middle; tilting it from there
 // tilts the stick. Sends its position to the
-// computer about 60 times a second over a direct link
+// computer about 60 times a second over a direct link, or 20 times a second through our server
 import './stick.css';
-import { ICE, describe } from './link.js';
+import { ICE, describe, relay } from './link.js';
 import { createTilt, FULL } from './tilt.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,7 +14,7 @@ let up = null; // where "up" is, in the phone's own axes: x to its right side, y
 let middle = null; // taken from the first measurement after the start
 const pressed = { d: 0, p: 0 };
 const held = { in: false, out: false };
-let channel = null;
+let channel = null, far = null, farAt = 0, met = false;
 
 function onTilt(e) {
   if (e.beta === null) return;
@@ -39,9 +39,9 @@ function tick(now) {
   last = now;
   const limit = (a) => Math.max(-FULL, Math.min(FULL, a)) / DEG;
   $('scope').lastElementChild.style.transform = `translate(${limit(r.side) * 7}%, ${-limit(r.front) * 7}%)`;
-  if (channel?.readyState === 'open' && channel.bufferedAmount < 2000) {
-    channel.send(JSON.stringify({ x: +r.x.toFixed(3), y: +r.y.toFixed(3), z: (held.out ? 1 : 0) - (held.in ? 1 : 0), ...pressed }));
-  }
+  const state = () => JSON.stringify({ x: +r.x.toFixed(3), y: +r.y.toFixed(3), z: (held.out ? 1 : 0) - (held.in ? 1 : 0), ...pressed });
+  if (channel?.readyState === 'open') { if (channel.bufferedAmount < 2000) channel.send(state()); }
+  else if (met && far?.readyState === 1 && far.bufferedAmount < 500 && now - farAt > 50) { farAt = now; far.send(state()); }
   requestAnimationFrame(tick);
 }
 
@@ -57,22 +57,32 @@ async function connect() {
   const response = await fetch(`/api/link?code=${encodeURIComponent(code)}&want=offer`);
   const { offer } = response.ok ? await response.json() : {};
   if (!offer) { stop('הקוד כבר לא בתוקף. במחשב, לחצו "חיבור טלפון כסטיק" וסרקו קוד חדש.', false); return; }
+  const connected = () => { met = true; $('link').textContent = 'מחובר'; $('link').classList.add('on'); };
+  const hear = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.there) connected();
+    if (m.label) $('fire').firstElementChild.textContent = m.label;
+  };
+  const closed = () => { if (met && channel?.readyState !== 'open' && far?.readyState !== 1) stop('החיבור למחשב נסגר. סרקו קוד חדש כדי לחזור.', false); };
+  far = relay(code, 'phone');
+  far.onmessage = hear;
+  far.onclose = closed;
   const peer = new RTCPeerConnection(ICE);
   peer.ondatachannel = (e) => {
     channel = e.channel;
-    channel.onopen = () => { $('link').textContent = 'מחובר'; $('link').classList.add('on'); };
-    channel.onclose = () => stop('החיבור למחשב נסגר. סרקו קוד חדש כדי לחזור.', false);
-    channel.onmessage = (m) => { $('fire').firstElementChild.textContent = JSON.parse(m.data).label; };
+    channel.onopen = connected;
+    channel.onclose = closed;
+    channel.onmessage = hear;
   };
+  setTimeout(() => { if (!met) stop('לא הצלחנו להתחבר למחשב. סרקו קוד חדש ונסו שוב.', false); }, 20000);
   await peer.setRemoteDescription(offer);
   await peer.setLocalDescription(await peer.createAnswer());
   const answer = await describe(peer);
   const sent = await fetch('/api/link', { method: 'POST', body: JSON.stringify({ code, answer }) });
   if (!sent.ok) throw new Error(sent.status);
-  setTimeout(() => { if (channel?.readyState !== 'open') stop('הטלפון והמחשב לא מצאו זה את זה. חברו את שניהם לאותה רשת Wi-Fi וסרקו קוד חדש.', false); }, 18000);
 }
 
-addEventListener('pagehide', () => { if (channel?.readyState === 'open') channel.send('{"bye":1}'); });
+addEventListener('pagehide', () => { if (channel?.readyState === 'open') channel.send('{"bye":1}'); if (far?.readyState === 1) far.send('{"bye":1}'); });
 
 const hold = (id, down, up_ = () => {}) => {
   const button = $(id);
@@ -102,5 +112,5 @@ $('go').addEventListener('click', async () => {
   stayAwake();
   requestAnimationFrame(tick);
   setTimeout(() => { if (!up) $('link').textContent = 'אין חיישן תנועה במכשיר'; }, 2500);
-  connect().catch((error) => { console.error(error); stop('החיבור לא הצליח. סרקו קוד חדש במחשב.', false); });
+  connect().catch((error) => { console.error(error); if (!met) stop('החיבור לא הצליח. סרקו קוד חדש במחשב.', false); });
 }, { once: false });

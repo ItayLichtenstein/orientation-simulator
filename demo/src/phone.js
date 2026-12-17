@@ -1,8 +1,8 @@
-// The phone as a stick, computer side. Shows a code to scan, and then talks to the phone directly (WebRTC), so the
-// movement does not pass through any server. Only the meeting itself goes through functions/api/link.js
+// The phone as a stick, computer side. Shows a code to scan, and then talks to the phone: directly (WebRTC) when the
+// networks allow it, and through our server when they do not (relay, in link.js)
 import qrcode from 'qrcode-generator';
 import { onOpen } from './dialogs.js';
-import { ICE, describe } from './link.js';
+import { ICE, describe, relay } from './link.js';
 
 const ASK_EVERY_MS = 1500;
 const WAIT_FOR_PHONE_MS = 5 * 60 * 1000;
@@ -13,15 +13,16 @@ export function createPhone(dialog, { declare, pointTo }) {
   const status = dialog.querySelector('.phoneState');
   const again = dialog.querySelector('.phoneAgain');
   const off = dialog.querySelector('.phoneOff');
-  let peer = null, channel = null, attempt = 0;
+  let peer = null, channel = null, far = null, on = false, attempt = 0;
   let stick = null; // {x, y, z} from the phone, -1..1
   let pressed = null; // how many times each button was pressed, so a lost message loses nothing
   let label = '';
   let openedAt = 0;
 
   const say = (text) => { status.textContent = text; };
-  const isOn = () => channel?.readyState === 'open';
-  function drop() { attempt++; channel?.close(); peer?.close(); peer = channel = stick = pressed = null; off.hidden = true; document.body.classList.remove('phoneOn'); }
+  const isOn = () => on;
+  const tell = (message) => { for (const way of [channel, far]) if (way?.readyState === 'open' || way?.readyState === 1) way.send(message); };
+  function drop() { attempt++; on = false; channel?.close(); peer?.close(); far?.close(); peer = channel = far = stick = pressed = null; off.hidden = true; document.body.classList.remove('phoneOn'); }
   function lost(text) { drop(); qr.hidden = true; say(text); again.hidden = false; }
 
   async function invite() {
@@ -35,16 +36,29 @@ export function createPhone(dialog, { declare, pointTo }) {
       peer = new RTCPeerConnection(ICE);
       // An old position is worth nothing: no waiting for lost messages
       channel = peer.createDataChannel('stick', { ordered: false, maxRetransmits: 0 });
-      channel.onmessage = (e) => {
+      const hear = (e) => {
+        if (mine !== attempt) return;
         const m = JSON.parse(e.data);
-        if (m.bye) { if (mine === attempt) lost('הטלפון התנתק'); return; }
+        if (m.there) return;
+        if (m.bye) { lost('הטלפון התנתק'); return; }
+        if (!on) met();
         stick = { x: Number(m.x) || 0, y: Number(m.y) || 0, z: Number(m.z) || 0, at: performance.now() };
-        if (pressed && m.d > pressed.d) declare();
-        if (pressed && m.p > pressed.p) pointTo();
-        pressed = { d: m.d, p: m.p };
+        const d = Number(m.d) || 0, p = Number(m.p) || 0;
+        if (pressed && d > pressed.d) declare();
+        if (pressed && p > pressed.p) pointTo();
+        pressed = { d: Math.max(d, pressed?.d ?? 0), p: Math.max(p, pressed?.p ?? 0) }; // messages may come out of order
       };
-      channel.onopen = () => { if (mine !== attempt) return; label = ''; openedAt = performance.now(); qr.hidden = true; off.hidden = false; document.body.classList.add('phoneOn'); say('הטלפון מחובר'); setTimeout(() => { if (isOn()) dialog.close(); }, 1200); };
-      channel.onclose = () => { if (mine === attempt) lost('הטלפון התנתק'); };
+      const met = () => {
+        on = true;
+        label = '';
+        openedAt = performance.now();
+        qr.hidden = true;
+        off.hidden = false;
+        document.body.classList.add('phoneOn');
+        say('הטלפון מחובר');
+        setTimeout(() => { if (isOn()) dialog.close(); }, 1200);
+      };
+      channel.onmessage = hear;
       const current = peer;
       await peer.setLocalDescription(await peer.createOffer());
       const offer = await describe(peer);
@@ -52,6 +66,8 @@ export function createPhone(dialog, { declare, pointTo }) {
       if (!response.ok) throw new Error(response.status);
       const { code } = await response.json();
       if (mine !== attempt) return;
+      far = relay(code, 'computer');
+      far.onmessage = hear;
       const url = `${location.origin}/stick#${code}`;
       const image = qrcode(0, 'M');
       image.addData(url);
@@ -69,8 +85,8 @@ export function createPhone(dialog, { declare, pointTo }) {
         const { answer } = await fetch(`/api/link?code=${code}&want=answer`).then((r) => r.json()).catch(() => ({}));
         if (answer && mine === attempt) {
           say('מתחבר…');
-          await current.setRemoteDescription(answer);
-          setTimeout(() => { if (mine === attempt && !isOn()) lost('הטלפון והמחשב לא מצאו זה את זה. חברו את שניהם לאותה רשת Wi-Fi ונסו שוב'); }, 15000);
+          await current.setRemoteDescription(answer).catch(() => {}); // without a direct way there is the other one
+          setTimeout(() => { if (mine === attempt && !isOn()) lost('הטלפון לא הצליח להתחבר. נסו שוב עם קוד חדש'); }, 20000);
         }
       }
     } catch (error) {
@@ -94,7 +110,7 @@ export function createPhone(dialog, { declare, pointTo }) {
     setLabel(text) {
       if (!isOn() || text === label) return;
       label = text;
-      for (let i = 0; i < 3; i++) setTimeout(() => { if (isOn() && label === text) channel.send(JSON.stringify({ label: text })); }, i * 150);
+      for (let i = 0; i < 3; i++) setTimeout(() => { if (isOn() && label === text) tell(JSON.stringify({ label: text })); }, i * 150);
     },
   };
 }

@@ -8,3 +8,7 @@ export const describe = (peer) => new Promise((resolve) => {
   peer.addEventListener('icegatheringstatechange', () => { if (peer.iceGatheringState === 'complete') finish(); });
   setTimeout(finish, 2000);
 });
+
+// The long way, through our server: works from any network. It opens together with the direct link, so nobody waits for
+// the direct one to fail. When the direct link is up, the messages go there and this one rests
+export const relay = (code, side) => new WebSocket(`${location.origin.replace('http', 'ws')}/api/relay?code=${code}&side=${side}`);

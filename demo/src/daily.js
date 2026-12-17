@@ -1,10 +1,9 @@
 // The daily challenge: the same five houses, the same aircraft and the same start for everyone, from midnight in Israel.
 // One try a day at each level. Nothing comes from a server: everything is drawn from the date
 
-import HOUSES from './daily-houses.json' with { type: 'json' };
+import PLAN from './daily-plan.json' with { type: 'json' };
 
 const STORE = 'simulator-daily';
-const ROUND = [0, 2, 1, 3]; // one area a day, in turns: places in areas.json. Only areas with checked houses
 export const DAILY_SIZE = 5;
 
 export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date()); // 2026-12-17
@@ -22,19 +21,16 @@ export function randomFrom(text) {
 }
 
 const dayNumber = (day) => Math.floor(Date.parse(day) / 86400000);
-export const dailyArea = (day) => ROUND[dayNumber(day) % ROUND.length];
+// The plan has a page for every day: an area and ten houses, five for each level. Only houses that were checked one by one,
+// and no house comes twice (tools/daily/README.md). After the last page it starts again, with other flights
+const pageOf = (day) => { const n = PLAN.days.length; return PLAN.days[(((dayNumber(day) - dayNumber(PLAN.first)) % n) + n) % n]; };
+export const dailyArea = (day) => pageOf(day).area; // its place in areas.json
 function shuffled(list, random) {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-// Only houses that were checked one by one (tools/daily/README.md). They are dealt out in one mixed order, ten a day: five
-// for each level. So a house comes back only after all the others of its area were used
-export function dailyTargets(day, level) {
-  const area = dailyArea(day), list = shuffled(HOUSES.areas[area], randomFrom(`houses/${area}`));
-  const from = Math.floor(dayNumber(day) / ROUND.length) * 2 * DAILY_SIZE + (level === 'pro' ? DAILY_SIZE : 0);
-  return Array.from({ length: DAILY_SIZE }, (_, i) => list[(from + i) % list.length]);
-}
+export const dailyTargets = (day, level) => (level === 'pro' ? pageOf(day).houses.slice(DAILY_SIZE) : pageOf(day).houses.slice(0, DAILY_SIZE));
 
 // The flight of every target. Three of the five are off to the side: the aircraft circles somewhere else, and the house is
 // outside its circle. The heights change too. The low flights stay closer, so that the house is never seen too flat

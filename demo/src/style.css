@@ -197,7 +197,11 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 #phone h3 { margin-bottom: 10px; color: var(--text); font-size: 16px; text-align: center; }
 .pair { display: grid; grid-template-columns: 1fr 1.6fr; gap: 20px; margin: 12px 0 18px; }
 .pair > div { min-height: 210px; }
-.demo { padding: 6px 10px; border-radius: 12px; background: #fff; }
+.demo { padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+/* White lines on the dark window: the drawing was made black on white, the colours are turned here */
+.demo svg { stroke: #e9ebee; }
+.demo svg [fill="#fff"] { fill: var(--raised); }
+.demo svg [fill="#15171a"] { fill: #e9ebee; }
 .demo svg { display: block; width: 100%; height: auto; max-height: 210px; }
 /* The phone leans right and left, and the picture follows it */
 .tilting { transform-origin: 70px 190px; animation: tilting 5s ease-in-out infinite; }

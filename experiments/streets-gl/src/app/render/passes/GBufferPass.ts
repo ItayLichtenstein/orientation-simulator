@@ -26,6 +26,7 @@ import AbstractTexture2D from "~/lib/renderer/abstract-renderer/AbstractTexture2
 import MathUtils from "~/lib/math/MathUtils";
 import Config from "../../Config";
 import {DroneMode, DroneState} from "~/app/drone/Drone";
+import HiddenGround from "~/app/terrain/HiddenGround";
 import AerialPhoto, {AerialPhotoEnabled, SharpestZoom} from "~/app/terrain/AerialPhoto";
 import TerrainSystem from "../../systems/TerrainSystem";
 import AbstractTexture2DArray from "~/lib/renderer/abstract-renderer/AbstractTexture2DArray";
@@ -75,6 +76,7 @@ export default class GBufferPass extends Pass<{
 	};
 }> {
 	private readonly photos: AerialPhoto[] = [];
+	private readonly hiddenGround: HiddenGround;
 	private extrudedMeshMaterial: AbstractMaterial;
 	private projectedMeshMaterial: AbstractMaterial;
 	private huggingMeshMaterial: AbstractMaterial;
@@ -127,6 +129,7 @@ export default class GBufferPass extends Pass<{
 		this.createMaterials();
 		this.photos = (DroneMode ? [[SharpestZoom, 10], [SharpestZoom - 2, 14], [14, 8]] : [[18, 14], [16, 14], [13, 14]])
 			.map(([zoom, tiles]) => new AerialPhoto(this.renderer, zoom, AerialPhotoEnabled ? tiles : 1));
+		this.hiddenGround = new HiddenGround(this.renderer);
 	}
 
 	private createMaterials(): void {
@@ -265,6 +268,10 @@ export default class GBufferPass extends Pass<{
 			// From far the sharpest photo looks the same as the next one, so it is not asked for (the monthly quota)
 			this.photos[0].isWanted = DroneState.pictureWidth < SharpPhotoWidth;
 
+			if (center) {
+				this.hiddenGround.update(center.x, center.z);
+			}
+
 			for (const photo of center ? this.photos : []) {
 				if (photo.isWanted) {
 					photo.update(center.x, center.z);
@@ -313,6 +320,7 @@ export default class GBufferPass extends Pass<{
 		this.terrainMaterial.getUniform('tUsage').value = terrainUsage;
 		this.terrainMaterial.getUniform('tUsageMask').value = terrainUsageTileMask;
 		this.setPhotoTextures(this.terrainMaterial);
+		this.terrainMaterial.getUniform('tHidden').value = this.hiddenGround.texture;
 		this.renderer.useMaterial(this.terrainMaterial);
 
 		this.terrainMaterial.getUniform<UniformMatrix4>('projectionMatrix', 'PerMaterial').value =
@@ -351,6 +359,7 @@ export default class GBufferPass extends Pass<{
 			]);
 			this.terrainMaterial.getUniform<UniformInt1>('levelId', 'PerMesh').value[0] = i;
 			this.setPhotoTransforms(this.terrainMaterial, ring.position.x, ring.position.z);
+			this.terrainMaterial.getUniform('hiddenTransform', 'PerMesh').value = this.hiddenGround.getTransform(ring.position.x, ring.position.z);
 			this.terrainMaterial.updateUniformBlock('PerMesh');
 
 			ring.draw();
@@ -377,6 +386,7 @@ export default class GBufferPass extends Pass<{
 		this.projectedMeshMaterial.getUniform('tNormal').value = terrainNormal;
 
 		this.setPhotoTextures(this.projectedMeshMaterial);
+		this.projectedMeshMaterial.getUniform('tHidden').value = this.hiddenGround.texture;
 		this.renderer.useMaterial(this.projectedMeshMaterial);
 
 		this.projectedMeshMaterial.getUniform<UniformMatrix4>('projectionMatrix', 'PerMaterial').value = new Float32Array(camera.jitteredProjectionMatrix.values);
@@ -413,6 +423,7 @@ export default class GBufferPass extends Pass<{
 			this.projectedMeshMaterial.getUniform<UniformFloat1>('segmentCount', 'PerMesh').value[0] = ring0.segmentCount * 2;
 			this.projectedMeshMaterial.getUniform('cameraPosition', 'PerMesh').value = new Float32Array(relativeCameraPosition);
 			this.setPhotoTransforms(this.projectedMeshMaterial, tile.position.x, tile.position.z);
+			this.projectedMeshMaterial.getUniform('hiddenTransform', 'PerMesh').value = this.hiddenGround.getTransform(tile.position.x, tile.position.z);
 			this.projectedMeshMaterial.getUniform('detailTextureOffset', 'PerMesh').value = detailTextureOffset;
 			this.projectedMeshMaterial.getUniform<UniformFloat1>('time', 'PerMaterial').value[0] = performance.now() * 0.001;
 

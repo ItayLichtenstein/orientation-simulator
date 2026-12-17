@@ -25,24 +25,27 @@ vec3 toneDownPhoto(vec3 color) {
     return color * mix(0.95, 0.62, smoothstep(0.2, 0.9, dot(color, vec3(0.3, 0.59, 0.11))));
 }
 
+// How fast the picture changes between pixels. Kept, because it can not be asked for inside a condition
+vec2 photoDx0, photoDy0, photoDx1, photoDy1, photoDx2, photoDy2;
+
 // Three photo squares around the camera: small and sharp, medium, large and coarse. A coarser one is read only where the
-// sharper ones do not cover
-vec3 sampleAerialPhoto(vec3 fallback) {
-    vec2 dx0 = dFdx(vPhotoUV0), dy0 = dFdy(vPhotoUV0);
-    vec2 dx1 = dFdx(vPhotoUV1), dy1 = dFdy(vPhotoUV1);
-    vec2 dx2 = dFdx(vPhotoUV2), dy2 = dFdy(vPhotoUV2);
+// sharper ones do not cover. away = look at another place, that many meters east and south
+vec3 readAerialPhoto(vec2 away, vec3 fallback) {
+    vec2 uv0 = vPhotoUV0 + away * photoTransform0.z;
+    vec2 uv1 = vPhotoUV1 + away * photoTransform1.z;
+    vec2 uv2 = vPhotoUV2 + away * photoTransform2.z;
     vec4 color = vec4(0);
 
-    if (photoTransform0.z > 0. && all(lessThan(abs(vPhotoUV0 - 0.5), vec2(0.5)))) {
-        vec4 photo = getPhoto(tPhoto0, vPhotoUV0, photoTransform0, dx0, dy0);
+    if (photoTransform0.z > 0. && all(lessThan(abs(uv0 - 0.5), vec2(0.5)))) {
+        vec4 photo = getPhoto(tPhoto0, uv0, photoTransform0, photoDx0, photoDy0);
         color = vec4(photo.rgb * photo.a, photo.a);
     }
-    if (color.a < 0.999 && photoTransform1.z > 0. && all(lessThan(abs(vPhotoUV1 - 0.5), vec2(0.5)))) {
-        vec4 photo = getPhoto(tPhoto1, vPhotoUV1, photoTransform1, dx1, dy1);
+    if (color.a < 0.999 && photoTransform1.z > 0. && all(lessThan(abs(uv1 - 0.5), vec2(0.5)))) {
+        vec4 photo = getPhoto(tPhoto1, uv1, photoTransform1, photoDx1, photoDy1);
         color += vec4(photo.rgb * photo.a, photo.a) * (1. - color.a);
     }
     if (color.a < 0.999 && photoTransform2.z > 0.) {
-        vec4 photo = getPhoto(tPhoto2, vPhotoUV2, photoTransform2, dx2, dy2);
+        vec4 photo = getPhoto(tPhoto2, uv2, photoTransform2, photoDx2, photoDy2);
         color += vec4(photo.rgb * photo.a, photo.a) * (1. - color.a);
     }
 
@@ -50,26 +53,41 @@ vec3 sampleAerialPhoto(vec3 fallback) {
     return toneDownPhoto(color.rgb);
 }
 
+vec3 sampleAerialPhoto(vec3 fallback) {
+    photoDx0 = dFdx(vPhotoUV0);
+    photoDy0 = dFdy(vPhotoUV0);
+    photoDx1 = dFdx(vPhotoUV1);
+    photoDy1 = dFdy(vPhotoUV1);
+    photoDx2 = dFdx(vPhotoUV2);
+    photoDy2 = dFdy(vPhotoUV2);
+    return readAerialPhoto(vec2(0), fallback);
+}
 
 // The usual color of the place, about as wide as `meters`. The compression of the photo leaves square color stains, so a
 // material is recognized from this and not from a single dot
-vec3 sampleAerialPhotoAround(float meters, vec3 fallback) {
-    vec2 edge = abs(vPhotoUV1 - 0.5);
+vec3 sampleAerialPhotoAround(float meters, vec2 away, vec3 fallback) {
+    vec2 uv = vPhotoUV1 + away * photoTransform1.z;
+    vec2 edge = abs(uv - 0.5);
 
     if (photoTransform1.z > 0. && max(edge.x, edge.y) < 0.49) {
         float size = meters * photoTransform1.z;
-        vec2 dx = max(abs(dFdx(vPhotoUV1)), vec2(size, 0)), dy = max(abs(dFdy(vPhotoUV1)), vec2(0, size));
-        vec4 photo = getPhoto(tPhoto1, vPhotoUV1, photoTransform1, dx, dy);
+        vec2 dx = max(abs(photoDx1), vec2(size, 0)), dy = max(abs(photoDy1), vec2(0, size));
+        vec4 photo = getPhoto(tPhoto1, uv, photoTransform1, dx, dy);
         return toneDownPhoto(mix(fallback, photo.rgb, photo.a > 0.5 ? 1. : 0.));
     }
     return fallback;
 }
 
 // What the thermal picture needs to know about the place: plants, red tiles, usual brightness
-vec3 getThermalSurroundings(vec3 photo) {
-    vec3 around = sampleAerialPhotoAround(4., photo);
+// Call it after sampleAerialPhoto
+vec3 getThermalSurroundingsAway(vec3 photo, vec2 away) {
+    vec3 around = sampleAerialPhotoAround(4., away, photo);
     float sum = around.r + around.g + around.b + 0.08; // in the dark the color is only noise, and counts less
     float plants = smoothstep(0.02, 0.10, (2. * around.g - around.r - around.b) / sum);
     float redTiles = smoothstep(0.08, 0.18, (around.r - around.b) / sum) * smoothstep(1.10, 1.26, around.r / (around.g + 0.001));
     return vec3(plants, redTiles, dot(around, vec3(0.3, 0.59, 0.11)));
+}
+
+vec3 getThermalSurroundings(vec3 photo) {
+    return getThermalSurroundingsAway(photo, vec2(0));
 }

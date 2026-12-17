@@ -18,6 +18,7 @@ in float vMixFactor;
 in vec2 vPhotoUV0;
 in vec2 vPhotoUV1;
 in vec2 vPhotoUV2;
+in vec2 vHidden;
 
 uniform PerMesh {
     mat4 modelViewMatrix;
@@ -35,6 +36,7 @@ uniform PerMesh {
     vec4 photoTransform0;
     vec4 photoTransform1;
     vec4 photoTransform2;
+    vec4 hiddenTransform;
 };
 
 uniform PerMaterial {
@@ -60,6 +62,7 @@ uniform sampler2D tWaterNormal;
 uniform sampler2D tPhoto0;
 uniform sampler2D tPhoto1;
 uniform sampler2D tPhoto2;
+uniform sampler2D tHidden;
 
 #include <packNormal>
 #include <getMotionVector>
@@ -69,6 +72,7 @@ uniform sampler2D tPhoto2;
 #include <sampleWaterNormal>
 #include <RNM>
 #include <sampleAerialPhoto>
+#include <sampleGroundPhoto>
 #include <thermalClass>
 
 vec3 sampleNormalMap() {
@@ -214,14 +218,17 @@ void main() {
     }
 
     #if USE_PHOTO == 1
-        outColor = vec4(sampleAerialPhoto(outColor.rgb), 1);
+        vec3 surroundings;
+        outColor = vec4(sampleGroundPhoto(outColor.rgb, surroundings), 1);
         outGlow = vec3(0);
         outNormal = packNormal(getNormal(vec3(0.5, 0.5, 1)));
         outRoughnessMetalnessF0 = vec3(0.95, 0, 0.005);
     #endif
 
     #if DRONE_MODE == 1
-        vec3 surroundings = getThermalSurroundings(outColor.rgb);
+        #if USE_PHOTO == 0
+            vec3 surroundings = vec3(0, 0, dot(outColor.rgb, vec3(0.3, 0.59, 0.11)));
+        #endif
         outGlow = vec3(0.5, surroundings.x, surroundings.z);
         outRoughnessMetalnessF0.y = encodeThermalClass(waterFactor > 0.5 ? THERMAL_WATER : THERMAL_GROUND);
     #endif

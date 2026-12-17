@@ -17,6 +17,7 @@ out float vMixFactor;
 out vec2 vPhotoUV0;
 out vec2 vPhotoUV1;
 out vec2 vPhotoUV2;
+out vec2 vHidden;
 
 uniform PerMesh {
 	mat4 modelViewMatrix;
@@ -34,6 +35,7 @@ uniform PerMesh {
     vec4 photoTransform0;
     vec4 photoTransform1;
     vec4 photoTransform2;
+    vec4 hiddenTransform;
 };
 
 uniform PerMaterial {
@@ -50,6 +52,7 @@ void main() {
     vPhotoUV0 = photoTransform0.xy + vec2(position.z, -position.x) * photoTransform0.z;
     vPhotoUV1 = photoTransform1.xy + vec2(position.z, -position.x) * photoTransform1.z;
     vPhotoUV2 = photoTransform2.xy + vec2(position.z, -position.x) * photoTransform2.z;
+    vHidden = hiddenTransform.xy + vec2(position.z, -position.x) * hiddenTransform.z;
 	vBiomeColor = texture(tBiomeMap, biomeCoordinates).rgb * 1.5;
 
 	vCenter = vec3(0);

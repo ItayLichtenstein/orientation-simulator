@@ -1,5 +1,6 @@
 import {DroneMode} from "~/app/drone/Drone";
 import Shaders from "../shaders/Shaders";
+import {HiddenTiles} from "~/app/terrain/HiddenGround";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
@@ -15,6 +16,16 @@ export default class TerrainMaterialContainer extends MaterialContainer {
 			name: 'Terrain material',
 			uniforms: [
 				{
+					name: 'hiddenTransform',
+					block: 'PerMesh',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'tHidden',
+					block: null,
+					type: RendererTypes.UniformType.Texture2D,
+					value: null
+				}, {
 					name: 'photoTransform0',
 					block: 'PerMesh',
 					type: RendererTypes.UniformType.Float4,
@@ -235,6 +246,7 @@ export default class TerrainMaterialContainer extends MaterialContainer {
 				USE_HEIGHT: '1',
 				DRONE_MODE: DroneMode ? '1' : '0',
 				USE_PHOTO: AerialPhotoEnabled ? '1' : '0',
+				HIDDEN_TILES: HiddenTiles.toFixed(1),
 				USAGE_TEXTURE_PADDING: Config.TerrainUsageTexturePadding.toFixed(1),
 				TILE_SIZE: Config.TileSize.toFixed(10),
 				DETAIL_UV_SCALE: Config.TerrainDetailUVScale.toFixed(10),

@@ -16,6 +16,7 @@ in float vNormalMixFactor;
 in vec2 vPhotoUV0;
 in vec2 vPhotoUV1;
 in vec2 vPhotoUV2;
+in vec2 vHidden;
 
 uniform PerMesh {
 	mat4 modelViewMatrix;
@@ -31,6 +32,7 @@ uniform PerMesh {
 	vec4 photoTransform0;
 	vec4 photoTransform1;
 	vec4 photoTransform2;
+	vec4 hiddenTransform;
 };
 
 uniform PerMaterial {
@@ -46,6 +48,7 @@ uniform sampler2D tWaterNoise;
 uniform sampler2D tPhoto0;
 uniform sampler2D tPhoto1;
 uniform sampler2D tPhoto2;
+uniform sampler2D tHidden;
 
 #include <packNormal>
 #include <getMotionVector>
@@ -56,6 +59,7 @@ uniform sampler2D tPhoto2;
 #include <RNM>
 #include <getScreenDoorFactor>
 #include <sampleAerialPhoto>
+#include <sampleGroundPhoto>
 #include <thermalClass>
 
 vec3 sampleNormalMap() {
@@ -89,8 +93,8 @@ void main() {
 			discard;
 		}
 
-		outColor = vec4(sampleAerialPhoto(vec3(0.4)), 1);
-		vec3 surroundings = getThermalSurroundings(outColor.rgb);
+		vec3 surroundings;
+		outColor = vec4(sampleGroundPhoto(vec3(0.4), surroundings), 1);
 		outGlow = vec3(0.5, surroundings.x, surroundings.z);
 		outNormal = packNormal(vec3(modelViewMatrix * vec4(0, 1, 0, 0)));
 		outRoughnessMetalnessF0 = vec3(0.95, encodeThermalClass(isAsphalt ? THERMAL_ROAD : THERMAL_PAVING), 0.005);

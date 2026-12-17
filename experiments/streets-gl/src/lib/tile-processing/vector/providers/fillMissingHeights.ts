@@ -254,6 +254,7 @@ function findPhotoShift(data: HeightData, x: number, y: number): [number, number
 interface PreparedData {
 	height: number[]; // 0 = as tagged, -1 = the building is gone
 	shift: number[]; // east and south, per building
+	roofFrom?: Record<number, [number, number]>; // instead of shift, where a taller building hides the roof in the photo (scripts-clean-ground.py)
 	rubble: Record<number, number>;
 	trees: number[]; // east, south, height
 	added?: ([number, number][] | [number, number][][])[]; // buildings that are missing in OSM: an outline, or an outline and its holes
@@ -288,7 +289,7 @@ async function applyPreparedData(tile: VectorTile.Tile, buildings: BuildingFeatu
 		return false;
 	}
 
-	const {height, shift, rubble, trees, added, outline}: PreparedData = await response.json();
+	const {height, shift, rubble, trees, added, outline, roofFrom}: PreparedData = await response.json();
 
 	if (added) {
 		buildings.push(...addBuildings(tile, added, tileX, tileY));
@@ -318,8 +319,7 @@ async function applyPreparedData(tile: VectorTile.Tile, buildings: BuildingFeatu
 			feature.tags.rubble = rubble[i];
 		}
 
-		feature.tags.photoShiftX = shift[i * 2];
-		feature.tags.photoShiftY = shift[i * 2 + 1];
+		[feature.tags.photoShiftX, feature.tags.photoShiftY] = roofFrom?.[i] ?? [shift[i * 2], shift[i * 2 + 1]];
 	});
 
 	for (const layer of tile.layers.values()) {

@@ -1,4 +1,5 @@
 import Shaders from "../shaders/Shaders";
+import {HiddenTiles} from "~/app/terrain/HiddenGround";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import ResourceLoader from "../../world/ResourceLoader";
@@ -14,6 +15,16 @@ export default class ProjectedMeshMaterialContainer extends MaterialContainer {
 			name: 'Projected mesh material',
 			uniforms: [
 				{
+					name: 'hiddenTransform',
+					block: 'PerMesh',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'tHidden',
+					block: null,
+					type: RendererTypes.UniformType.Texture2D,
+					value: null
+				}, {
 					name: 'photoTransform0',
 					block: 'PerMesh',
 					type: RendererTypes.UniformType.Float4,
@@ -151,6 +162,7 @@ export default class ProjectedMeshMaterialContainer extends MaterialContainer {
 				NORMAL_MIX_TO: Config.TerrainNormalMixRange[1].toFixed(1),
 				IS_EXTRUDED: isExtruded ? '1' : '0',
 				USE_HEIGHT: '1',
+				HIDDEN_TILES: HiddenTiles.toFixed(1),
 				DRONE_MODE: DroneMode && !isExtruded ? '1' : '0',
 				TILE_SIZE: Config.TileSize.toFixed(10),
 				DETAIL_UV_SCALE: Config.TerrainDetailUVScale.toFixed(10),

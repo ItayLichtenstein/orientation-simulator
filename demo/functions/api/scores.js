@@ -1,4 +1,5 @@
-// The table of the week. One row for every browser: its best game. No accounts, only a nickname
+// The tables. One row for every browser in each: its best game of the week, or its only try at the challenge of the day.
+// Two levels, a table for each. No accounts, only a nickname
 const TOP = 10;
 const REGIONS = ['tlv', 'beirut', 'south', 'gaza'];
 const MAX_PLAYERS = 20000; // a week; stops someone from filling the database
@@ -9,10 +10,14 @@ const bad = (status) => new Response(null, { status });
 const points = ({ hit, time }) => (hit ? Math.round(500 + 500 * Math.min(1, Math.exp((5 - time) / 25))) : 0);
 // Weeks start on Sunday
 const week = () => { const d = new Date(); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10); };
+// The day changes at midnight in Israel. Yesterday still counts, for whoever began before midnight
+const day = (back = 0) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date(Date.now() - back * 86400000));
+// The name of a table, kept in the column "week": 2026-12-13, 2026-12-13/pro, day-2026-12-17, day-2026-12-17/pro
+const boards = () => [week(), `day-${day()}`, `day-${day(1)}`].flatMap((b) => [b, `${b}/pro`]);
+const boardOf = ({ mode, level, day: d }) => `${mode === 'daily' ? `day-${d}` : week()}${level === 'pro' ? '/pro' : ''}`;
 const cleanName = (name) => String(name ?? '').replace(/[^\p{L}\p{N} '"־-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24);
 
-async function table(env, player) {
-  const now = week();
+async function table(env, player, now) {
   const { results } = await env.DB.prepare('SELECT name, score, hits, seconds, player = ? AS me FROM scores WHERE week = ? ORDER BY score DESC, created LIMIT ?').bind(player, now, TOP).all();
   const mine = await env.DB.prepare('SELECT name, score FROM scores WHERE week = ? AND player = ?').bind(now, player).first();
   const place = mine ? (await env.DB.prepare('SELECT count(*) AS n FROM scores WHERE week = ? AND score > ?').bind(now, mine.score).first()).n + 1 : null;
@@ -28,10 +33,13 @@ export async function onRequestPost({ request, env }) {
   if (!isPlayer(body?.player)) return bad(400);
   const name = cleanName(body.name);
   if (name.length < 2 || BAD.test(name)) return bad(422);
-  // Only a new name for the row that is already there
+  const board = boardOf(body);
+  if (!boards().includes(board)) return bad(400);
+  // Without results: only the table, and a new name for the rows that are already there
   if (!body.results) {
-    await env.DB.prepare('UPDATE scores SET name = ? WHERE week = ? AND player = ?').bind(name, week(), body.player).run();
-    return table(env, body.player);
+    const names = boards();
+    await env.DB.prepare(`UPDATE scores SET name = ? WHERE player = ? AND week IN (${names.map(() => '?').join()})`).bind(name, body.player, ...names).run();
+    return table(env, body.player, board);
   }
   const results = body.results;
   if (!Array.isArray(results) || results.length !== 5 || !REGIONS.includes(body.region)) return bad(400);
@@ -41,14 +49,14 @@ export async function onRequestPost({ request, env }) {
   const hits = results.filter((r) => r.hit).length;
   const seconds = results.reduce((sum, r) => sum + r.time, 0) / 5;
   if (score) {
-    const { n } = await env.DB.prepare('SELECT count(*) AS n FROM scores WHERE week = ?').bind(week()).first();
+    const { n } = await env.DB.prepare('SELECT count(*) AS n FROM scores WHERE week = ?').bind(board).first();
     if (n >= MAX_PLAYERS) return bad(429);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM scores WHERE created < datetime('now', '-60 days')"),
       env.DB.prepare(`INSERT INTO scores (week, player, name, score, hits, seconds, region) VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (week, player) DO UPDATE SET name = excluded.name, score = excluded.score, hits = excluded.hits, seconds = excluded.seconds, region = excluded.region, created = datetime('now')
-        WHERE excluded.score > scores.score`).bind(week(), body.player, name, score, hits, seconds, body.region),
+        WHERE excluded.score > scores.score AND scores.week NOT LIKE 'day-%'`).bind(board, body.player, name, score, hits, seconds, body.region),
     ]);
   }
-  return table(env, body.player);
+  return table(env, body.player, board);
 }

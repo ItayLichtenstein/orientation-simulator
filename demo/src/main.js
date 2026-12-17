@@ -6,10 +6,12 @@ import { showBuildings3D } from './buildings3d.js';
 import { createWorld } from './world.js';
 import { createLook } from './look.js';
 import { createStart } from './start.js';
-import { createRound } from './round.js';
+import { createRound, points, sendToFriends } from './round.js';
 import { createCoach } from './coach.js';
 import { createPhone } from './phone.js';
 import { isCovered, onOpen } from './dialogs.js';
+import { dailyArea, dailyTargets, progress, randomFrom, today } from './daily.js';
+import { showScores } from './scores.js';
 import { setReportDetails } from './report.js';
 import { ESRI_PHOTO } from './esri.js';
 
@@ -58,15 +60,15 @@ const state = {
   startTime: 0, stopped: false,
   camSource: 'world', tileset: null,
   picking: false,
-  game: false, // a game: five targets, points, fixed settings. Otherwise training
+  game: null, // a game: five targets, points, fixed settings (setGame). Otherwise training
 };
 
 const look = createLook($('look'), document.querySelectorAll('[data-sensor]'), $('polarity'));
 const qs = new URLSearchParams(location.search);
-const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onPlay: (mode) => setGame(mode === 'game') });
+const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onPlay: (mode) => setGame(mode === 'training' ? null : mode), daily: { label: dailyLabel, over: showToday } });
 const setStatus = (msg) => { $('status').textContent = msg || ''; };
 const coach = createCoach($('coach'));
-const round = createRound($('result'), { label: $('roundNow'), isGame: () => state.game, region: () => start.region, next: () => nextExercise(), again: () => newScenario(), home: () => goHome() });
+const round = createRound($('result'), { label: $('roundNow'), game: () => state.game, next: () => nextExercise(), again: () => newScenario(), home: () => goHome() });
 const phone = createPhone($('phone'), { declare: () => mainAction(), pointTo: () => { if (!start.open) pointTo(); } });
 
 // ============================== CESIUM ==============================
@@ -246,10 +248,31 @@ function surfaceDistance(a, b) {
   return g.surfaceDistance;
 }
 
+// ---------- The daily challenge (daily.js) ----------
+function totalOf(results) { return results.reduce((sum, r) => sum + points(r), 0); }
+function dailyLabel(level) {
+  const { results, spent, done } = progress(today(), level);
+  if (done) return `שיחקתם היום: ${totalOf(results).toLocaleString()} נקודות. לטבלה`;
+  return results.length || spent ? `ממשיכים ממטרה ${results.length + 1} מתוך 5` : 'אותן 5 מטרות לכולם, פעם ביום';
+}
+// After today's try there is only the table. False = there is still something to play
+function showToday(level) {
+  const day = today();
+  const { results, done } = progress(day, level);
+  if (!done) return false;
+  const dialog = $('todayTable'), total = totalOf(results);
+  dialog.querySelector('.todayMine').textContent = `עשיתם היום ${total.toLocaleString()} נקודות. האתגר הבא נפתח בחצות.`;
+  dialog.querySelector('.todaySend').onclick = () => sendToFriends(total, { mode: 'daily', level });
+  // With the results: if the connection was down at the end of the try, they arrive now. A second time changes nothing
+  showScores(dialog.querySelector('.scores'), { results, region: start.regionOf(dailyArea(day)), mode: 'daily', level, day });
+  dialog.showModal();
+  return true;
+}
+
 // ---------- Target: a random building in the chosen area; the point is deep inside its roof ----------
 function pickRandomTarget() {
   const area = AREAS[state.areaIdx];
-  const b = area.buildings[Math.floor(Math.random() * area.buildings.length)];
+  const b = area.buildings[state.game?.targets?.[round.count] ?? Math.floor(Math.random() * area.buildings.length)];
   state.target = { name: area.name, lat: b.t[0], lon: b.t[1], poly: b.poly, h: b.h };
 }
 
@@ -282,13 +305,15 @@ function buildingAt(lat, lon) {
 // ---------- תרחיש ----------
 let targetEntity = null;
 // Orbit direction from settings: +1 = clockwise (bearing grows), -1 = counter-clockwise
-const orbitDirSign = () => ({ cw: 1, ccw: -1 }[$('orbitDir').value] ?? (Math.random() < 0.5 ? 1 : -1));
+const orbitDirSign = (random) => ({ cw: 1, ccw: -1 }[$('orbitDir').value] ?? (random() < 0.5 ? 1 : -1));
 const MAP_START_ZOOM = 15; // about a 300 m scale bar
 const ORBIT_CENTER_MAX_M = 300; // orbit centre: random point within this distance of the target
 let scenario = 0;
 async function newScenario() {
   const mine = ++scenario; // two quick clicks: only the last one counts
-  state.footprintErr = { angle: Math.random() * 2 * Math.PI, metres: 15 + Math.random() * 20 }; // like a real one: near, not exact
+  // The challenge of the day draws the same numbers for everyone
+  const random = state.game?.mode === 'daily' ? randomFrom(`${state.game.day}/${state.game.level}/${round.count}`) : Math.random;
+  state.footprintErr = { angle: random() * 2 * Math.PI, metres: 15 + random() * 20 }; // like a real one: near, not exact
   state.startTime = null; // the clock waits for this one, also when the one before is on the screen
   state.preparing = true;
   const t = state.target;
@@ -312,24 +337,24 @@ async function newScenario() {
   showVals();
 
   // The aircraft loiters around a random point up to ORBIT_CENTER_MAX_M from the target (not the target itself)
-  const cAng = Math.random() * 2 * Math.PI, cR = ORBIT_CENTER_MAX_M * Math.sqrt(Math.random()); // uniform in the disc
+  const cAng = random() * 2 * Math.PI, cR = ORBIT_CENTER_MAX_M * Math.sqrt(random()); // uniform in the disc
   const center = offsetLL(t.lat, t.lon, cAng, cR);
-  const bearing = Math.random() * 2 * Math.PI; // where on the circle the aircraft starts
+  const bearing = random() * 2 * Math.PI; // where on the circle the aircraft starts
   const p = offsetLL(center.lat, center.lon, bearing, distM);
   const ph = state.targetH + agl;
   state.platformLL = { ...p, h: ph };
   state.platform = Cesium.Cartesian3.fromDegrees(p.lon, p.lat, ph);
   // Orbit (loiter) around the centre point, random direction
-  state.orbit = { center, angle: bearing, radius: distM, dir: orbitDirSign() };
+  state.orbit = { center, angle: bearing, radius: distM, dir: orbitDirSign(random) };
 
   // Start aimed about 1 km away from the target, but only where the camera may look
   // (depression >= MIN_DEPRESSION + 1). Pick the reachable ground point closest to 1 km from the target.
   const reach = agl / Math.tan((MIN_DEPRESSION + 1) * DEG); // max horizontal look distance
-  const want = START_OFFSET_M * (0.8 + Math.random() * 0.4);
+  const want = START_OFFSET_M * (0.8 + random() * 0.4);
   const px = cR * Math.sin(cAng) + distM * Math.sin(bearing), py = cR * Math.cos(cAng) + distM * Math.cos(bearing); // platform, metres east/north of target
   let best = null;
   for (let i = 0; i < 300; i++) {
-    const a = Math.random() * 2 * Math.PI, r = reach * Math.sqrt(Math.random());
+    const a = random() * 2 * Math.PI, r = reach * Math.sqrt(random());
     const x = px + r * Math.sin(a), y = py + r * Math.cos(a);
     const err = Math.abs(Math.hypot(x, y) - want);
     if (!best || err < best.err) best = { x, y, err };
@@ -348,7 +373,8 @@ async function newScenario() {
   }
   state.slew = null;
 
-  state.northErr = (Math.random() < 0.5 ? -1 : 1) * Math.random() * 5; // north arrow error, 0-5 degrees
+  state.pointOff = { angle: random() * 2 * Math.PI, metres: 120 + random() * 200 };
+  state.northErr = (random() < 0.5 ? -1 : 1) * random() * 5; // north arrow error, 0-5 degrees
   state.preparing = false; // השעון מתחיל רק כשהתמונה נטענה ונכנסנו מעמוד הפתיחה
   start.restart();
   state.stopped = false;
@@ -362,9 +388,9 @@ async function newScenario() {
 
 // ---------- Point to: slew the sensor to the general area of the target (not exactly on it) ----------
 function pointTo() {
-  if (!state.platform) return;
+  if (!state.platform || state.game?.level === 'pro') return;
   const t = state.target;
-  const off = offsetLL(t.lat, t.lon, Math.random() * 2 * Math.PI, 120 + Math.random() * 200);
+  const off = offsetLL(t.lat, t.lon, state.pointOff.angle, state.pointOff.metres);
   const hp = headingPitch(state.platform, Cesium.Cartesian3.fromDegrees(off.lon, off.lat, state.targetH));
   let dh = hp.heading - state.heading;
   dh = Math.atan2(Math.sin(dh), Math.cos(dh)); // shortest way round
@@ -661,7 +687,7 @@ function step() {
     if (k >= 1) state.zoomAnim = null;
   }
   if (!start.open && !isCovered()) readInputs(dt);
-  if ($('orbitOn').checked && !held) orbitStep(dt);
+  if ($('orbitOn').checked && !held && state.startTime !== null) orbitStep(dt); // everyone starts from the same place, however long it loads
   updateZoomBar();
   // Sensor resolution: fewer effective pixels when zoomed out (wide field optics + atmosphere)
   // The other sources (Cesium) use the values they know
@@ -679,7 +705,7 @@ function step() {
   if (state.startTime === null && !state.preparing) {
     const progress = inWorld() ? world.progress() : 0;
     const loaded = inWorld() ? progress > 0.97 : scene.globe.show ? scene.globe.tilesLoaded : !!state.tileset?.tilesLoaded;
-    if (start.update({ loaded, progress, engine: !inWorld() || world.started() }, now)) { state.startTime = now; coach.start(); }
+    if (start.update({ loaded, progress, engine: !inWorld() || world.started() }, now)) { state.startTime = now - (state.game?.spent ?? 0) * 1000; if (state.game) state.game.spent = 0; coach.start(); }
     $('timer').textContent = inWorld() ? `טוען… ${Math.round(progress * 100)}%` : 'טוען…';
   } else if (!state.stopped && state.startTime !== null) {
     const s = Math.floor((now - state.startTime) / 1000);
@@ -861,6 +887,9 @@ presetSel.addEventListener('change', () => {
   pickRandomTarget();
   newScenario();
 });
+// Leaving in the middle of the challenge does not stop the time for good: it goes on from the same second
+setInterval(() => { if (state.game?.mode === 'daily' && state.startTime !== null && !state.stopped && !start.open) state.game.keep((performance.now() - state.startTime) / 1000); }, 500);
+
 // New scenario: a new random house in the same area (or the same map-picked target)
 let lastArea = 0; // where to go on after a target picked on the map
 function nextExercise() {
@@ -868,15 +897,18 @@ function nextExercise() {
   pickRandomTarget();
   newScenario();
 }
+const goToArea = (i) => { presetSel.value = String(i); presetSel.dispatchEvent(new Event('change')); };
 function goHome() {
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   setPicking(false);
   if (trainingValues) { setControls(trainingValues); trainingValues = null; }
-  state.game = false;
+  state.game = null;
   look.standard = false;
-  document.body.classList.remove('game');
+  if (cameraBefore !== null) { look.setMode(cameraBefore); cameraBefore = null; }
+  document.body.classList.remove('game', 'daily', 'pro');
   round.reset();
-  if (!start.goHome()) nextExercise(); // ready behind the start page
+  if (start.goHome()) return;
+  if (state.areaIdx !== start.area && state.areaIdx !== null) goToArea(start.area); else nextExercise(); // ready behind the start page
 }
 $('homeBtn').addEventListener('click', goHome);
 onOpen('areaPick', (dialog) => start.lend(dialog.querySelector('.slot')));
@@ -885,6 +917,7 @@ const CONTROLS = ['startMode', 'stab', 'northOn', 'footprintOn', 'orbitOn', 'gro
 const valueOf = (c) => (c.type === 'checkbox' ? c.checked : c.value);
 const standardOf = (c) => (c.type === 'checkbox' ? c.defaultChecked : c.options ? [...c.options].find((o) => o.defaultSelected).value : c.defaultValue);
 let trainingValues = null;
+let cameraBefore = null; // the challenge has one camera for everyone
 function setControls(values) {
   const changed = CONTROLS.some((c, i) => valueOf(c) !== values[i]);
   CONTROLS.forEach((c, i) => { if (c.type === 'checkbox') c.checked = values[i]; else c.value = values[i]; });
@@ -892,14 +925,36 @@ function setControls(values) {
   showNorth(); showFootprint(); showVals();
   return changed;
 }
-function setGame(on) {
-  state.game = on;
-  look.standard = on;
-  document.body.classList.toggle('game', on);
-  round.reset();
-  if (!on) return;
+function setGame(mode) {
+  const level = start.level;
+  const game = mode && { mode, level, region: start.region, finished() {} };
+  let done = [];
+  if (mode === 'daily') {
+    const day = today(), area = dailyArea(day), saved = progress(day, level);
+    done = saved.results;
+    Object.assign(game, {
+      day, area, region: start.regionOf(area), spent: saved.spent,
+      targets: dailyTargets(day, level, AREAS[area].buildings.length),
+      finished(results) { done = [...results]; saved.save(done, 0); },
+      keep(spent) { saved.save(done, spent); },
+    });
+  }
+  state.game = game;
+  look.standard = !!game;
+  document.body.classList.toggle('game', !!game);
+  document.body.classList.toggle('daily', mode === 'daily');
+  document.body.classList.toggle('pro', !!game && level === 'pro');
+  round.reset(done);
+  if (!game) return;
   trainingValues = CONTROLS.map(valueOf);
-  if (setControls(CONTROLS.map(standardOf))) newScenario();
+  const values = CONTROLS.map(standardOf);
+  if (level === 'pro') { values[CONTROLS.indexOf($('startMode'))] = 'pilot'; values[CONTROLS.indexOf($('footprintOn'))] = false; }
+  const changed = setControls(values);
+  if (mode === 'daily') {
+    cameraBefore = look.mode;
+    look.setMode(2);
+    goToArea(game.area);
+  } else if (changed) newScenario();
 }
 $('replayCoach').addEventListener('click', () => { $('help').close(); coach.start(true); });
 $('pointTo').addEventListener('click', pointTo);

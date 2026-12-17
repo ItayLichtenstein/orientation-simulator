@@ -19,7 +19,8 @@ export function createPhone(dialog, { declare, pointTo }) {
   let label = '';
   let openedAt = 0;
 
-  const say = (text) => { status.textContent = text; };
+  // wait: three dots that come one after another, as long as something is on its way
+  const say = (text, wait = false) => { status.firstElementChild.textContent = text; status.classList.toggle('waiting', wait); };
   const isOn = () => on;
   const tell = (message) => { for (const way of [channel, far]) if (way?.readyState === 'open' || way?.readyState === 1) way.send(message); };
   function drop() { attempt++; on = false; channel?.close(); peer?.close(); far?.close(); peer = channel = far = stick = pressed = null; off.hidden = true; document.body.classList.remove('phoneOn'); }
@@ -31,7 +32,7 @@ export function createPhone(dialog, { declare, pointTo }) {
     again.hidden = true;
     qr.hidden = false;
     qr.replaceChildren();
-    say('מכין קוד…');
+    say('מכין קוד', true);
     try {
       peer = new RTCPeerConnection(ICE);
       // An old position is worth nothing: no waiting for lost messages
@@ -74,7 +75,7 @@ export function createPhone(dialog, { declare, pointTo }) {
       image.make();
       qr.innerHTML = image.createSvgTag({ margin: 0, scalable: true });
       qr.dataset.url = url;
-      say('מחכה לטלפון…');
+      say('מחכה לטלפון', true);
       const until = performance.now() + WAIT_FOR_PHONE_MS;
       while (mine === attempt && !isOn()) {
         await new Promise((r) => setTimeout(r, ASK_EVERY_MS));
@@ -84,7 +85,7 @@ export function createPhone(dialog, { declare, pointTo }) {
         // One lost request is not the end: the next one comes in a moment
         const { answer } = await fetch(`/api/link?code=${code}&want=answer`).then((r) => r.json()).catch(() => ({}));
         if (answer && mine === attempt) {
-          say('מתחבר…');
+          say('מתחבר', true);
           await current.setRemoteDescription(answer).catch(() => {}); // without a direct way there is the other one
           setTimeout(() => { if (mine === attempt && !isOn()) lost('הטלפון לא הצליח להתחבר. נסו שוב עם קוד חדש'); }, 20000);
         }

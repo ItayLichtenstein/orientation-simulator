@@ -26,6 +26,12 @@ async function openPage(href) {
 }
 
 export function setupDialogs() {
+  // A window opens without a frame around its first button. The frame comes with the Tab key, for whoever uses the keyboard
+  for (const dialog of document.querySelectorAll('dialog')) {
+    dialog.tabIndex = -1;
+    const show = dialog.showModal;
+    dialog.showModal = () => { show.call(dialog); dialog.focus({ preventScroll: true }); };
+  }
   document.addEventListener('click', (e) => {
     const link = e.target.closest('a[href]');
     if (link && !link.target && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey) {

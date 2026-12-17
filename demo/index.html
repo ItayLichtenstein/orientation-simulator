@@ -81,17 +81,22 @@
         <li><b>גלגלת, W ו־S</b> לזום. <b>E ו־Q</b> לקפיצה בין שדות</li>
         <li><b>רווח</b> כשהצלב על המטרה: "אני מזוהה"</li>
       </ul>
-      <div class="loading" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="startStep">
-        <div class="track"><div class="fill"></div></div>
-        <div class="step"><span id="startStep">מוריד את התוכנה…</span><span class="percent"></span></div>
+      <div class="level">
+        <span class="modes" role="group" aria-label="רמה"><button data-level="regular">רמה רגילה</button><button data-level="pro">רמה מקצועית</button></span>
+        <span class="levelNote hint"></span>
       </div>
       <div class="play">
         <button class="go primary" data-play="game" disabled><b>משחק</b><span>5 מטרות, ניקוד ושיא</span></button>
-        <button data-play="training" disabled><b>אימון</b><span>בלי סוף, ההגדרות בידיים שלכם</span></button>
+        <button class="today" data-play="daily" disabled><b>האתגר היומי</b><span></span></button>
+        <button data-play="training" disabled><b>אימון</b><span>בלי סוף ובלי ניקוד</span></button>
       </div>
       <div class="before">
         <button data-dialog="help"><svg class="icon"><use href="#i-help"/></svg>איך משחקים</button>
         <button data-dialog="phone"><svg class="icon"><use href="#i-phone"/></svg><span class="phoneOffText">חיבור טלפון כסטיק</span><span class="phoneOnText">הטלפון מחובר</span></button>
+      </div>
+      <div class="loading" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="startStep">
+        <div class="track"><div class="fill"></div></div>
+        <div class="step"><span id="startStep">מוריד את התוכנה…</span><span class="percent"></span></div>
       </div>
       <div class="slow" hidden>
         <p>הטעינה לוקחת יותר מהרגיל. אפשר לנסות שוב, או להיכנס בזמן שהתמונה ממשיכה להיטען.</p>
@@ -278,7 +283,11 @@
     <h3>מתי זה נחשב</h3>
     <p>כשהצלב נמצא על הגג של הבית הנכון. לא חייבים לפגוע באמצע, כל מקום על הגג טוב. יש ניסיון אחד לכל מטרה.</p>
     <h3>ניקוד במשחק</h3>
-    <p>במשחק יש 5 מטרות. על כל בית נכון מקבלים 500 נקודות, ועוד עד 500 על מהירות. על טעות לא מקבלים נקודות. באימון אין ניקוד ואין סוף.</p>
+    <p>במשחק ובאתגר היומי יש 5 מטרות. על כל בית נכון מקבלים 500 נקודות, ועוד עד 500 על מהירות. על טעות לא מקבלים נקודות. באימון אין ניקוד ואין סוף.</p>
+    <h3>רמות</h3>
+    <p><b>רגילה:</b> המצלמה מתחילה ליד המטרה, ואפשר להיעזר בעקבה ובכיוון לאזור. <b>מקצועית:</b> מתחילים במבט קדימה מהכטמ״ם ומוצאים את האזור לבד, בלי עזרים. לכל רמה יש טבלה משלה.</p>
+    <h3>האתגר היומי</h3>
+    <p>כל יום 5 מטרות חדשות, זהות לכולם: אותם בתים, אותו מיקום של הכטמ״ם ואותה מצלמה תרמית. יש ניסיון אחד ביום בכל רמה.</p>
     <h3>הלכתם לאיבוד?</h3>
     <p><b>"כיוון לאזור המטרה"</b> מסובב את המצלמה לסביבה של הבית. <b>"עקבה"</b> מראה על המפה בירוק בערך מה המצלמה רואה עכשיו. יש לה סטייה של כמה עשרות מטרים, אז אל תסמכו רק עליה.</p>
     <h3>שליטה במצלמה</h3>
@@ -297,6 +306,14 @@
       <button id="replayCoach">הדרכה מההתחלה</button>
       <button data-dialog="report">משהו לא עובד?</button>
     </div>
+  </dialog>
+
+  <!-- After today's try: the table of the day -->
+  <dialog id="todayTable" aria-labelledby="todayTitle">
+    <header><h2 id="todayTitle">האתגר היומי</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
+    <p class="todayMine"></p>
+    <div class="scores"></div>
+    <div class="buttons"><button class="primary todaySend">שלחו לחברים</button></div>
   </dialog>
 
   <dialog id="report" aria-labelledby="reportTitle">
@@ -350,26 +367,18 @@
       <div>
         <h3>2. מחזיקים כמו ידית ומטים</h3>
         <div class="demo" role="img" aria-label="טלפון שמוחזק זקוף ומוטה ימינה ושמאלה, והתמונה במצלמה זזה איתו">
-          <svg viewBox="0 0 220 170">
-            <defs><clipPath id="demoView"><rect x="12" y="10" width="76" height="56" rx="5"/></clipPath></defs>
-            <g clip-path="url(#demoView)"><rect x="12" y="10" width="76" height="56" fill="#3a3f47"/><g class="ground" fill="#8b929c"><path d="M-40 44h180v5H-40z"/><path d="M34 -10h5v100h-5z"/><rect x="46" y="22" width="16" height="13"/><rect x="72" y="52" width="13" height="11"/><rect x="14" y="20" width="12" height="12"/><rect x="-10" y="54" width="18" height="11"/><rect x="98" y="24" width="15" height="13"/></g></g>
-            <path d="M42 38h16M50 30v16" stroke="#fff" stroke-width="1.5"/>
-            <rect x="12" y="10" width="76" height="56" rx="5" fill="none" stroke="#7b828d" stroke-width="2"/>
-            <g class="tilting">
-              <rect x="134" y="36" width="44" height="88" rx="8" fill="#15171a" stroke="#f3f4f6" stroke-width="2.5"/>
-              <circle cx="156" cy="56" r="11" fill="none" stroke="#7fd48a" stroke-width="2"/><path d="M156 49v14M149 56h14" stroke="#7fd48a" stroke-width="1.5"/>
-              <rect x="142" y="76" width="28" height="11" rx="3" fill="#e8b931"/>
-              <!-- The hand: the thumb in front, the fingers around the other side -->
-              <path d="M131 158v-32c0-8 2-14 8-18l12-9c5-3 10 3 6 7l-9 9h26c3 0 5-2 5-5v-6c8 2 11 9 10 18l-3 36z" fill="#c9a58a" stroke="#15171a" stroke-width="2" stroke-linejoin="round"/>
-              <path d="M179 92h5a4 4 0 0 1 0 9h-5M179 102h6a4 4 0 0 1 0 9h-6" fill="#c9a58a" stroke="#15171a" stroke-width="2"/>
-            </g>
-            <path d="M118 34a56 56 0 0 1 16 -17M194 34a56 56 0 0 0 -16 -17M118 34l1 -9M118 34l8 -4M194 34l-1 -9M194 34l-8 -4" fill="none" stroke="#e8b931" stroke-width="2.5" stroke-linecap="round"/>
+          <svg viewBox="0 0 400 252" fill="none" stroke="#15171a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <defs><clipPath id="demoView"><rect x="12" y="78" width="130" height="92" rx="6"/></clipPath></defs>
+            <g clip-path="url(#demoView)"><g transform="translate(-10 6)"><g class="ground" stroke-width="1.3"><path d="M-60 132h300M-60 142h300M62 40v92M72 40v92M62 142v60M72 142v60M150 142v60M160 142v60"/><path d="M86 84h30v16h-12v18h-18zM30 88h20v26h-20zM84 152h26v20h-26zM28 152h24v20h-24zM136 92h24v24h-24zM178 84h30v30h-30zM174 152h26v20h-26zM-4 90h22v24h-22z"/></g></g></g>
+            <rect x="12" y="78" width="130" height="92" rx="6"/><path d="M66 124h22M77 113v22" stroke-width="1.6"/>
+            <g transform="translate(146)"><g class="tilting"><path fill="#fff" d="M118 150C124 172 140 186 152 200C160 210 166 222 172 238L222 216C214 200 206 188 200 176C194 160 188 144 176 130C168 120 160 108 152 98L112 110Z"/><rect x="82" y="14" width="74" height="154" rx="12" fill="#fff"/><rect x="86.5" y="18.5" width="65" height="145" rx="8" stroke-width="1"/><path d="M112 24.5h14" stroke-width="1.8"/><path d="M157.2 50v16" stroke-width="2.4"/><circle cx="119" cy="48" r="13" stroke-width="1.4"/><path d="M119 39v18M110 48h18" stroke-width="1"/><circle cx="119" cy="48" r="5" stroke-width="1"/><rect x="101" y="70" width="36" height="12" rx="3" stroke-width="1.4"/><g fill="#fff"><path d="M82 138C77 138 74.5 141 74.5 145C74.5 149.5 78 152.5 82.5 153.500L92 156C97 157.2 101 155 101.5 151C102 147.5 99.5 145 96 143.500C91 141.3 87 138.5 82 138Z"/><path d="M82 118C75.5 117.5 72.5 121.5 72.5 126C72.5 131 76 134.5 81 136L96 140.500C101.5 142 106 139.5 106.5 135C107 131 104.5 128.5 100.5 126.500C94 123.5 88.5 118.5 82 118Z"/><path d="M82 98C75 97.5 71.5 101.5 71.5 106.500C71.5 111.5 75 115 80.5 116.500L98 121.500C103.5 123 108.5 120.5 109 115.500C109.5 111.5 106.5 108.5 102.5 106.500C95.5 103 89 98.5 82 98Z"/><path d="M82 79C75.5 78.5 72.5 82.5 72.5 87C72.5 92 76 95 81 96.500L96 101C101.5 102.5 106 100 106.5 95.500C107 91.5 104.5 89 100.5 87C94.5 84 88.5 79.5 82 79Z"/></g><g stroke-width="1"><path d="M104 88.800C100.5 87.6 96.8 89.3 96 92.300C95.3 95.3 97.6 98 101.2 98.9"/><path d="M106.5 108.700C103 107.5 99 109.3 98.2 112.300C97.5 115.3 100 118.2 103.8 119.2"/><path d="M104 128.300C100.5 127.2 96.8 128.8 96 131.800C95.3 134.7 97.6 137.3 101.2 138.2"/><path d="M99.2 144.800C96 143.9 92.8 145.2 92.2 147.800C91.6 150.4 93.6 152.6 96.8 153.5"/><path d="M83.5 83.500c-1.8 2-2.3 5-1.3 7.800M84 102.700c-1.8 2-2.4 5.2-1.3 8.200M83.5 122.500c-1.8 2-2.3 5-1.3 7.800M83 141.500c-1.5 1.6-1.9 4-1 6.3"/></g><path fill="#fff" stroke="none" d="M156 197C154 186 156 176 153 164C150 153 144 146 138 138C131 129 121 121 114 112C108 104 111 94 120 94C129 94 138 102 146 108C156 115 168 122 177 132C188 146 194 162 200 176L204 188Z"/><path d="M200 176C206 188 214 200 222 216"/><path d="M153 168C153 154 144 146 138 138C131 129 121 121 114 112C108 104 111 94 120 94C129 94 138 102 146 108C156 115 168 122 177 132C188 145 194 161 200 176"/><g stroke-width="1"><path d="M112.6 103.500C114.5 99 120 98 124.5 101.500C128.5 104.8 128 110 123.5 111.800C120.5 113 117.5 111.5 115.5 109"/><path d="M147 111.500c-3.5 1.5-6 4.5-7 8M150.5 114.500c-3 1.2-5.2 3.6-6.2 6.6"/><path d="M168 140c5 8 8 17 8 27M153 168c1 6 4 11 8 15"/><path d="M178 200c6-1 12-4 17-8"/></g><path fill="#fff" d="M167 232C184 229 206 219 219 208L232 238L176 256Z"/><path stroke-width="1" d="M170 237.500C187 234.5 208 225 221.5 214"/></g></g>
+            <path d="M196 62c-8 8-13 17-15 28M181 90l-5-9M181 90l8-7M334 62c8 8 13 17 15 28M349 90l5-9M349 90l-8-7" stroke-width="1.8"/>
           </svg>
         </div>
       </div>
     </div>
     <p>בטלפון לוחצים "הפעלה" כשהוא בתנוחה נוחה, וזה המרכז. ימינה ושמאלה מזיזים את המצלמה לצדדים, קדימה ואחורה מזיזים למעלה ולמטה. לא צריך להתקין כלום, ועובד מכל רשת.</p>
-    <p class="phoneState" role="status"></p>
+    <p class="phoneState"><span role="status"></span><i aria-hidden="true"><b>.</b><b>.</b><b>.</b></i></p>
     <div class="buttons"><button class="phoneAgain" hidden>קוד חדש</button><button class="phoneOff" hidden>ניתוק הטלפון</button></div>
   </dialog>
 

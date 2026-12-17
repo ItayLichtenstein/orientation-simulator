@@ -13,7 +13,7 @@ const PLACES = [['', 'כל הרצועה'], ['עזה', "עזה וג'באליה"],
 const LATER_LOADING_MS = 500; // a new scenario in a loaded area is ready sooner than this, and shows nothing
 const GIVE_UP_MS = 45000; // offer a way in when something never arrives
 
-export function createStart(root, { areas, preset, startMode, look, play, onPlay }) {
+export function createStart(root, { areas, preset, startMode, look, play, onPlay, daily }) {
   const $ = (selector) => root.querySelector(selector);
   let view = play ? 'game' : 'choose'; // choose -> loading -> game
   let shown = 0; // the bar never goes back while one area loads
@@ -34,6 +34,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     || (a.name.startsWith(place.value) && (a.world.photo === 'now') === (time.value === 'now'))));
   const next = (last) => (fitting().find((a) => a.i > last) ?? fitting()[0]).i;
   let area = next(saved.area ?? -1);
+  let level = saved.level === 'pro' ? 'pro' : 'regular';
   const within = $('.within');
   const picker = $('.where'), pickerHome = picker.parentElement;
   const go = $('.go');
@@ -48,13 +49,15 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     for (const b of root.querySelectorAll('[data-start]')) mark(b, b.dataset.start === startMode.value);
     slow.hidden = true;
     const sensor = look.mode ? 'מצלמה תרמית' : 'מצלמת יום';
-    const start = startMode.value === 'pilot' ? 'חלון טייס' : 'מצלמה על הקרקע';
-    $('.chosen').textContent = [region.within && time.value === 'before' ? `${region.name} לפני המלחמה` : region.name, sensor, start].join(' · ');
+    for (const b of root.querySelectorAll('[data-level]')) mark(b, b.dataset.level === level);
+    $('.levelNote').textContent = level === 'pro' ? 'מתחילים במבט קדימה ומחפשים לבד, בלי עקבה ובלי כיוון לאזור' : 'המצלמה מתחילה ליד המטרה, ויש עקבה וכיוון לאזור';
+    $('[data-play=daily] span').textContent = daily.label(level);
+    $('.chosen').textContent = [region.within && time.value === 'before' ? `${region.name} לפני המלחמה` : region.name, sensor].join(' · ');
   }
   const mark = (button, on) => { button.classList.toggle('active', on); button.setAttribute('aria-pressed', on); };
   const restart = () => { shown = 0; since = performance.now(); };
   const save = () => localStorage.setItem(STORE, JSON.stringify({
-    region: region.id, area, place: place.value, time: time.value, mode: look.mode, start: startMode.value,
+    region: region.id, area, place: place.value, time: time.value, mode: look.mode, start: startMode.value, level,
     northOn: document.getElementById('northOn').checked, footprintOn: document.getElementById('footprintOn').checked,
   }));
 
@@ -108,10 +111,12 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
       preset.dispatchEvent(new Event('change'));
     });
   }
+  for (const b of root.querySelectorAll('[data-level]')) b.addEventListener('click', () => { level = b.dataset.level; save(); draw(); });
   for (const button of root.querySelectorAll('[data-play]')) {
     button.disabled = false;
     button.addEventListener('click', () => {
       save();
+      if (button.dataset.play === 'daily' && daily.over(level)) return; // it shows the table instead
       view = 'loading';
       since = performance.now();
       draw();
@@ -128,6 +133,8 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     get open() { return view !== 'game'; },
     get area() { return area; },
     get region() { return region.id; },
+    get level() { return level; },
+    regionOf: (i) => regionOf(i)?.id,
     // The outline map, for a change of area in the middle of training. It goes back when the player comes home
     lend(slot) { slot.append(picker); },
     // Called every frame until the clock starts. True = the picture is ready and the player is in

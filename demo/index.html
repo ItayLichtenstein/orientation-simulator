@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>סימולטור הזדהות: מצאו את המטרה</title>
+  <meta name="description" content="הכלי באוויר. המטרה על המפה. כולם בקשר מחכים לשמוע ממך מילה אחת: מזוהה." />
+  <meta name="theme-color" content="#111214" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icon-180.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="he_IL" />
+  <meta property="og:title" content="סימולטור הזדהות: מצאו את המטרה" />
+  <meta property="og:description" content="הכלי באוויר. המטרה על המפה. כולם בקשר מחכים לשמוע ממך מילה אחת: מזוהה." />
+  <meta property="og:image" content="https://orientation-simulator.pages.dev/share-3.jpg" />
+  <meta property="og:url" content="https://orientation-simulator.pages.dev/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="module" src="/src/boot.js"></script>
+</head>
+<body>
+  <!-- Line icons, used with <use href="#i-…"> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.8v.1"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 5h12l-2.5 4L17 13H5"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-aim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></symbol>
+  </svg>
+
+  <!-- Start page (src/start.js): the area loads behind it while the player chooses. Then the same page is the loading page -->
+  <div id="start" data-view="choose">
+    <div class="card">
+      <h1>סימולטור הזדהות</h1>
+      <p class="lead"><b>הכלי באוויר. המטרה על המפה. כולם בקשר מחכים לשמוע ממך מילה אחת: מזוהה.</b><br />מצאו בתמונת המצלמה את הבית שמסומן במפה, והביאו אליו את הצלב.</p>
+      <img class="hero" src="/hero.jpg" width="1200" height="600" alt="משמאל מפה עם בית מסומן בעיגול אדום, מימין אותו בית בתמונה תרמית, מהצד ומכיוון אחר" />
+      <div class="choices">
+        <p class="chosen"></p>
+        <details>
+          <summary>שינוי אזור ומצלמה</summary>
+          <div class="pick">
+            <section>
+              <h2>אזור</h2>
+              <div class="where">
+              <div class="areas" role="group" aria-label="אזור">
+                <svg viewBox="0 0 290 300" aria-hidden="true"><g><path d="M97.6 270.4L102.3 266.6L105.1 262.9L105.1 257.2L107.0 253.5L119.2 242.2L119.2 240.3L115.5 235.6L115.5 235.6L125.8 219.7L132.4 204.7L133.3 201.8L136.1 193.4L136.1 192.4L137.1 191.5L143.6 171.8L152.1 131.4L152.1 123.0L152.1 121.1L154.0 120.2L157.7 122.0L160.5 119.2L162.4 114.5L161.5 112.7L162.4 106.1L163.3 103.3L163.3 99.5L164.3 97.6L164.3 97.6L170.9 98.6L171.8 96.7L178.4 96.7L180.2 97.6L182.1 100.4L183.1 100.4L193.4 97.6L196.2 92.0L196.2 85.4L199.0 79.8L200.0 79.8L202.8 83.6L203.7 80.7L206.5 80.7L210.3 76.0L215.9 74.2L220.6 68.5L220.6 68.5L219.7 72.3L215.9 75.1L218.7 77.0L215.9 80.7L218.7 82.6L218.7 87.3L220.6 88.2L220.6 91.1L219.7 93.9L219.7 95.8L222.5 96.7L223.4 107.0L225.3 110.8L221.6 118.3L220.6 122.0L215.0 129.6L215.0 129.6L209.3 132.4L206.5 134.2L203.7 135.2L200.0 138.9L200.9 140.8L200.0 141.8L200.9 146.4L200.0 147.4L200.0 147.4L200.0 149.3L199.0 149.3L200.9 152.1L200.0 154.9L200.9 154.9L200.0 156.8L200.0 156.8L199.0 157.7L200.0 157.7L199.0 158.7L200.0 159.6L198.1 160.5L200.0 162.4L200.0 162.4L187.8 159.6L186.8 152.1L184.0 151.1L177.4 151.1L172.7 148.3L170.9 148.3L168.0 151.1L160.5 154.9L159.6 157.7L157.7 166.2L156.8 167.1L155.8 168.0L154.9 171.8L156.8 172.7L156.8 175.6L152.1 180.2L154.0 185.9L154.9 194.3L154.0 202.8L156.8 209.3L152.1 211.2L152.1 213.1L152.1 214.0L156.8 215.0L159.6 212.2L169.9 215.9L171.8 217.8L171.8 221.6L164.3 223.4L152.1 233.8L151.1 236.6L150.2 244.1L145.5 253.5L146.4 256.3L150.2 258.2L159.6 256.3L169.0 256.3L173.7 254.4L182.1 247.8L186.8 245.0L191.5 244.1L191.5 244.1L191.5 245.0L191.5 245.0L191.5 250.7L188.7 259.1L188.7 261.9L186.8 265.7L187.8 268.5L190.6 277.9L190.6 279.8L186.8 287.3L185.9 292.9L182.1 298.5L107.0 298.5L103.3 290.1L97.6 270.4Z"/><path d="M200.0 162.4L200.0 164.3L199.0 163.3L199.0 168.0L200.0 169.0L200.0 171.8L200.9 174.6L200.0 175.6L200.9 175.6L199.0 182.1L200.0 184.0L198.1 184.0L199.0 184.9L198.1 187.8L198.1 189.6L197.1 190.6L197.1 192.4L197.1 197.1L198.1 202.8L198.1 203.7L197.1 205.6L199.0 213.1L198.1 214.0L200.0 219.7L197.1 222.5L193.4 230.9L191.5 244.1L191.5 244.1L191.5 245.0L191.5 245.0L191.5 244.1L191.5 244.1L186.8 245.0L182.1 247.8L173.7 254.4L169.0 256.3L159.6 256.3L150.2 258.2L146.4 256.3L145.5 253.5L150.2 244.1L151.1 236.6L152.1 233.8L164.3 223.4L171.8 221.6L171.8 217.8L169.9 215.9L159.6 212.2L156.8 215.0L152.1 214.0L152.1 213.1L152.1 211.2L156.8 209.3L154.0 202.8L154.9 194.3L154.0 185.9L152.1 180.2L156.8 175.6L156.8 172.7L154.9 171.8L155.8 168.0L156.8 167.1L157.7 166.2L159.6 157.7L160.5 154.9L168.0 151.1L170.9 148.3L172.7 148.3L177.4 151.1L184.0 151.1L186.8 152.1L187.8 159.6L200.0 162.4Z"/><path d="M164.3 97.6L163.3 96.7L164.3 95.8L165.2 93.9L168.0 92.9L169.0 89.2L169.9 90.1L171.8 85.4L172.7 82.6L170.9 79.8L173.7 77.0L175.6 72.3L175.6 68.5L177.4 64.8L177.4 63.8L183.1 58.2L187.8 46.9L186.8 46.0L187.8 45.1L188.7 41.3L190.6 40.4L193.4 31.9L193.4 25.3L192.4 22.5L194.3 21.6L196.2 22.5L200.9 21.6L201.8 18.8L201.8 17.8L203.7 14.1L206.5 14.1L204.7 12.2L204.7 9.4L206.5 2.8L205.6 0.0L204.7 -4.7L206.5 -6.6L206.5 -12.2L207.5 -15.0L209.3 -16.0L211.2 -15.0L215.0 -22.5L215.9 -22.5L275.1 -22.5L274.1 -18.8L277.9 -15.0L278.8 -14.1L278.8 -12.2L277.9 -10.3L277.9 -8.4L280.7 -4.7L280.7 -3.8L276.9 0.9L272.2 5.6L271.3 8.4L268.5 9.4L266.6 8.4L264.7 9.4L257.2 16.9L255.3 22.5L258.2 25.3L262.9 27.2L262.9 29.1L261.9 30.0L260.0 30.0L252.5 27.2L248.8 29.1L246.9 29.1L245.0 27.2L237.5 31.0L236.6 33.8L230.0 40.4L230.0 44.1L228.1 45.1L228.1 46.9L236.6 50.7L236.6 53.5L233.8 56.3L229.1 57.3L228.1 58.2L229.1 60.1L228.1 62.9L220.6 68.5L220.6 68.5L215.9 74.2L210.3 76.0L206.5 80.7L203.7 80.7L202.8 83.6L200.0 79.8L199.0 79.8L196.2 85.4L196.2 92.0L193.4 97.6L183.1 100.4L182.1 100.4L180.2 97.6L178.4 96.7L171.8 96.7L170.9 98.6L164.3 97.6Z"/></g><path class="zone" data-zone="beirut" d="M191.8 36.8L193.4 31.9L193.4 25.3L192.4 22.5L194.3 21.6L196.2 22.5L200.9 21.6L201.8 18.8L201.8 18.4L206.0 18.4L206.0 36.8Z"/><path class="zone" data-zone="south" d="M164.3 97.7L163.7 96.4L164.3 95.5L165.7 93.7L167.7 92.8L168.8 89.5L169.6 90.0L172.2 85.1L172.5 82.3L170.8 80.0L173.6 77.0L173.9 76.1L218.4 70.9L215.9 74.3L210.7 76.1L206.2 80.5L203.6 80.9L203.1 83.7L200.0 79.8L198.8 80.0L196.6 85.4L196.0 92.3L193.5 97.7L183.1 100.6L181.9 100.4L180.1 97.5L178.1 96.4L172.2 97.1L170.5 98.2L164.3 97.7Z"/><path class="zone" data-zone="tlv" d="M133.1 202.4L133.3 201.8L136.1 193.4L136.1 192.4L137.1 191.5L141.4 178.5L152.1 178.5L152.1 180.2L152.1 180.2L152.1 180.4L152.1 202.4Z"/><path class="zone" data-zone="gaza" d="M115.7 236.1L119.3 240.0L119.3 242.0L106.7 253.7L105.0 256.9L105.3 263.1L102.8 266.2L97.4 270.3L97.4 270.3L95.5 264.4L93.5 261.0L93.5 261.0L100.0 255.3L101.7 252.2L105.3 249.4L106.7 246.6L112.6 240.6L115.7 236.1Z"/></svg>
+              </div>
+              <div class="within" hidden>
+                <select aria-label="עיר בעזה" data-within="place"></select>
+                <select aria-label="תקופה" data-within="time"><option value="now">2025</option><option value="before">לפני המלחמה</option></select>
+              </div>
+              </div>
+            </section>
+            <section>
+              <h2>מצלמה</h2>
+              <div class="options">
+                <button data-sensor="day"><img src="/camera-day.jpg" width="320" height="200" alt="" />יום</button>
+                <button data-sensor="thermal"><img src="/camera-thermal.jpg" width="320" height="200" alt="" />תרמי</button>
+              </div>
+              <h2>הגדרות נוספות לאימון</h2>
+              <div class="more">
+                <span id="startLabel">נקודת התחלה</span>
+                <span class="modes" role="group" aria-labelledby="startLabel">
+                  <button data-start="aimed" title="המצלמה כבר מסתכלת על אזור המטרה">מצלמה על הקרקע</button>
+                  <button data-start="pilot" title="מסתכלים קדימה, ומחפשים את האזור לבד">חלון טייס</button>
+                </span>
+                <label>חץ צפון <input type="checkbox" data-same="northOn" /></label>
+                <label>עקבה <input type="checkbox" data-same="footprintOn" /></label>
+              </div>
+            </section>
+          </div>
+        </details>
+      </div>
+      <ul class="tips">
+        <li><b>גרירה בעכבר או חצים</b> מזיזים את המצלמה</li>
+        <li><b>גלגלת, W ו־S</b> לזום. <b>E ו־Q</b> לקפיצה בין שדות</li>
+        <li><b>רווח</b> כשהצלב על המטרה: "אני מזוהה"</li>
+      </ul>
+      <div class="loading" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="startStep">
+        <div class="track"><div class="fill"></div></div>
+        <div class="step"><span id="startStep">מוריד את התוכנה…</span><span class="percent"></span></div>
+      </div>
+      <div class="play">
+        <button class="go primary" data-play="game" disabled><b>משחק</b><span>5 מטרות, ניקוד ושיא</span></button>
+        <button data-play="training" disabled><b>אימון</b><span>בלי סוף, ההגדרות בידיים שלכם</span></button>
+      </div>
+      <div class="slow" hidden>
+        <p>הטעינה לוקחת יותר מהרגיל. אפשר לנסות שוב, או להיכנס בזמן שהתמונה ממשיכה להיטען.</p>
+        <button class="retry">ניסיון נוסף</button>
+        <button class="force">כניסה בלי לחכות</button>
+      </div>
+      <footer class="links">
+        <a href="/terms.html">תנאי שימוש</a>
+        <a href="/privacy.html">פרטיות</a>
+        <a href="/accessibility.html">נגישות</a>
+        <a href="/credits.html">קרדיטים</a>
+        <button class="link" data-dialog="report">דיווח על תקלה</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Shown instead of the simulator when it cannot run here (src/boot.js) -->
+  <div id="blocked" hidden>
+    <div class="card">
+      <h1></h1>
+      <p></p>
+      <div class="actions"></div>
+      <footer class="links">
+        <a href="/terms.html">תנאי שימוש</a>
+        <a href="/privacy.html">פרטיות</a>
+        <a href="/accessibility.html">נגישות</a>
+      </footer>
+    </div>
+  </div>
+
+  <header id="bar">
+    <div class="group">
+      <button id="homeBtn" class="quiet"><svg class="icon"><use href="#i-home"/></svg><span>מסך ראשי</span></button>
+      <p id="where"><b id="areaName"></b><span id="roundNow"></span></p>
+      <button id="changeArea" class="quiet training" data-dialog="areaPick"><svg class="icon"><use href="#i-pin"/></svg><span>החלפת אזור</span></button>
+    </div>
+    <div class="group">
+      <span class="modes" role="group" aria-label="מצלמה">
+        <button data-sensor="day">יום</button>
+        <button data-sensor="thermal">תרמי</button>
+      </span>
+      <button class="quiet" data-dialog="phone"><svg class="icon"><use href="#i-phone"/></svg><span>טלפון כסטיק</span></button>
+      <button class="quiet training" data-dialog="settings"><svg class="icon"><use href="#i-gear"/></svg><span>הגדרות</span></button>
+      <button class="quiet" data-dialog="help"><svg class="icon"><use href="#i-help"/></svg><span>עזרה</span></button>
+      <button class="quiet" data-dialog="report"><svg class="icon"><use href="#i-flag"/></svg><span>דיווח</span></button>
+    </div>
+  </header>
+
+  <main id="app">
+    <!-- הדף מימין לשמאל: הראשון מימין. חוזי מימין, מפה משמאל -->
+    <section id="camPane" aria-label="תמונת המצלמה">
+      <div id="cesium"></div>
+      <div id="north" title="צפון"><div class="arrow"></div><div class="n">N</div></div>
+      <div id="zoomBar">
+        <button id="zoomIn" aria-label="התקרבות לשדה הבא" title="התקרבות (E)">+</button>
+        <div id="zoomTrack"><div id="zoomMarker"></div></div>
+        <button id="zoomOut" aria-label="התרחקות לשדה הקודם" title="התרחקות (Q)">−</button>
+      </div>
+      <div id="crosshair"><div class="h"></div><div class="v"></div><div class="box"></div></div>
+      <div id="hud">
+        <span id="timer">00:00</span>
+        <span id="depNow"></span>
+        <span id="gpStatus"></span>
+      </div>
+      <div id="coach" role="status" hidden><p></p><button class="link">דילוג על ההדרכה</button></div>
+      <div id="actions">
+        <button id="pointTo" title="מזיז את המצלמה לאזור הכללי של המטרה (A)"><svg class="icon"><use href="#i-aim"/></svg>כיוון לאזור המטרה</button>
+        <button id="declare" class="primary" title="הצלב על המטרה (רווח)">אני מזוהה</button>
+      </div>
+      <div id="result" role="status" hidden></div>
+      <div id="status" role="status"></div>
+    </section>
+    <div id="divider" title="גרירה משנה את גודל החלונות, לחיצה כפולה מחזירה לחצי־חצי"></div>
+    <section id="mapPane" aria-label="מפה עם המטרה">
+      <div id="map"></div>
+      <button id="footprint" aria-pressed="false" title="מראה על המפה מה המצלמה רואה עכשיו">עקבה</button>
+      <p id="pickHint" hidden>לחצו על הבית שתרצו להפוך למטרה</p>
+    </section>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settingsTitle">
+    <header><h2 id="settingsTitle">הגדרות</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
+    <section>
+      <h3>המשימה</h3>
+      <label class="row">נקודת התחלה
+        <select id="startMode">
+          <option value="aimed" selected>מצלמה על הקרקע</option>
+          <option value="pilot">חלון טייס</option>
+        </select>
+      </label>
+      <div class="buttons">
+        <button id="pickTarget"><svg class="icon"><use href="#i-pin"/></svg>בחירת מטרה במפה</button>
+      </div>
+    </section>
+    <section>
+      <h3>המצלמה</h3>
+      <div id="polarity" class="row">מה נראה חם
+        <span class="modes" role="group" aria-label="מה נראה חם">
+          <button data-hot="2">לבן</button>
+          <button data-hot="3">שחור</button>
+        </span>
+      </div>
+      <label class="row">ייצוב
+        <select id="stab">
+          <option value="exact">מדויק – נשאר על אותה נקודה</option>
+          <option value="real" selected>ריאלי – סחיפה קטנה</option>
+          <option value="off">כבוי – מסתובב עם הכלי</option>
+        </select>
+      </label>
+      <label class="row">חץ צפון <input id="northOn" type="checkbox" checked /></label>
+      <label class="row">עקבה על המפה <input id="footprintOn" type="checkbox" checked /></label>
+      <label class="row dev">מקור <select id="camSource"></select></label>
+    </section>
+    <section>
+      <h3>הטיסה</h3>
+      <label class="row">טיסה במעגל ליד המטרה <input id="orbitOn" type="checkbox" checked /></label>
+      <label class="row">מהירות (קשר)
+        <select id="groundSpeed">
+          <option value="60">60</option>
+          <option value="65" selected>65</option>
+          <option value="70">70</option>
+        </select>
+      </label>
+      <label class="row">כיוון הסיבוב
+        <select id="orbitDir">
+          <option value="ccw" selected>נגד כיוון השעון</option>
+          <option value="cw">עם כיוון השעון</option>
+          <option value="random">אקראי</option>
+        </select>
+      </label>
+      <label class="row">גובה <input id="alt" type="range" min="3000" max="20000" step="500" value="8000" /></label>
+      <p class="hint" id="altVal"></p>
+      <label class="row">רדיוס המעגל (מ׳)
+        <select id="orbitR">
+          <option value="400">400</option>
+          <option value="500">500</option>
+          <option value="600">600</option>
+          <option value="700">700</option>
+          <option value="800" selected>800</option>
+          <option value="900">900</option>
+          <option value="1000">1,000</option>
+          <option value="1200">1,200</option>
+          <option value="1500">1,500</option>
+          <option value="2000">2,000</option>
+        </select>
+      </label>
+      <p class="hint" id="orbitRVal"></p>
+    </section>
+    <section>
+      <h3>המסך</h3>
+      <label class="row dev">תצלום במפה <select id="mapSource"></select></label>
+      <div class="buttons">
+        <button id="swap2">החלפת צדדים בין המפה למצלמה</button>
+      </div>
+    </section>
+    <!-- Live tuning of the picture (src/look.js) -->
+    <section id="look"><details>
+      <summary class="lookTitle"></summary>
+      <div class="lookBody"></div>
+      <div class="buttons">
+        <button class="lookReset">חזרה לברירת המחדל</button>
+        <button class="lookCopy dev">העתקת הערכים</button>
+      </div>
+    </details></section>
+  </dialog>
+
+  <!-- The same outline map as on the start page moves here (src/start.js) -->
+  <dialog id="areaPick" aria-labelledby="areaPickTitle">
+    <header><h2 id="areaPickTitle">לאן עוברים?</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
+    <div class="slot"></div>
+  </dialog>
+
+  <dialog id="help" aria-labelledby="helpTitle">
+    <header><h2 id="helpTitle">איך מתרגלים</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
+    <ol>
+      <li>במפה, <b class="red">עיגול אדום עם צלב</b> מסמן את הבית. <b class="blue">המשולש הכחול</b> הוא הכלי שלכם.</li>
+      <li>מזיזים את המצלמה עד שהצלב על אותו בית.</li>
+      <li>לוחצים <b>"אני מזוהה"</b> ורואים כמה דייקתם.</li>
+      <li>קשה? <b>"עקבה"</b> על המפה מראה בירוק מה המצלמה רואה עכשיו.</li>
+    </ol>
+    <table>
+      <thead><tr><th></th><th>עכבר</th><th>מקלדת</th><th>בקר משחק</th></tr></thead>
+      <tbody>
+        <tr><th>הזזה</th><td>גרירה</td><td>חצים, Shift למהירות</td><td>סטיק שמאלי</td></tr>
+        <tr><th>זום</th><td>גלגלת</td><td><kbd>W</kbd> <kbd>S</kbd></td><td>סטיק ימני או הדקים</td></tr>
+        <tr><th>קפיצת זום</th><td>+ / − בצד</td><td><kbd>E</kbd> <kbd>Q</kbd></td><td>RB, LB</td></tr>
+        <tr><th>כיוון לאזור המטרה</th><td>כפתור</td><td><kbd>A</kbd></td><td></td></tr>
+        <tr><th>אני מזוהה</th><td>כפתור</td><td><kbd>רווח</kbd></td><td>A</td></tr>
+      </tbody>
+    </table>
+    <div class="buttons">
+      <button id="replayCoach">הדרכה מההתחלה</button>
+      <button data-dialog="report">משהו לא עובד?</button>
+    </div>
+  </dialog>
+
+  <dialog id="report" aria-labelledby="reportTitle">
+    <header><h2 id="reportTitle">כתבו לנו</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
+    <form>
+      <fieldset class="kinds">
+        <legend>על מה?</legend>
+        <label><input type="radio" name="kind" value="bug" checked />תקלה</label>
+        <label><input type="radio" name="kind" value="idea" />הצעה</label>
+        <label><input type="radio" name="kind" value="access" />נגישות</label>
+        <label><input type="radio" name="kind" value="other" />אחר</label>
+      </fieldset>
+      <label>מה קרה, ומה ציפיתם שיקרה?
+        <textarea name="text" rows="5" maxlength="2000" required></textarea>
+      </label>
+      <label>מייל, אם תרצו תשובה (לא חובה)
+        <input name="email" type="email" maxlength="200" dir="ltr" autocomplete="email" />
+      </label>
+      <label class="trap" aria-hidden="true">אתר<input name="site" tabindex="-1" autocomplete="off" /></label>
+      <p class="hint">יישלחו גם האזור שתרגלתם, סוג הדפדפן, כרטיס המסך וגודל המסך. <a href="/privacy.html" target="_blank">מדיניות הפרטיות</a></p>
+      <p class="formError" role="alert" hidden></p>
+      <button class="primary">שליחה</button>
+    </form>
+    <div class="sent" hidden>
+      <p><b>תודה, זה הגיע אלינו.</b></p>
+      <button class="closeSent">חזרה לתרגול</button>
+    </div>
+  </dialog>
+
+  <!-- Terms, privacy and so on open here, so the simulator does not load again (src/dialogs.js) -->
+  <dialog id="page" aria-label="מידע על האתר">
+    <header><span></span><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
+    <article></article>
+  </dialog>
+
+  <dialog id="noPicture" aria-labelledby="noPictureTitle">
+    <header><h2 id="noPictureTitle">תמונת המצלמה לא עולה</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
+    <p>בדרך כלל זה קורה כשלכרטיס המסך נגמר הזיכרון. סגרו לשוניות ותוכנות כבדות ונסו שוב. אם זה חוזר, סגרו את הדפדפן לגמרי ופתחו מחדש, או נסו דפדפן אחר.</p>
+    <details open><summary>פרטים טכניים</summary><p id="whyPicture" dir="ltr"></p></details>
+    <div class="buttons"><button id="retryPicture" class="primary">ניסיון נוסף</button><button data-dialog="report">דיווח על התקלה</button></div>
+  </dialog>
+
+  <dialog id="phone" aria-labelledby="phoneTitle">
+    <header><h2 id="phoneTitle">הטלפון כסטיק</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
+    <ol>
+      <li>סרקו את הקוד במצלמה של הטלפון.</li>
+      <li>החזיקו אותו כמו ידית ולחצו "הפעלה". התנוחה ברגע הלחיצה היא המרכז.</li>
+      <li>הטיה לצד, קדימה או אחורה מזיזה את המצלמה.</li>
+    </ol>
+    <div class="qr" role="img" aria-label="קוד לסריקה בטלפון"></div>
+    <p class="phoneState" role="status"></p>
+    <div class="buttons"><button class="phoneAgain" hidden>קוד חדש</button><button class="phoneOff" hidden>ניתוק הטלפון</button></div>
+  </dialog>
+
+  <select id="preset" hidden></select>
+</body>
+</html>

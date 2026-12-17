@@ -1,0 +1,13 @@
+@import '@fontsource-variable/heebo';
+:root { --bg: #111214; --text: #f3f4f6; --muted: #b3b8c0; --line: #34383f; --accent: #e8b931; }
+body { margin: 0; padding: 32px 20px 64px; background: var(--bg); color: var(--text); font: 17px/1.65 'Heebo Variable', system-ui, Arial, sans-serif; }
+main { max-width: 66ch; margin: auto; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+h1 { margin: 28px 0 4px; font-size: 34px; line-height: 1.2; }
+h2 { margin: 32px 0 6px; font-size: 21px; }
+p { margin: 8px 0; text-wrap: pretty; }
+ul { padding-inline-start: 22px; }
+li { margin: 6px 0; }
+.date { color: var(--muted); }
+nav { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line); }

@@ -1,0 +1,60 @@
+@import '@fontsource-variable/heebo';
+:root { --bg: #111214; --raised: #282b31; --text: #f3f4f6; --muted: #b3b8c0; --outline: #7b828d; --accent: #e8b931; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; background: var(--bg); color: var(--text); font: 17px/1.5 'Heebo Variable', system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button { min-height: 48px; padding: 0 18px; border: 1px solid var(--outline); border-radius: 14px; background: transparent; color: inherit; font: inherit; font-weight: 500; touch-action: none; }
+button.primary { border-color: transparent; background: var(--accent); color: #15171a; font-weight: 700; }
+button.down { background: var(--raised); } button.primary.down { background: #c79a1c; }
+#hello { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 28px; }
+#hello h1 { margin: 0; font-size: 32px; line-height: 1.2; }
+#hello p { margin: 0; color: var(--muted); }
+#go { min-height: 60px; font-size: 20px; }
+
+/* ---------- The grip: worn black rubber, a bolted metal plate, matt buttons ---------- */
+:root {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.1 -.25'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  --scratches: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='420'%3E%3Cg stroke='%23fff' fill='none' stroke-linecap='round'%3E%3Cpath opacity='.10' d='M22 60l46-22M30 66l20-9M240 330l38-30M236 342l20-14M130 396l70-8M262 120l14 40'/%3E%3Cpath opacity='.06' stroke-width='2' d='M180 30l60 14M14 250l10 60M90 180l26-10'/%3E%3C/g%3E%3C/svg%3E");
+}
+#game { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background-color: #17181a;
+  background-image: linear-gradient(90deg, rgba(0,0,0,.8), transparent 16% 82%, rgba(0,0,0,.8)), var(--grain), repeating-linear-gradient(45deg, rgba(0,0,0,.55) 0 2px, transparent 2px 9px), repeating-linear-gradient(-45deg, rgba(0,0,0,.55) 0 2px, rgba(255,255,255,.035) 2px 3px, transparent 3px 9px);
+  background-blend-mode: normal, soft-light, normal, normal; }
+header { align-self: stretch; }
+#link { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 3px 11px; border: 1px solid #000; border-radius: 4px; background: #0b0c0d; box-shadow: 0 1px 0 rgba(255,255,255,.13); color: var(--muted); font-size: 14px; }
+#link::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #565b62; }
+#link.on::before { background: #6fe08a; box-shadow: 0 0 8px #6fe08a; }
+
+#scope { --size: min(30vw, 14.5vh); position: relative; flex: none; width: var(--size); height: var(--size); margin: 0 0 2.2vh; border: 5px solid #2a2c2f; border-radius: 50%; outline: 2px solid #000; background: radial-gradient(circle, #10150f, #050605 75%); box-shadow: inset 0 0 14px #000, 0 2px 0 2px rgba(255,255,255,.1); }
+#scope svg { width: 100%; fill: none; stroke: #6fe08a; stroke-width: 1; opacity: .45; display: block; }
+#scope i { position: absolute; inset: 43%; border-radius: 50%; background: #8dffa8; box-shadow: 0 0 10px #6fe08a; will-change: transform; }
+
+/* The plate: cut corners, bare metal at the edge, four screws */
+#pad { --cut: 24px; position: relative; flex: 0 1 410px; min-height: 0; width: 100%; max-width: 430px; display: grid; direction: ltr; grid-template: minmax(0, 1fr) 58px / 45% 1fr; gap: 22px 16px; padding: 34px 20px 36px;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+  background-color: #35383b; background-image: var(--scratches), linear-gradient(160deg, rgba(255,255,255,.13), transparent 32% 70%, rgba(0,0,0,.4)), var(--grain); background-blend-mode: normal, normal, overlay; }
+#pad::before { content: ""; position: absolute; inset: 3px; pointer-events: none; background: linear-gradient(160deg, rgba(255,255,255,.3), rgba(255,255,255,.04) 40%, rgba(0,0,0,.5));
+  --in: 23px; clip-path: polygon(evenodd, var(--in) 0, calc(100% - var(--in)) 0, 100% var(--in), 100% calc(100% - var(--in)), calc(100% - var(--in)) 100%, var(--in) 100%, 0 calc(100% - var(--in)), 0 var(--in), var(--in) 0, calc(var(--in) + .6px) 1.5px, 1.5px calc(var(--in) + .6px), 1.5px calc(100% - var(--in) - .6px), calc(var(--in) + .6px) calc(100% - 1.5px), calc(100% - var(--in) - .6px) calc(100% - 1.5px), calc(100% - 1.5px) calc(100% - var(--in) - .6px), calc(100% - 1.5px) calc(var(--in) + .6px), calc(100% - var(--in) - .6px) 1.5px, calc(var(--in) + .6px) 1.5px); }
+.screw { position: absolute; width: 15px; height: 15px; border-radius: 50%; background: linear-gradient(transparent 43%, #0c0d0e 43% 57%, transparent 57%), radial-gradient(circle at 35% 30%, #8b9096, #3d4145 70%); box-shadow: 0 0 0 2px #16181a; transform: rotate(var(--turn)); }
+.screw:nth-of-type(1) { --turn: 28deg; top: 11px; left: 32px; } .screw:nth-of-type(2) { --turn: -50deg; top: 11px; right: 32px; }
+.screw:nth-of-type(3) { --turn: 80deg; bottom: 11px; left: 32px; } .screw:nth-of-type(4) { --turn: 12deg; bottom: 11px; right: 32px; }
+
+#pad button { min-width: 0; min-height: 0; padding: 0 6px; border: 0; border-radius: 9px; direction: rtl; color: #17191b; font-weight: 800; background-color: #a3a7aa; background-image: linear-gradient(rgba(255,255,255,.2), rgba(0,0,0,.2)), var(--grain); background-blend-mode: normal, overlay;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 0 0 1px rgba(0,0,0,.22), 0 5px 0 #4c5054, 0 6px 0 2px #0a0b0c, 0 12px 12px rgba(0,0,0,.55); transition: transform .05s; }
+#pad button.down { transform: translateY(4px); filter: brightness(.86); box-shadow: inset 0 2px 5px rgba(0,0,0,.4), 0 1px 0 #4c5054, 0 2px 0 2px #0a0b0c; }
+
+/* Zoom: one rocker of two ribbed halves */
+#zoom { display: grid; grid-template-rows: 1fr 1fr; gap: 14px; min-height: 0; }
+#pad #zoom button { display: grid; place-items: center; background-image: radial-gradient(circle at 50% 50%, #a3a7aa 0 34px, transparent 35px), linear-gradient(rgba(255,255,255,.16), rgba(0,0,0,.22)), repeating-linear-gradient(rgba(0,0,0,.42) 0 2px, rgba(255,255,255,.22) 2px 3px, transparent 3px 9px); background-blend-mode: normal; }
+#pad #in { border-radius: 34px 34px 8px 8px; } #pad #out { border-radius: 8px 8px 34px 34px; }
+#zoom svg { width: 46px; fill: none; stroke: #17191b; stroke-width: 3.6; }
+
+/* The main button sits inside a striped guard */
+#guard { min-height: 0; display: grid; padding: 11px 11px 15px; border-radius: 12px; background: var(--grain), repeating-linear-gradient(-45deg, #b98f1d 0 13px, #17181a 13px 26px); background-blend-mode: multiply, normal; box-shadow: inset 0 0 0 2px #0a0b0c, inset 0 4px 12px rgba(0,0,0,.7); }
+#pad #fire { font-size: clamp(24px, 7.4vw, 31px); line-height: 1.12; background-color: #dba51f; box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(0,0,0,.25), 0 5px 0 #77560a, 0 6px 0 2px #0a0b0c; }
+#fire span { display: block; }
+#pad #aim { grid-column: 2; font-size: 17px; }
+/* Not for the flight itself, so it is dark and lies flat */
+#pad #center { grid-column: 1; grid-row: 2; display: flex; align-items: center; justify-content: center; gap: 7px; color: #ff9a62; font-size: 16px; font-weight: 700; background-color: #1b1d1f; background-image: var(--grain); background-blend-mode: soft-light; box-shadow: inset 0 0 0 1.5px #8c4a28, inset 0 3px 7px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.14); }
+#center svg { flex: none; width: 19px; fill: none; stroke: currentColor; stroke-width: 2; }
+#pad #center.down { transform: none; }
+@media (max-width: 350px) { #center svg { display: none; } }

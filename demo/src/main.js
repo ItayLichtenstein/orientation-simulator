@@ -1,0 +1,997 @@
+// סימולטור הזדהות – דמו
+// חצי אחד: מפה דו־ממדית (Leaflet) עם המטרה. חצי שני: "חוזי" תלת־ממדי (CesiumJS) מכלי טיס רחוק.
+import AREAS from './areas.json'; // buildings per area: footprint polygon + roof target point (Microsoft Building Footprints, ODbL); rebuilt by tools/build_areas.py
+import { createEffectStage } from './effects.js';
+import { showBuildings3D } from './buildings3d.js';
+import { createWorld } from './world.js';
+import { createLook } from './look.js';
+import { createStart } from './start.js';
+import { createRound } from './round.js';
+import { createCoach } from './coach.js';
+import { createPhone } from './phone.js';
+import { isCovered, onOpen } from './dialogs.js';
+import { setReportDetails } from './report.js';
+import { ESRI_PHOTO } from './esri.js';
+
+const Cesium = window.Cesium;
+const L = window.L;
+const $ = (id) => document.getElementById(id);
+const DEG = Math.PI / 180;
+
+// ---------- מפתחות (מגיעים מהקובץ demo/.env, Vite מכניס אותם בזמן הרצה) ----------
+const GOOGLE_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY || '').trim();
+const ION_TOKEN = (import.meta.env.VITE_CESIUM_ION_TOKEN || '').trim();
+if (ION_TOKEN) Cesium.Ion.defaultAccessToken = ION_TOKEN;
+if (GOOGLE_KEY) Cesium.GoogleMaps.defaultApiKey = GOOGLE_KEY;
+
+// ---------- מקורות לחוזי ----------
+const CAM_SOURCES = [
+  { id: 'world', name: 'תלת־ממד שלנו', ok: true },
+  { id: 'esri', name: 'Esri תצ"א על פני שטח', ok: true },
+  { id: 'google3d', name: 'Google תלת־ממד פוטוריאליסטי', ok: !!(GOOGLE_KEY || ION_TOKEN), need: 'מפתח Google' },
+  { id: 'bing', name: 'Bing תצ"א (דרך ion, אם עדיין זמין)', ok: !!ION_TOKEN, need: 'טוקן Cesium ion' },
+  { id: 'esri3d', name: 'Esri + בניינים בתלת־ממד (בלי מפתח)', ok: true },
+  { id: 'osmb', name: 'Cesium ion – תצ"א עולמית + OSM Buildings', ok: !!ION_TOKEN, need: 'טוקן Cesium ion' },
+];
+
+// ---------- מקורות למפה ----------
+const WAYBACK = (release) =>
+  `https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/${release}/{z}/{y}/{x}`;
+// The photo of the area: 'now', or the archive number for an area from before the war, so that the map shows that time too
+const areaPhoto = () => AREAS[state.areaIdx ?? lastArea]?.world?.photo ?? 'now';
+const MAP_SOURCES = [
+  // The player sees one map: the photo that fits the area. The others are for tests (?dev)
+  { id: 'area', name: 'מתאים לאזור', url: () => (areaPhoto() === 'now' ? ESRI_PHOTO : WAYBACK(areaPhoto())), maxNative: 18, attr: 'Esri, Maxar, Earthstar Geographics' },
+  { id: 'wb2024', name: 'לוויין, 2024', url: () => WAYBACK(16453), maxNative: 18, attr: 'Esri World Imagery Wayback' },
+  { id: 'google2d', name: 'Google לוויין 2D', google: true, ok: !!GOOGLE_KEY, need: 'מפתח Google' },
+];
+
+// ---------- מצב ----------
+const WIDE_RES_FACTOR = 0.45; // at the widest field the picture has this fraction of the sensor's pixels
+const fx = { mode: 2, contrast: 1.4, noise: 0.06, blur: 0.75 };
+const state = {
+  target: null, // {name, lat, lon}
+  targetH: 0, // גובה הקרקע במטרה (מטרים)
+  platform: null, // Cartesian3 – מיקום הכלי
+  platformLL: null, // {lat, lon, h}
+  heading: 0, northErr: 0, orbit: null, areaIdx: 0, slew: null, zoomAnim: null, pitch: -20 * DEG, fov: 20 * DEG,
+  startTime: 0, stopped: false,
+  camSource: 'world', tileset: null,
+  picking: false,
+  game: false, // a game: five targets, points, fixed settings. Otherwise training
+};
+
+const look = createLook($('look'), document.querySelectorAll('[data-sensor]'), $('polarity'));
+const qs = new URLSearchParams(location.search);
+const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onPlay: (mode) => setGame(mode === 'game') });
+const setStatus = (msg) => { $('status').textContent = msg || ''; };
+const coach = createCoach($('coach'));
+const round = createRound($('result'), { label: $('roundNow'), isGame: () => state.game, region: () => start.region, next: () => nextExercise(), again: () => newScenario(), home: () => goHome() });
+const phone = createPhone($('phone'), { declare: () => mainAction(), pointTo: () => { if (!start.open) pointTo(); } });
+
+// ============================== CESIUM ==============================
+// Cesium draws only the sources that are not our own world. It takes a second share of the graphics card, so it starts
+// only when one of them is chosen. Its mathematics and ground heights work without it
+let viewer = null, scene = null, camera = null;
+function startCesium() {
+  if (viewer) return;
+  viewer = new Cesium.Viewer('cesium', {
+    baseLayer: false,
+    baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false,
+    navigationHelpButton: false, animation: false, timeline: false, fullscreenButton: false,
+    infoBox: false, selectionIndicator: false,
+  });
+  scene = viewer.scene;
+  camera = viewer.camera;
+  scene.screenSpaceCameraController.enableInputs = false; // אנחנו שולטים במצלמה בעצמנו
+  scene.globe.depthTestAgainstTerrain = true;
+  scene.globe.maximumScreenSpaceError = 1.5; // תמונה חדה יותר
+  scene.fog.enabled = true; // אובך בטווח
+  viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1.5);
+
+  const effect = createEffectStage(Cesium, fx);
+  scene.postProcessStages.add(effect);
+  scene.preRender.addEventListener(step);
+}
+
+// Our own 3D world; Cesium stops drawing while it is shown
+const world = createWorld($('cesium'));
+const inWorld = () => state.camSource === 'world';
+
+// ---------- פני שטח (גבהים) ----------
+let terrainPromise = null;
+function getTerrain() {
+  if (!terrainPromise) {
+    terrainPromise = (async () => {
+      try {
+        if (ION_TOKEN) try { return await Cesium.createWorldTerrainAsync(); } catch { /* an old key: go on without it */ }
+        // בלי מפתח: מודל הגבהים הציבורי של Esri
+        return await Cesium.ArcGISTiledElevationTerrainProvider.fromUrl(
+          'https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer');
+      } catch (e) {
+        console.warn('terrain failed', e);
+        if (!inWorld()) setStatus('לא הצלחתי לטעון מודל גבהים – השטח יהיה שטוח');
+        terrainPromise = null; // the next exercise asks again
+        return new Cesium.EllipsoidTerrainProvider();
+      }
+    })();
+  }
+  return terrainPromise;
+}
+
+const HEIGHT_WAIT_MS = 8000;
+let lastHeight = 0; // of the previous target: a better guess than sea level when the server does not answer
+async function groundHeight(lat, lon) {
+  const c = [Cesium.Cartographic.fromDegrees(lon, lat)];
+  const ask = async () => {
+    const tp = await getTerrain();
+    try {
+      await Cesium.sampleTerrainMostDetailed(tp, c);
+    } catch {
+      try { await Cesium.sampleTerrain(tp, 12, c); } catch { /* שטוח */ }
+    }
+    return c[0].height;
+  };
+  const height = await Promise.race([ask().catch(() => null), new Promise((r) => setTimeout(r, HEIGHT_WAIT_MS))]);
+  if (height) lastHeight = height;
+  return height || lastHeight;
+}
+
+// ---------- החלפת מקור החוזי ----------
+async function applyCamSource(id) {
+  state.camSource = id;
+  setStatus('טוען מקור…');
+  if (state.tileset) { scene.primitives.remove(state.tileset); state.tileset = null; }
+  if (id !== 'esri3d') dropBuildings3D();
+  if (id !== 'world') startCesium();
+  viewer?.imageryLayers.removeAll();
+  if (viewer) viewer.useDefaultRenderLoop = id !== 'world';
+  if (id === 'world') { setStatus(''); return; } // shown by newScenario, when the target is known
+  world.hide();
+  try {
+    if (id === 'google3d') {
+      scene.globe.show = false;
+      const tileset = await Cesium.createGooglePhotorealistic3DTileset(undefined, { showCreditsOnScreen: true });
+      if (state.camSource !== id) return;
+      state.tileset = scene.primitives.add(tileset);
+      tileset.tileFailed.addEventListener((e) => setStatus('שגיאה בטעינת אריחי Google: ' + (e.message || '')));
+    } else {
+      scene.globe.show = true;
+      viewer.terrainProvider = await getTerrain();
+      if (id === 'bing') {
+        // Bing via ion: Cesium promised it only until Sept 2026, so it may no longer respond
+        viewer.imageryLayers.add(Cesium.ImageryLayer.fromProviderAsync(Cesium.IonImageryProvider.fromAssetId(2)));
+      } else if (id === 'osmb') {
+        viewer.imageryLayers.add(Cesium.ImageryLayer.fromWorldImagery()); // ion's default world imagery
+        const tileset = await Cesium.createOsmBuildingsAsync();
+        if (state.camSource !== id) return;
+        state.tileset = scene.primitives.add(tileset);
+      } else {
+        viewer.imageryLayers.add(new Cesium.ImageryLayer(new Cesium.UrlTemplateImageryProvider({
+          url: ESRI_PHOTO,
+          maximumLevel: 19,
+          credit: 'Esri, Maxar, Earthstar Geographics',
+        })));
+      }
+    }
+    setStatus('');
+    if (id === 'esri3d') ensureBuildings3D();
+  } catch (e) {
+    console.error(e);
+    const msg = 'לא הצלחתי לטעון את המקור (' + (e.message || e) + '). חוזר ל-Esri. בדקו את המפתח ב-.env';
+    if (id !== 'esri') {
+      $('camSource').value = 'esri';
+      await applyCamSource('esri');
+    }
+    setStatus(msg);
+  }
+}
+
+// ---------- 3D buildings (Microsoft footprints) for the 'esri3d' camera source ----------
+const B3D_RADIUS_M = 1100; // the per-area files cover this radius around the area centre
+let b3d = null; // { idx, handle | null, loading: Promise }
+function dropBuildings3D() {
+  if (b3d?.handle) b3d.handle.destroy();
+  b3d = null;
+}
+function areaForTarget() {
+  if (state.areaIdx !== null && state.areaIdx !== undefined) return state.areaIdx;
+  const t = state.target;
+  let best = null;
+  AREAS.forEach((a, i) => {
+    const d = Math.hypot((a.lat - t.lat) * 111320, (a.lon - t.lon) * 111320 * Math.cos(t.lat * DEG));
+    if (d < B3D_RADIUS_M && (!best || d < best.d)) best = { i, d };
+  });
+  return best ? best.i : null;
+}
+async function ensureBuildings3D() {
+  if (state.camSource !== 'esri3d' || !state.target) return;
+  const idx = areaForTarget();
+  if (b3d && b3d.idx === idx) return;
+  dropBuildings3D();
+  if (idx === null || AREAS[idx].b3d === undefined) { setStatus('אין נתוני בניינים לאזור הזה – רק תצ"א'); return; }
+  const mine = (b3d = { idx, handle: null });
+  const a = AREAS[idx];
+  try {
+    const handle = await showBuildings3D(Cesium, viewer, {
+      url: `${import.meta.env.BASE_URL}buildings/${a.b3d}.json`, lat0: a.lat, lon0: a.lon, radiusM: B3D_RADIUS_M,
+      terrain: await getTerrain(), onStatus: setStatus,
+    });
+    if (b3d !== mine) { handle.destroy(); return; } // source or area changed meanwhile
+    mine.handle = handle;
+  } catch (e) {
+    console.error(e);
+    setStatus('לא הצלחתי לטעון בניינים בתלת־ממד: ' + (e.message || e));
+  }
+}
+
+// ---------- גאומטריה ----------
+// נקודה במרחק ובכיוון מסוימים מנקודה אחרת (קירוב שטוח – מספיק לכמה ק"מ)
+function offsetLL(lat, lon, bearingRad, meters) {
+  const north = meters * Math.cos(bearingRad);
+  const east = meters * Math.sin(bearingRad);
+  return { lat: lat + north / 111320, lon: lon + east / (111320 * Math.cos(lat * DEG)) };
+}
+
+// כיוון (heading) וזווית (pitch) מנקודה לנקודה, במערכת מזרח־צפון־למעלה של נקודת המוצא
+function headingPitch(from, to) {
+  const enu = Cesium.Transforms.eastNorthUpToFixedFrame(from);
+  const inv = Cesium.Matrix4.inverseTransformation(enu, new Cesium.Matrix4());
+  const v = Cesium.Matrix4.multiplyByPoint(inv, to, new Cesium.Cartesian3());
+  return { heading: Math.atan2(v.x, v.y), pitch: Math.atan2(v.z, Math.hypot(v.x, v.y)) };
+}
+
+function surfaceDistance(a, b) {
+  const g = new Cesium.EllipsoidGeodesic(a, b);
+  return g.surfaceDistance;
+}
+
+// ---------- Target: a random building in the chosen area; the point is deep inside its roof ----------
+function pickRandomTarget() {
+  const area = AREAS[state.areaIdx];
+  const b = area.buildings[Math.floor(Math.random() * area.buildings.length)];
+  state.target = { name: area.name, lat: b.t[0], lon: b.t[1], poly: b.poly, h: b.h };
+}
+
+const surfaceKm = (a, b) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * DEG)) * 111.32;
+
+// Point-in-polygon on a local metric grid, with a margin in metres (footprints can be a few metres off the imagery)
+const BUILDING_MARGIN_M = 2;
+function inBuilding(lat, lon, poly, margin = BUILDING_MARGIN_M) {
+  const k = Math.cos(lat * DEG), m = 111320;
+  const xy = poly.map(([la, lo]) => [(lo - lon) * m * k, (la - lat) * m]); // hit point at the origin
+  let inside = false, dmin = Infinity;
+  for (let i = 0, j = xy.length - 1; i < xy.length; j = i++) {
+    const [x1, y1] = xy[j], [x2, y2] = xy[i];
+    if ((y1 > 0) !== (y2 > 0) && 0 < (x2 - x1) * (0 - y1) / (y2 - y1) + x1) inside = !inside;
+    const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy;
+    const t = L2 ? Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / L2)) : 0;
+    dmin = Math.min(dmin, Math.hypot(x1 + t * dx, y1 + t * dy));
+  }
+  return inside || dmin <= margin;
+}
+// Building that contains a point (for a target picked by clicking the map), or null
+function buildingAt(lat, lon) {
+  for (const a of AREAS) {
+    if (Math.abs(a.lat - lat) > 0.02 || Math.abs(a.lon - lon) > 0.02) continue;
+    for (const b of a.buildings) if (inBuilding(lat, lon, b.poly, 0)) return b;
+  }
+  return null;
+}
+
+// ---------- תרחיש ----------
+let targetEntity = null;
+// Orbit direction from settings: +1 = clockwise (bearing grows), -1 = counter-clockwise
+const orbitDirSign = () => ({ cw: 1, ccw: -1 }[$('orbitDir').value] ?? (Math.random() < 0.5 ? 1 : -1));
+const MAP_START_ZOOM = 15; // about a 300 m scale bar
+const ORBIT_CENTER_MAX_M = 300; // orbit centre: random point within this distance of the target
+let scenario = 0;
+async function newScenario() {
+  const mine = ++scenario; // two quick clicks: only the last one counts
+  const t = state.target;
+  // זווית השפלה = הזווית מתחת לאופק (90° = ישר למטה). המרחק נגזר ממנה ומהגובה
+  // Areas we have not prepared yet are shown with the plain aerial photo
+  const ownWorld = (AREAS[state.areaIdx] ?? AREAS.find((a) => a.world && surfaceKm(a, t) < 3))?.world;
+  const source = $('camSource').value === 'world' && !ownWorld ? 'esri' : $('camSource').value;
+  if (source !== state.camSource) await applyCamSource(source);
+  if (mine !== scenario) return;
+  if (inWorld()) { world.show(ownWorld, t.lat, t.lon); world.setTarget(null); }
+  setStatus('מחשב מיקום…');
+  map.setView([t.lat, t.lon], MAP_START_ZOOM); // move the map right away, before the height lookup
+  ensureBuildings3D(); // no-op unless the camera source is 'esri3d'
+  const targetH = await groundHeight(t.lat, t.lon);
+  if (mine !== scenario) return;
+  state.targetH = targetH;
+  // Altitude is given in feet above sea level; keep at least MIN_AGL_M above the target
+  const agl = Math.max(Number($('alt').value) * FT - state.targetH, MIN_AGL_M);
+  const distM = Number($('orbitR').value); // orbit radius, metres (the yellow circle)
+  state.agl = agl;
+  showVals();
+
+  // The aircraft loiters around a random point up to ORBIT_CENTER_MAX_M from the target (not the target itself)
+  const cAng = Math.random() * 2 * Math.PI, cR = ORBIT_CENTER_MAX_M * Math.sqrt(Math.random()); // uniform in the disc
+  const center = offsetLL(t.lat, t.lon, cAng, cR);
+  const bearing = Math.random() * 2 * Math.PI; // where on the circle the aircraft starts
+  const p = offsetLL(center.lat, center.lon, bearing, distM);
+  const ph = state.targetH + agl;
+  state.platformLL = { ...p, h: ph };
+  state.platform = Cesium.Cartesian3.fromDegrees(p.lon, p.lat, ph);
+  // Orbit (loiter) around the centre point, random direction
+  state.orbit = { center, angle: bearing, radius: distM, dir: orbitDirSign() };
+
+  // Start aimed about 1 km away from the target, but only where the camera may look
+  // (depression >= MIN_DEPRESSION + 1). Pick the reachable ground point closest to 1 km from the target.
+  const reach = agl / Math.tan((MIN_DEPRESSION + 1) * DEG); // max horizontal look distance
+  const want = START_OFFSET_M * (0.8 + Math.random() * 0.4);
+  const px = cR * Math.sin(cAng) + distM * Math.sin(bearing), py = cR * Math.cos(cAng) + distM * Math.cos(bearing); // platform, metres east/north of target
+  let best = null;
+  for (let i = 0; i < 300; i++) {
+    const a = Math.random() * 2 * Math.PI, r = reach * Math.sqrt(Math.random());
+    const x = px + r * Math.sin(a), y = py + r * Math.cos(a);
+    const err = Math.abs(Math.hypot(x, y) - want);
+    if (!best || err < best.err) best = { x, y, err };
+  }
+  const off = offsetLL(t.lat, t.lon, Math.atan2(best.x, best.y), Math.hypot(best.x, best.y));
+  const aim = Cesium.Cartesian3.fromDegrees(off.lon, off.lat, state.targetH);
+  const hp = headingPitch(state.platform, aim);
+  state.heading = hp.heading;
+  state.pitch = hp.pitch;
+  state.fov = START_FOV;
+  if ($('startMode').value === 'pilot') {
+    // "Pilot window": looking at the horizon along the flight direction (tangent to the orbit). At the horizon
+    // the sensor turns with the aircraft, so it keeps looking forward until the trainee moves it.
+    state.heading = state.orbit.angle + state.orbit.dir * Math.PI / 2;
+    state.pitch = 0;
+  }
+  state.slew = null;
+
+  state.northErr = (Math.random() < 0.5 ? -1 : 1) * Math.random() * 5; // north arrow error, 0-5 degrees
+  state.startTime = null; // השעון מתחיל רק כשהתמונה נטענה ונכנסנו מעמוד הפתיחה
+  start.restart();
+  state.stopped = false;
+  round.hide();
+  $('areaName').textContent = AREAS[state.areaIdx]?.name ?? 'מטרה שבחרתם';
+  $('actions').hidden = false;
+  if (targetEntity) { viewer.entities.remove(targetEntity); targetEntity = null; }
+  updateMap();
+  if ($('status').textContent === 'מחשב מיקום…') setStatus('');
+}
+
+// ---------- Point to: slew the sensor to the general area of the target (not exactly on it) ----------
+function pointTo() {
+  if (!state.platform) return;
+  const t = state.target;
+  const off = offsetLL(t.lat, t.lon, Math.random() * 2 * Math.PI, 120 + Math.random() * 200);
+  const hp = headingPitch(state.platform, Cesium.Cartesian3.fromDegrees(off.lon, off.lat, state.targetH));
+  let dh = hp.heading - state.heading;
+  dh = Math.atan2(Math.sin(dh), Math.cos(dh)); // shortest way round
+  state.slew = { t0: performance.now(), h0: state.heading, dh, p0: state.pitch, p1: hp.pitch, f0: state.fov, f1: state.fov }; // keep the current zoom
+  state.zoomAnim = null;
+}
+
+// ---------- הכרזה ----------
+function declare() {
+  if (!state.platform || state.stopped || state.startTime === null) return;
+  const center = new Cesium.Cartesian2($('camPane').clientWidth / 2, $('camPane').clientHeight / 2);
+  let hit;
+  if (inWorld()) {
+    const p = world.pick();
+    if (p) hit = Cesium.Cartesian3.fromDegrees(p.lon, p.lat);
+  } else if (scene.pickPositionSupported) hit = scene.pickPosition(center);
+  if (!inWorld() && !Cesium.defined(hit) && scene.globe.show) hit = scene.globe.pick(camera.getPickRay(center), scene);
+  const secs = (performance.now() - (state.startTime ?? performance.now())) / 1000;
+  if (!Cesium.defined(hit)) {
+    setStatus('הצלב מכוון לשמיים. הורידו את המצלמה אל הקרקע');
+    setTimeout(() => { if ($('status').textContent.startsWith('הצלב מכוון')) setStatus(''); }, 3500);
+    return;
+  }
+  setStatus('');
+  state.stopped = true;
+  const hc = Cesium.Cartographic.fromCartesian(hit);
+  const tc = Cesium.Cartographic.fromDegrees(state.target.lon, state.target.lat);
+  const d = surfaceDistance(hc, tc);
+  // Success = the crosshair is on the target building. In the Esri view the roof is draped on the ground, so the
+  // ground hit is where the roof shows; with 3D tiles the hit is on the roof itself, right above the footprint.
+  const hitLat = Cesium.Math.toDegrees(hc.latitude), hitLon = Cesium.Math.toDegrees(hc.longitude);
+  const onBuilding = state.target.poly ? inBuilding(hitLat, hitLon, state.target.poly) : d < 15;
+  coach.stop();
+  $('actions').hidden = true;
+  round.finish({ hit: onBuilding, distance: d, time: secs });
+  if (state.target.poly) targetOutline.setLatLngs(state.target.poly).addTo(map);
+  showHitOnMap(Cesium.Math.toDegrees(hc.latitude), Cesium.Math.toDegrees(hc.longitude));
+
+  // אחרי ההכרזה מראים איפה המטרה הייתה באמת
+  if (inWorld()) {
+    world.setTarget({ lat: state.target.lat, lon: state.target.lon, h: (state.target.h ?? 8) + 1 });
+    return;
+  }
+  if (targetEntity) viewer.entities.remove(targetEntity);
+  targetEntity = viewer.entities.add({
+    position: Cesium.Cartesian3.fromDegrees(state.target.lon, state.target.lat, state.targetH),
+    point: {
+      pixelSize: 14, color: Cesium.Color.RED.withAlpha(0.8), outlineColor: Cesium.Color.WHITE, outlineWidth: 2,
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      heightReference: state.camSource === 'google3d' ? Cesium.HeightReference.CLAMP_TO_3D_TILE : Cesium.HeightReference.CLAMP_TO_GROUND,
+    },
+  });
+}
+
+// Space, the button on the phone and the button on a game controller: declare, and after the result go on
+function mainAction() {
+  if (start.open) return;
+  if (round.waiting) round.press();
+  else declare();
+}
+
+// ---------- שליטה: עכבר, מקלדת, ג'ויסטיק ----------
+const FT = 0.3048; // metres per foot
+const MIN_AGL_M = 300;
+const MIN_DEPRESSION = 65; // מעלות
+const MIN_FOV = 1.3 * DEG, MAX_FOV = 45 * DEG; // zoom limits = the very-narrow and wide fields
+// Fixed zoom "fields" (widest first)
+const FIELDS = [
+  { name: 'רחב', fov: 45 * DEG },
+  { name: 'בינוני', fov: 12 * DEG },
+  { name: 'צר', fov: 4 * DEG },
+  { name: 'צר מאוד', fov: 1.3 * DEG },
+];
+const START_FOV = FIELDS[0].fov; // start on the wide field
+const FIELD_ANIM_MS = 300;
+
+// Animated jump to a field: interpolated in log(fov) with easing
+function zoomTo(fov) {
+  coach.did('zoomed', Math.log(fov / state.fov));
+  state.slew = null;
+  state.zoomAnim = { t0: performance.now(), l0: Math.log(state.fov), l1: Math.log(fov) };
+}
+// dir = +1 -> next narrower field, -1 -> next wider field (from anywhere, including between fields)
+function jumpField(dir) {
+  const cur = state.zoomAnim ? Math.exp(state.zoomAnim.l1) : state.fov; // repeated presses keep stepping
+  const f = dir > 0 ? FIELDS.find((x) => x.fov < cur * 0.98) : [...FIELDS].reverse().find((x) => x.fov > cur * 1.02);
+  if (f) zoomTo(f.fov);
+}
+const cancelZoomAnim = () => { state.zoomAnim = null; };
+const START_OFFSET_M = 1000; // start roughly this far from the target
+const clampFov = (f) => Math.min(MAX_FOV, Math.max(MIN_FOV, f));
+const STEER_RATE = 0.3; // arrow keys / stick: on-screen speed, in fields of view per second
+const MIN_PITCH = -89.5 * DEG; // the sensor never passes straight down (no half-turn flip)
+const DRAG_GAIN = 1.0; // the ground follows the mouse 1:1
+const radPerPixel = () => state.fov / Math.max($('camPane').clientWidth, $('camPane').clientHeight);
+
+const cesiumEl = $('cesium');
+let drag = null;
+cesiumEl.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; cesiumEl.setPointerCapture(e.pointerId); });
+for (const type of ['pointerup', 'pointercancel']) cesiumEl.addEventListener(type, () => { drag = null; });
+cesiumEl.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  // "לתפוס את הקרקע": גוררים ימינה – התמונה זזה ימינה
+  const k = radPerPixel() * DRAG_GAIN;
+  state.heading -= (e.clientX - drag.x) * k / Math.max(Math.cos(state.pitch), 0.25);
+  state.pitch += (e.clientY - drag.y) * k;
+  coach.did('moved', Math.hypot(e.clientX - drag.x, e.clientY - drag.y) * k / state.fov);
+  drag = { x: e.clientX, y: e.clientY };
+});
+cesiumEl.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  cancelZoomAnim();
+  const before = state.fov;
+  state.fov = clampFov(state.fov * Math.exp(e.deltaY * 0.00075));
+  coach.did('zoomed', Math.log(state.fov / before));
+}, { passive: false });
+
+const keys = new Set();
+window.addEventListener('keydown', (e) => {
+  if (start.open || isCovered()) return; // the start page and the windows have their own buttons
+  // A button chosen with Tab is pressed as usual
+  if (['Space', 'Enter'].includes(e.code) && e.target.matches('button:focus-visible, a, summary')) return;
+  if (e.code === 'Enter') { if (!e.repeat && round.waiting) round.press(); return; }
+  if (e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !(e.target.type === 'range' && !e.code.startsWith('Arrow')))) return;
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) mainAction(); return; }
+  // Left-hand buttons (WASD area): W/S hold = continuous zoom, E/Q = field jump, A = Point to, D = stabilization mode
+  if (e.code === 'KeyP' || e.code === 'KeyA') { if (!e.repeat) pointTo(); return; }
+  if (e.code === 'KeyL' || e.code === 'KeyD') { if (!e.repeat && !state.game) nextStabMode(); return; }
+  // זום במקלדת: כל לחיצה (וגם חזרה אוטומטית כשמחזיקים) = צעד אחד
+  if (['Equal', 'NumpadAdd'].includes(e.code)) { cancelZoomAnim(); state.fov = clampFov(state.fov * 0.9); return; }
+  if (['Minus', 'NumpadSubtract'].includes(e.code)) { cancelZoomAnim(); state.fov = clampFov(state.fov / 0.9); return; }
+  // Field jumps: ] = next narrower field, [ = next wider field
+  if (e.code === 'BracketRight' || e.code === 'KeyE') { if (!e.repeat) jumpField(+1); return; }
+  if (e.code === 'BracketLeft' || e.code === 'KeyQ') { if (!e.repeat) jumpField(-1); return; }
+  keys.add(e.code);
+  if (e.code.startsWith('Arrow')) e.preventDefault();
+});
+window.addEventListener('keyup', (e) => keys.delete(e.code));
+window.addEventListener('blur', () => keys.clear());
+
+const deadzone = (v) => (Math.abs(v) < 0.12 ? 0 : Math.sign(v) * ((Math.abs(v) - 0.12) / 0.88) ** 2);
+let gpPrevA = false, gpPrevLB = false, gpPrevRB = false;
+
+function readInputs(dt) {
+  // מהירות סיבוב יחסית לשדה הראייה: בזום עמוק המצלמה זזה לאט יותר
+  let yaw = 0, pitch = 0, zoom = 0;
+  const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.8 : 1;
+  if (keys.has('ArrowLeft')) yaw -= fast;
+  if (keys.has('ArrowRight')) yaw += fast;
+  if (keys.has('ArrowUp')) pitch += fast;
+  if (keys.has('KeyW')) zoom -= 1; // hold W = continuous zoom in
+  if (keys.has('KeyS')) zoom += 1; // hold S = continuous zoom out
+  if (keys.has('ArrowDown')) pitch -= fast;
+
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const gp = [...pads].find((p) => p && p.connected);
+  if (gp) {
+    $('gpStatus').textContent = 'בקר מחובר';
+    yaw += deadzone(gp.axes[0] || 0) * 2;
+    pitch -= deadzone(gp.axes[1] || 0) * 2;
+    zoom += deadzone(gp.axes[3] || 0);
+    zoom += (gp.buttons[6]?.value || 0) - (gp.buttons[7]?.value || 0); // הדק שמאלי מתרחק, ימני מתקרב
+    const a = !!gp.buttons[0]?.pressed;
+    if (a && !gpPrevA) mainAction();
+    gpPrevA = a;
+    // Bumpers: RB = next narrower field, LB = next wider field
+    const lb = !!gp.buttons[4]?.pressed, rb = !!gp.buttons[5]?.pressed;
+    if (rb && !gpPrevRB) jumpField(+1);
+    if (lb && !gpPrevLB) jumpField(-1);
+    gpPrevLB = lb; gpPrevRB = rb;
+  } else {
+    $('gpStatus').textContent = phone.on ? 'טלפון מחובר' : '';
+  }
+  const tilt = phone.read();
+  if (tilt) { yaw += tilt.x * 2; pitch -= tilt.y * 2; zoom += tilt.z; }
+  phone.setLabel(round.action ?? 'אני מזוהה');
+
+  // Same on-screen speed up/down and sideways: looking steeply down, a heading change moves the picture
+  // only by cos(pitch), so heading gets 1/cos(pitch) (capped near straight down)
+  const rate = state.fov * STEER_RATE; // fraction of the field of view per second (slower when zoomed in)
+  state.heading += yaw * rate / Math.max(Math.cos(state.pitch), 0.25) * dt;
+  state.pitch += pitch * rate * dt;
+  coach.did('moved', Math.hypot(yaw, pitch) * STEER_RATE * dt);
+  coach.did('zoomed', zoom * 0.6 * dt);
+  if (zoom !== 0) cancelZoomAnim();
+  state.fov = clampFov(state.fov * Math.exp(zoom * 0.6 * dt)); // continuous zoom speed (W/S, stick, triggers)
+  // כל עוד החוזי מבוסס על תמונה דו־ממדית, לא נותנים להסתכל בזווית שטוחה מ-65° (אחרת הכל מתעוות)
+  state.pitch = Math.min(0, Math.max(MIN_PITCH, state.pitch)); // from (almost) straight down to the horizon (0)
+}
+
+// ---------- Orbit: the aircraft circles the target; the sensor stays locked on the same ground point,
+// so the picture slowly rotates by itself (the trainee cannot rotate it) ----------
+const KNOT = 1852 / 3600; // knots -> m/s
+// Exact ground point (at target height) along the sensor line of sight; null when looking at/above the horizon
+function groundAt(heading, pitch) {
+  if (pitch > -1 * DEG) return null;
+  const enu = Cesium.Transforms.eastNorthUpToFixedFrame(state.platform);
+  const local = new Cesium.Cartesian3(Math.cos(pitch) * Math.sin(heading), Math.cos(pitch) * Math.cos(heading), Math.sin(pitch));
+  const dir = Cesium.Cartesian3.normalize(Cesium.Matrix4.multiplyByPointAsVector(enu, local, new Cesium.Cartesian3()), new Cesium.Cartesian3());
+  const h = state.targetH;
+  const ell = new Cesium.Ellipsoid(6378137 + h, 6378137 + h, 6356752.314245 + h);
+  const ray = new Cesium.Ray(state.platform, dir);
+  const iv = Cesium.IntersectionTests.rayEllipsoid(ray, ell);
+  return iv ? Cesium.Ray.getPoint(ray, iv.start) : null;
+}
+
+// Stabilization modes: 'exact' (centre stays on the same ground point), 'real' (small slow drift), 'off' (the sensor turns with the aircraft)
+const STAB_MODES = { exact: 'ייצוב מדויק', real: 'ייצוב ריאלי', off: 'ייצוב כבוי' };
+let stabMode = 'real';
+const DRIFT_RATE = 0.0006; // rad/s of line-of-sight drift in 'real' mode (about 2 m/s at 3 km slant range)
+const drift = { dir: Math.random() * 2 * Math.PI };
+function driftGround(ground, dt) {
+  drift.dir += (Math.random() - 0.5) * 6 * dt; // random walk of the drift direction
+  const speed = DRIFT_RATE * Cesium.Cartesian3.distance(state.platform, ground);
+  const enu = Cesium.Transforms.eastNorthUpToFixedFrame(ground);
+  const d = speed * dt;
+  return Cesium.Matrix4.multiplyByPoint(enu, new Cesium.Cartesian3(Math.cos(drift.dir) * d, Math.sin(drift.dir) * d, 0), new Cesium.Cartesian3());
+}
+
+function orbitStep(dt) {
+  const o = state.orbit, t = state.target;
+  if (!o) return;
+  const P = state.platformLL;
+  const stab = stabMode !== 'off';
+  // Stabilized: keep the same ground point in the centre. Reuse it while the trainee isn't moving the sensor.
+  let ground = null;
+  if (stab) {
+    const lk = state.lock;
+    ground = lk && lk.heading === state.heading && lk.pitch === state.pitch ? lk.ground : groundAt(state.heading, state.pitch);
+    if (ground && stabMode === 'real') ground = driftGround(ground, dt);
+  }
+  // Angular rate from the ground speed: omega = v / r
+  const dA = o.dir * (Number($('groundSpeed').value) * KNOT / o.radius) * dt;
+  o.angle += dA;
+  const p = offsetLL(o.center.lat, o.center.lon, o.angle, o.radius);
+  state.platformLL = { ...p, h: P.h };
+  state.platform = Cesium.Cartesian3.fromDegrees(p.lon, p.lat, P.h);
+  const hp = ground && !state.slew ? headingPitch(state.platform, ground) : null;
+  // Don't follow a point that passes (nearly) under the aircraft: the sensor would spin half a turn.
+  // Release the lock if the point is past straight down or the heading would swing faster than 30°/s.
+  const dh = hp ? Math.atan2(Math.sin(hp.heading - state.heading), Math.cos(hp.heading - state.heading)) : 0;
+  if (hp && hp.pitch >= MIN_PITCH && Math.abs(dh) <= 30 * DEG * dt + Math.abs(dA)) {
+    state.heading = hp.heading;
+    state.pitch = hp.pitch;
+    state.lock = { ground, heading: state.heading, pitch: state.pitch };
+  } else {
+    state.heading += dA; // not stabilized (or at the horizon): the sensor turns with the aircraft
+    state.lock = null;
+  }
+  planeMarker.setLatLng([p.lat, p.lon]);
+}
+
+// ---------- Zoom bar: log scale, top = narrow (zoomed in), bottom = wide ----------
+const zoomPos = (fov) => (Math.log(MAX_FOV) - Math.log(fov)) / (Math.log(MAX_FOV) - Math.log(MIN_FOV)); // 0 wide .. 1 narrow
+for (const f of FIELDS) {
+  const t = document.createElement('div');
+  t.className = 'tick';
+  t.style.bottom = `${zoomPos(f.fov) * 100}%`;
+  t.title = f.name;
+  $('zoomTrack').appendChild(t);
+}
+function updateZoomBar() {
+  $('zoomMarker').style.bottom = `${zoomPos(state.fov) * 100}%`;
+}
+
+let lastProblem = '';
+setReportDetails(() => [inWorld() ? world.device() : state.camSource, lastProblem].filter(Boolean).join(' | '));
+
+let last = performance.now();
+function step() {
+  const now = performance.now();
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (!state.platform) return;
+  if (state.slew) {
+    // Smooth "point to" slew
+    const k = Math.min(1, (now - state.slew.t0) / 1200);
+    const e = k * k * (3 - 2 * k);
+    state.heading = state.slew.h0 + state.slew.dh * e;
+    state.pitch = state.slew.p0 + (state.slew.p1 - state.slew.p0) * e;
+    state.fov = state.slew.f0 + (state.slew.f1 - state.slew.f0) * e;
+    if (k >= 1) state.slew = null;
+  }
+  if (state.zoomAnim) {
+    const k = Math.min(1, (now - state.zoomAnim.t0) / FIELD_ANIM_MS);
+    const e = 1 - (1 - k) ** 3; // ease-out
+    state.fov = Math.exp(state.zoomAnim.l0 + (state.zoomAnim.l1 - state.zoomAnim.l0) * e);
+    if (k >= 1) state.zoomAnim = null;
+  }
+  if (!start.open && !isCovered()) readInputs(dt);
+  if ($('orbitOn').checked) orbitStep(dt);
+  updateZoomBar();
+  // Sensor resolution: fewer effective pixels when zoomed out (wide field optics + atmosphere)
+  // The other sources (Cesium) use the values they know
+  fx.mode = look.mode;
+  fx.contrast = look.values.contrast;
+  fx.noise = look.values.noise;
+  fx.blur = look.values.blur;
+  fx.resPx = look.values.resolution * (WIDE_RES_FACTOR + (1 - WIDE_RES_FACTOR) * zoomPos(state.fov));
+  if (inWorld()) {
+    const p = state.platformLL;
+    world.update({ lat: p.lat, lon: p.lon, height: p.h - state.targetH, heading: state.heading, pitch: state.pitch, fov: state.fov }, look, fx.resPx);
+  }
+  else if (camera) camera.setView({ destination: state.platform, orientation: { heading: state.heading, pitch: state.pitch, roll: 0 } });
+  if (camera) camera.frustum.fov = state.fov;
+  if (state.startTime === null) {
+    const progress = inWorld() ? world.progress() : 0;
+    const loaded = inWorld() ? progress > 0.97 : scene.globe.show ? scene.globe.tilesLoaded : !!state.tileset?.tilesLoaded;
+    if (start.update({ loaded, progress, engine: !inWorld() || world.started() }, now)) { state.startTime = now; coach.start(); }
+    $('timer').textContent = inWorld() ? `טוען… ${Math.round(progress * 100)}%` : 'טוען…';
+  } else if (!state.stopped) {
+    const s = Math.floor((now - state.startTime) / 1000);
+    $('timer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+  // זום מוצג כשדה ראייה אופקי, כמו בתצוגה של חוזי
+  // North arrow: screen "up" is the camera heading, so north is rotated by -heading (plus a small built-in error)
+  $('north').style.transform = `rotate(${-(state.heading / DEG) + state.northErr}deg)`;
+  // Sensor depression: -90 = straight down, 0 = horizon
+  $('depNow').textContent = `השפלה \u2066${Math.round(state.pitch / DEG)}°\u2069`; // LTR isolate keeps the minus sign in place
+}
+(function worldLoop() {
+  if (inWorld()) {
+    step();
+    // Nobody looks at the picture behind the start page or a window, so the graphics card rests. Loading goes on as usual
+    world.setPaused((start.choosing && world.progress() > 0.97) || (state.startTime !== null && isCovered()));
+  }
+  requestAnimationFrame(worldLoop);
+})();
+
+// When the picture dies: first start the engine again without a word, then tell the player
+let restarts = 0;
+const PHOTOS_OVER = 'תצלומי האוויר לא זמינים כרגע, כנראה נגמרה המכסה החודשית';
+const PHOTOS_LATE = 'תצלומי האוויר לא מגיעים כרגע. מנסים שוב…';
+setInterval(() => {
+  const problem = inWorld() && world.problem();
+  const photos = !inWorld() ? '' : world.photoDenied() ? PHOTOS_OVER : world.photoFailing() ? PHOTOS_LATE : '';
+  if (['', PHOTOS_OVER, PHOTOS_LATE].includes($('status').textContent) && $('status').textContent !== photos) setStatus(photos);
+  if (!problem || $('noPicture').open) return;
+  console.error('[camera]', problem, world.device());
+  lastProblem = [problem, world.device(), world.why()].filter(Boolean).join(', ');
+  $('whyPicture').textContent = lastProblem;
+  if (restarts++ === 0) {
+    setStatus('תמונת המצלמה נעצרה. מפעיל אותה מחדש…');
+    setTimeout(() => setStatus(''), 6000);
+    world.reload();
+  } else {
+    for (const d of document.querySelectorAll('dialog[open]')) d.close();
+    $('noPicture').showModal();
+  }
+}, 1000);
+$('retryPicture').addEventListener('click', () => location.reload());
+
+// ============================== מפה (Leaflet) ==============================
+// keyboard: false – the map moves only with the mouse, so the arrow keys always steer the sensor
+const map = L.map('map', { zoomControl: true, attributionControl: true, maxZoom: 20, keyboard: false });
+L.control.scale({ metric: true, imperial: false }).addTo(map);
+map.attributionControl.addAttribution('Targets: Microsoft Building Footprints (ODbL)');
+let mapLayer = null;
+let mapPhoto = null; // the photo the map shows now
+const NO_MAP = 'המפה לא נטענת כרגע. אפשר לבחור תצלום אחר בהגדרות';
+const tgtMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<svg class="targetIcon" viewBox="0 0 36 36"><g><circle cx="18" cy="18" r="11"/><path d="M18 1v34M1 18h34"/></g><g><circle cx="18" cy="18" r="11"/><path d="M18 1v34M1 18h34"/></g></svg>', iconSize: [36, 36], iconAnchor: [18, 18] }) });
+const planeMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="planeIcon"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) });
+const hitMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="hitIcon"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) });
+const hitLine = L.polyline([], { color: '#ffd400', weight: 2 });
+const targetOutline = L.polygon([], { color: '#ff3b3b', weight: 2, fillOpacity: 0.15, interactive: false }); // shown after declaring
+// The aircraft's orbit: thin yellow circle plus a yellow dot at its centre
+const orbitCircle = L.circle([0, 0], { radius: 1, color: '#ffd400', weight: 4, fill: false, interactive: false });
+const orbitCenterDot = L.circleMarker([0, 0], { radius: 3, color: '#ffd400', weight: 1, fillColor: '#ffd400', fillOpacity: 1, interactive: false });
+
+async function googleTileLayer() {
+  // ב-Map Tiles API צריך קודם "סשן" ואז מבקשים אריחים עם מזהה הסשן
+  const r = await fetch(`https://tile.googleapis.com/v1/createSession?key=${GOOGLE_KEY}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mapType: 'satellite', language: 'he-IL', region: 'IL' }),
+  });
+  if (!r.ok) throw new Error('Google createSession ' + r.status);
+  const { session } = await r.json();
+  return L.tileLayer(`https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${session}&key=${GOOGLE_KEY}`,
+    { maxZoom: 20, maxNativeZoom: 20, attribution: 'Google' });
+}
+
+async function applyMapSource(id) {
+  const src = MAP_SOURCES.find((s) => s.id === id);
+  let layer;
+  try {
+    layer = src.google ? await googleTileLayer()
+      : L.tileLayer(src.url(), { maxZoom: 20, maxNativeZoom: src.maxNative, attribution: src.attr });
+  } catch (e) {
+    setStatus('לא הצלחתי לטעון את המפה: ' + e.message);
+    return;
+  }
+  mapPhoto = areaPhoto();
+  if (mapLayer) map.removeLayer(mapLayer);
+  mapLayer = layer.addTo(map);
+  let failed = 0, retry = null;
+  layer.on('tileerror', () => {
+    if (++failed === 8 && navigator.onLine) setStatus(NO_MAP);
+    retry ??= setTimeout(() => { retry = null; failed = 0; if (mapLayer === layer) layer.redraw(); }, 12000);
+  });
+  layer.on('load', () => { if (!failed && $('status').textContent === NO_MAP) setStatus(''); });
+  mapLayer.bringToBack();
+}
+
+function updateMap() {
+  const t = state.target, p = state.platformLL;
+  tgtMarker.setLatLng([t.lat, t.lon]).addTo(map);
+  planeMarker.setLatLng([p.lat, p.lon]).addTo(map);
+  const o = state.orbit;
+  if (o) {
+    orbitCircle.setLatLng([o.center.lat, o.center.lon]).setRadius(o.radius).addTo(map);
+    orbitCenterDot.setLatLng([o.center.lat, o.center.lon]).addTo(map);
+  }
+  map.removeLayer(hitMarker); map.removeLayer(hitLine); map.removeLayer(targetOutline);
+  map.setView([t.lat, t.lon], MAP_START_ZOOM);
+}
+
+function showHitOnMap(lat, lon) {
+  hitMarker.setLatLng([lat, lon]).addTo(map);
+  hitLine.setLatLngs([[lat, lon], [state.target.lat, state.target.lon]]).addTo(map);
+  map.fitBounds(L.latLngBounds([[lat, lon], [state.target.lat, state.target.lon]]).pad(0.5), { maxZoom: 18 });
+}
+
+map.on('click', (e) => {
+  if (!state.picking) return;
+  setPicking(false);
+  // If the click is on a known building, the whole roof counts; otherwise fall back to distance (< 15 m)
+  const b = buildingAt(e.latlng.lat, e.latlng.lng);
+  state.target = b ? { name: 'מטרה שנבחרה', lat: b.t[0], lon: b.t[1], poly: b.poly, h: b.h } : { name: 'מטרה שנבחרה', lat: e.latlng.lat, lon: e.latlng.lng };
+  if (state.areaIdx !== null) lastArea = state.areaIdx;
+  state.areaIdx = null;
+  presetSel.value = '';
+  newScenario();
+});
+
+// ============================== ממשק ==============================
+function fillSelect(sel, items) {
+  for (const it of items) {
+    if (it.ok === false && import.meta.env.PROD) continue; // on the site there are no keys, so nothing to offer
+    const o = document.createElement('option');
+    o.value = it.id;
+    o.textContent = it.ok === false ? `${it.name} (צריך ${it.need})` : it.name;
+    o.disabled = it.ok === false;
+    sel.appendChild(o);
+  }
+}
+
+const presetSel = $('preset');
+{
+  const custom = document.createElement('option');
+  custom.value = ''; custom.textContent = 'מטרה שנבחרה במפה'; custom.hidden = true;
+  presetSel.appendChild(custom);
+  for (const region of ['ישראל', 'לבנון', 'עזה']) {
+    const g = document.createElement('optgroup');
+    g.label = region;
+    AREAS.forEach((p, i) => {
+      if (p.region !== region) return;
+      const o = document.createElement('option');
+      o.value = String(i); o.textContent = p.name;
+      g.appendChild(o);
+    });
+    presetSel.appendChild(g);
+  }
+}
+fillSelect($('camSource'), CAM_SOURCES);
+fillSelect($('mapSource'), MAP_SOURCES);
+
+presetSel.addEventListener('change', () => {
+  if (presetSel.value === '') return;
+  state.areaIdx = Number(presetSel.value);
+  if ($('mapSource').value === 'area' && areaPhoto() !== mapPhoto) applyMapSource('area');
+  pickRandomTarget();
+  newScenario();
+});
+// New scenario: a new random house in the same area (or the same map-picked target)
+let lastArea = 0; // where to go on after a target picked on the map
+function nextExercise() {
+  if (state.areaIdx === null) { state.areaIdx = lastArea; presetSel.value = String(lastArea); }
+  pickRandomTarget();
+  newScenario();
+}
+function goHome() {
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  setPicking(false);
+  if (trainingValues) { setControls(trainingValues); trainingValues = null; }
+  state.game = false;
+  look.standard = false;
+  document.body.classList.remove('game');
+  round.reset();
+  if (!start.goHome()) nextExercise(); // ready behind the start page
+}
+$('homeBtn').addEventListener('click', goHome);
+onOpen('areaPick', (dialog) => start.lend(dialog.querySelector('.slot')));
+// A game has the same settings for everyone: the ones written in index.html. Training gets the player's own back
+const CONTROLS = ['startMode', 'stab', 'northOn', 'footprintOn', 'orbitOn', 'groundSpeed', 'orbitDir', 'alt', 'orbitR'].map($);
+const valueOf = (c) => (c.type === 'checkbox' ? c.checked : c.value);
+const standardOf = (c) => (c.type === 'checkbox' ? c.defaultChecked : c.options ? [...c.options].find((o) => o.defaultSelected).value : c.defaultValue);
+let trainingValues = null;
+function setControls(values) {
+  const changed = CONTROLS.some((c, i) => valueOf(c) !== values[i]);
+  CONTROLS.forEach((c, i) => { if (c.type === 'checkbox') c.checked = values[i]; else c.value = values[i]; });
+  setStabMode($('stab').value);
+  showNorth(); showFootprint(); showVals();
+  return changed;
+}
+function setGame(on) {
+  state.game = on;
+  look.standard = on;
+  document.body.classList.toggle('game', on);
+  round.reset();
+  if (!on) return;
+  trainingValues = CONTROLS.map(valueOf);
+  if (setControls(CONTROLS.map(standardOf))) newScenario();
+}
+$('replayCoach').addEventListener('click', () => { $('help').close(); coach.start(true); });
+$('pointTo').addEventListener('click', pointTo);
+function setPicking(on) {
+  state.picking = on;
+  $('pickHint').hidden = !on;
+  $('map').style.cursor = on ? 'crosshair' : '';
+}
+$('pickTarget').addEventListener('click', () => { $('settings').close(); setPicking(true); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') setPicking(false); });
+$('camSource').addEventListener('change', newScenario);
+$('mapSource').addEventListener('change', (e) => applyMapSource(e.target.value));
+const showVals = () => {
+  const agl = Math.max(Number($('alt').value) * FT - (state.targetH || 0), MIN_AGL_M);
+  const r = Number($('orbitR').value);
+  $('orbitRVal').textContent = `המצלמה מסתכלת למרכז המעגל בזווית ${Math.round(Math.atan2(agl, r) / DEG)}° מתחת לאופק`;
+  $('altVal').textContent = `${Number($('alt').value).toLocaleString()} רגל (${Math.round(agl)} מ׳ מעל המטרה)`;
+};
+$('orbitR').addEventListener('input', showVals);
+$('alt').addEventListener('input', showVals);
+$('orbitR').addEventListener('change', newScenario);
+$('alt').addEventListener('change', newScenario);
+showVals();
+$('declare').addEventListener('click', declare);
+// ---------- עקבה: the piece of ground that is in the picture, drawn on the map ----------
+const FOOTPRINT_MAX_M = 8000; // towards the horizon the picture has no end, so the shape stops here
+const footprint = L.layerGroup();
+const footprintArea = L.polygon([], { color: '#22c55e', weight: 2, fillColor: '#22c55e', fillOpacity: 0.25, interactive: false }).addTo(footprint);
+const footprintLine = L.polyline([], { color: '#22c55e', weight: 2, interactive: false }).addTo(footprint);
+// Where a ray through the picture meets the ground. x, y: -1..1 from the centre, right and up
+function groundPoint(x, y) {
+  const { clientWidth: w, clientHeight: h } = $('camPane');
+  const half = Math.tan(state.fov / 2); // the field of view is for the larger side
+  const right = x * half * Math.min(1, w / h), up = y * half * Math.min(1, h / w);
+  const { heading: a, pitch: p, platformLL: from } = state;
+  const ahead = Math.cos(p) - up * Math.sin(p); // along the heading
+  const down = -(Math.sin(p) + up * Math.cos(p));
+  const flat = Math.hypot(ahead, right);
+  const distance = down > 0 ? Math.min(FOOTPRINT_MAX_M, (from.h - state.targetH) * flat / down) : FOOTPRINT_MAX_M;
+  const to = offsetLL(from.lat, from.lon, a + Math.atan2(right, ahead), distance);
+  return [to.lat, to.lon];
+}
+setInterval(() => {
+  if (!map.hasLayer(footprint) || !state.platformLL) return;
+  footprintArea.setLatLngs([groundPoint(-1, 1), groundPoint(1, 1), groundPoint(1, -1), groundPoint(-1, -1)]);
+  footprintLine.setLatLngs([[state.platformLL.lat, state.platformLL.lon], groundPoint(0, 0)]);
+}, 60);
+// Two switches for the same thing: the button on the map and the one in the settings
+function showFootprint() {
+  const on = $('footprintOn').checked;
+  if (on) footprint.addTo(map); else footprint.remove();
+  $('footprint').classList.toggle('active', on);
+  $('footprint').setAttribute('aria-pressed', on);
+}
+$('footprintOn').addEventListener('change', showFootprint);
+$('footprint').addEventListener('click', () => { $('footprintOn').click(); });
+showFootprint();
+
+const swapSides = () => {
+  $('app').classList.toggle('swapped');
+  setTimeout(() => map.invalidateSize(), 50);
+};
+$('swap2').addEventListener('click', swapSides);
+
+// The line between the two halves: drag to resize, double click for equal halves
+const divider = $('divider');
+const setCameraShare = (share) => {
+  $('app').style.setProperty('--camera-share', Math.min(0.85, Math.max(0.15, share)));
+  map.invalidateSize();
+};
+divider.addEventListener('pointerdown', (e) => { divider.setPointerCapture(e.pointerId); e.preventDefault(); });
+divider.addEventListener('pointermove', (e) => {
+  if (!divider.hasPointerCapture(e.pointerId)) return;
+  const app = $('app').getBoundingClientRect();
+  const cameraOnRight = $('camPane').getBoundingClientRect().left > $('mapPane').getBoundingClientRect().left;
+  setCameraShare((cameraOnRight ? app.right - e.clientX : e.clientX - app.left) / app.width);
+});
+divider.addEventListener('dblclick', () => setCameraShare(0.5));
+$('zoomIn').addEventListener('click', () => jumpField(+1));
+$('zoomOut').addEventListener('click', () => jumpField(-1));
+function setStabMode(m) {
+  stabMode = m;
+  $('stab').value = m;
+  state.lock = null;
+}
+$('orbitDir').addEventListener('change', () => { if (state.orbit) state.orbit.dir = orbitDirSign(); });
+$('stab').addEventListener('change', (e) => setStabMode(e.target.value));
+function nextStabMode() {
+  const order = Object.keys(STAB_MODES);
+  setStabMode(order[(order.indexOf(stabMode) + 1) % order.length]);
+  setStatus(STAB_MODES[stabMode]);
+  setTimeout(() => { if (Object.values(STAB_MODES).includes($('status').textContent)) setStatus(''); }, 1500);
+}
+const showNorth = () => { $('north').hidden = !$('northOn').checked; };
+$('northOn').addEventListener('change', showNorth);
+showNorth();
+
+// Tell the player when the connection drops, and when the map does not arrive
+window.addEventListener('offline', () => setStatus('אין חיבור לאינטרנט. מה שכבר נטען ממשיך לעבוד'));
+window.addEventListener('online', () => setStatus(''));
+
+// ---------- התחלה ----------
+// Quick-test URL parameters, e.g. ?cam=osmb&map=esri&t=6&fx=2
+// Google sources never start from the URL: each load costs quota, so only a choice in the menu loads them
+const startCam = qs.get('cam') && qs.get('cam') !== 'google3d' && CAM_SOURCES.find((s) => s.id === qs.get('cam') && s.ok) ? qs.get('cam') : 'world';
+const startMap = qs.get('map') && qs.get('map') !== 'google2d' && MAP_SOURCES.find((s) => s.id === qs.get('map') && s.ok !== false) ? qs.get('map') : 'area';
+const startT = Number(qs.get('t') ?? start.area);
+if (['0', '2', '3'].includes(qs.get('fx'))) look.setMode(Number(qs.get('fx')));
+$('camSource').value = startCam;
+$('mapSource').value = startMap;
+presetSel.value = String(AREAS[startT] ? startT : 0);
+state.areaIdx = Number(presetSel.value);
+pickRandomTarget();
+round.reset();
+
+await applyCamSource(startCam);
+await applyMapSource(startMap);
+await newScenario();
+
+// לבדיקות מהקונסול של הדפדפן בלבד
+window.__sim = { state, declare, pointTo, newScenario, headingPitch, updateMap, offsetLL, groundPoint, Cesium };

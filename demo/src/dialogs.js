@@ -1,0 +1,56 @@
+// Windows: any element with data-dialog="id" opens that <dialog>. The settings stay beside the camera, the rest cover the page
+
+const $ = (id) => document.getElementById(id);
+const opened = new Map(); // id -> what to do when it opens
+
+export const onOpen = (id, action) => opened.set(id, action);
+// The game keys rest while a window covers the page
+export const isCovered = () => !!document.querySelector('dialog:modal');
+
+// The text pages (terms.html and the others) inside a window, without leaving the simulator
+async function openPage(href) {
+  const dialog = $('page');
+  const article = dialog.querySelector('article');
+  article.textContent = 'טוען…';
+  if (!dialog.open) dialog.showModal();
+  try {
+    const response = await fetch(href);
+    if (!response.ok) throw new Error(response.status);
+    const main = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('main');
+    main.querySelector('a[href="/"]')?.remove();
+    article.replaceChildren(...main.childNodes);
+    dialog.scrollTop = 0;
+  } catch {
+    article.textContent = 'הדף לא נטען. בדקו את החיבור ונסו שוב.';
+  }
+}
+
+export function setupDialogs() {
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href]');
+    if (link && !link.target && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+      const url = new URL(link.href);
+      if (url.origin === location.origin && url.pathname.endsWith('.html')) { e.preventDefault(); openPage(url.pathname); return; }
+      if (url.origin === location.origin && url.searchParams.has('report')) { e.preventDefault(); $('page').close(); $('report').showModal(); return; }
+      if (url.origin !== location.origin) { link.target = '_blank'; link.rel = 'noopener'; }
+    }
+    const opener = e.target.closest('[data-dialog]');
+    if (opener) {
+      const dialog = $(opener.dataset.dialog);
+      const wasOpen = dialog.open;
+      for (const d of document.querySelectorAll('dialog[open]')) d.close();
+      if (wasOpen) return;
+      if (dialog.id === 'settings') dialog.show(); else dialog.showModal();
+      opened.get(dialog.id)?.(dialog);
+      return;
+    }
+    if (e.target.closest('dialog .x')) e.target.closest('dialog').close();
+    if (e.target.matches('dialog:modal')) { // the dark area around a window
+      const r = e.target.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.target.close();
+    }
+    // After a mouse click the keys go back to the game, and Space does not press the same button again
+    if (e.detail && !isCovered()) e.target.closest('button')?.blur();
+  });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') $('settings').close(); });
+}

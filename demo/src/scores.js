@@ -1,0 +1,51 @@
+// The table of the week, in the summary of a game. A funny name is ready, so nobody has to stop and write one
+const STORE = 'simulator-player';
+const NOUNS = ['הינשוף', 'הנץ', 'הצלף', 'המפעיל', 'הטייס', 'העטלף', 'הנווט', 'הפלאפל', 'השניצל', 'הפינגווין', 'הקקטוס', 'היתוש', 'הפלמינגו', 'הבייגלה', 'הצב', 'השכן', 'הבלש', 'האוגר', 'המלפפון', 'התוכי'];
+const ADJECTIVES = ['המהיר', 'הנוצץ', 'המנומנם', 'החד', 'המרחף', 'הסקרן', 'הרעב', 'הזריז', 'המסתורי', 'הקופצני', 'האגדי', 'הנחוש', 'המבולבל', 'הקריר', 'התרמי', 'החמקמק', 'המקצועי', 'השזוף', 'המעופף', 'הטורבו'];
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+export const funnyName = () => `${pick(NOUNS)} ${pick(ADJECTIVES)} ${10 + Math.floor(Math.random() * 90)}`;
+
+let me = {};
+try { me = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* first game */ }
+me.player ??= crypto.randomUUID();
+me.name ??= funnyName();
+const keep = () => localStorage.setItem(STORE, JSON.stringify(me));
+
+async function send(body) {
+  const response = await fetch('/api/scores', { method: 'POST', body: JSON.stringify({ ...me, ...body }) });
+  if (!response.ok) throw Object.assign(new Error('scores'), { status: response.status });
+  return response.json();
+}
+
+export function showScores(box, results, region) {
+  box.innerHTML = `<h3>הטבלה של השבוע</h3>
+    <form class="nick"><input aria-label="השם שלכם בטבלה" maxlength="24" autocomplete="off" /><button type="button" class="dice">שם אחר</button><button hidden>שמירה</button></form>
+    <p class="hint" role="status">טוען…</p><ol></ol>`;
+  const form = box.querySelector('form'), input = box.querySelector('input'), note = box.querySelector('.hint'), list = box.querySelector('ol');
+  const saveButton = form.lastElementChild;
+  input.value = me.name;
+  const draw = ({ top, mine }) => {
+    list.replaceChildren(...top.map((row) => {
+      const li = document.createElement('li');
+      const name = document.createElement('span'), score = document.createElement('b');
+      name.textContent = row.name;
+      score.textContent = row.score.toLocaleString();
+      li.append(name, score);
+      li.classList.toggle('me', !!row.me);
+      return li;
+    }));
+    note.textContent = mine ? `אתם במקום ${mine.place}, עם ${mine.score.toLocaleString()} נקודות במשחק הכי טוב שלכם השבוע.` : 'צריך לפגוע לפחות בבית אחד כדי להיכנס לטבלה.';
+  };
+  const failed = (e) => { note.textContent = e.status === 422 ? 'השם הזה לא מתאים. נסו אחר.' : 'הטבלה לא זמינה כרגע. השיא שלכם נשמר בדפדפן.'; };
+  const rename = async (name) => {
+    const old = me.name;
+    me.name = name;
+    try { draw(await send({})); keep(); saveButton.hidden = true; } catch (e) { if (e.status === 422) me.name = old; failed(e); }
+  };
+  input.addEventListener('input', () => { saveButton.hidden = input.value.trim() === me.name; });
+  input.addEventListener('keydown', (e) => e.stopPropagation()); // the keys of the game rest while writing
+  form.addEventListener('submit', (e) => { e.preventDefault(); if (input.value.trim().length > 1) rename(input.value.trim()); input.blur(); });
+  box.querySelector('.dice').addEventListener('click', () => { input.value = funnyName(); rename(input.value); });
+  keep();
+  send({ results: results.map(({ hit, time }) => ({ hit, time })), region }).then(draw, failed);
+}

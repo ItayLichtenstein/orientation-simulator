@@ -1,0 +1,19 @@
+{
+  "name": "id-sim-demo",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "node tools/build-site.mjs && npx wrangler@4 pages deploy dist --project-name orientation-simulator --branch main --commit-dirty=true"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/heebo": "^5.3.1",
+    "qrcode-generator": "^2.0.4"
+  }
+}

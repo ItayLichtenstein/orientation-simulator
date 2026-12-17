@@ -1,0 +1,80 @@
+// The card after every target. A game is five targets with points, a summary and the best game in this browser.
+// Training goes on without an end and without points
+
+import { showScores } from './scores.js';
+
+const SIZE = 5;
+const STORE = 'simulator-best-points';
+const WAIT_MS = 600; // a double press of Space does not skip the result
+
+const seconds = (s) => (s < 60 ? `${s.toFixed(1)} שנ׳` : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')} דק׳`);
+export function verdict({ hit, distance }) {
+  if (hit) return { title: 'בול. זה הבית', good: true };
+  if (distance < 50) return { title: 'קרוב מאוד, אבל זה לא הבית', good: false };
+  if (distance < 150) return { title: 'קרוב, אבל זה לא הבית', good: false };
+  return { title: 'זה לא הבית', good: false };
+}
+
+// Only a hit gives points, so that a fast guess is not worth it. 500 for the right house, anywhere on it, and up to 500
+// for the time: all of it in 5 seconds, a third of it after 30. A full game of 5,000 is nearly impossible
+export const points = ({ hit, time }) => (hit ? Math.round(500 + 500 * Math.min(1, Math.exp((5 - time) / 25))) : 0);
+
+export function createRound(card, { label, isGame, region, next, again, home }) {
+  let results = [];
+  let primary = null;
+  let shownAt = 0;
+
+  const counter = () => { label.textContent = isGame() ? `מטרה ${Math.min(results.length + 1, SIZE)} מתוך ${SIZE}` : 'אימון'; };
+  const icon = (name) => `<svg class="icon"><use href="#i-${name}"/></svg>`;
+
+  function show(html, buttons) {
+    card.innerHTML = `${html}<div class="buttons"></div>`;
+    card.lastChild.append(...buttons.map(([text, action], i) => {
+      const button = document.createElement('button');
+      button.textContent = text;
+      if (!i) { button.className = 'primary'; button.title = 'רווח או Enter'; }
+      button.addEventListener('click', action);
+      return button;
+    }));
+    card.hidden = false;
+    primary = buttons[0];
+    shownAt = performance.now();
+  }
+  const hide = () => { card.hidden = true; primary = null; };
+
+  function summary() {
+    const hits = results.filter((r) => r.hit).length;
+    const total = results.reduce((sum, r) => sum + points(r), 0);
+    const mean = results.reduce((sum, r) => sum + r.time, 0) / results.length;
+    let best = null;
+    try { best = JSON.parse(localStorage.getItem(STORE)); } catch { /* none yet */ }
+    const isBest = total > 0 && (!best || total > best.total);
+    if (isBest) localStorage.setItem(STORE, JSON.stringify({ total }));
+    const rows = results.map((r, i) => `<tr><td>${i + 1}</td><td>${r.hit ? 'מזוהה' : `${Math.round(r.distance)} מ׳ מהבית`}</td><td>${seconds(r.time)}</td><td>${points(r).toLocaleString()}</td></tr>`).join('');
+    const note = isBest ? (best ? 'שיא חדש שלכם.' : 'זה השיא הראשון שלכם. הוא נשמר בדפדפן הזה.') : best ? `השיא שלכם: ${best.total.toLocaleString()} נקודות.` : 'במשחק הבא חפשו קודם כביש או צומת בולטים, ורק אחריהם את הבית.';
+    const played = results;
+    results = [];
+    show(`<h2>${isBest && best ? 'שיא חדש' : 'סיימתם משחק'}</h2>
+      <div class="numbers"><div><b>${total.toLocaleString()}</b><span>נקודות</span></div><div><b>${hits} מתוך ${SIZE}</b><span>בתים מזוהים</span></div><div><b>${seconds(mean)}</b><span>זמן ממוצע</span></div></div>
+      <table><tr><th>מטרה</th><th>תוצאה</th><th>זמן</th><th>נקודות</th></tr>${rows}</table><p class="hint">${note}</p><div class="scores"></div>`,
+    [['משחק נוסף', next], ['למסך הראשי', home]]);
+    showScores(card.querySelector('.scores'), played, region());
+  }
+
+  return {
+    get waiting() { return !!primary; },
+    get action() { return primary?.[0] ?? null; },
+    press() { if (primary && performance.now() - shownAt > WAIT_MS) primary[1](); },
+    reset() { results = []; hide(); counter(); },
+    hide() { hide(); counter(); },
+    finish(result) {
+      const { title, good } = verdict(result);
+      if (isGame()) results.push(result);
+      const last = isGame() && results.length === SIZE;
+      const where = result.hit ? '' : '<p class="hint">במפה ובמצלמה מסומן באדום הבית הנכון. הקו הצהוב מראה לאן כיוונתם.</p>';
+      show(`<h2 class="${good ? 'good' : 'bad'}">${icon(good ? 'check' : 'aim')}${title}</h2>
+        <div class="numbers">${result.hit ? '' : `<div><b>${Math.round(result.distance)} מ׳</b><span>מהמטרה</span></div>`}<div><b>${seconds(result.time)}</b><span>זמן</span></div>${isGame() ? `<div><b>${points(result).toLocaleString()}</b><span>נקודות</span></div>` : ''}</div>${where}`,
+      [last ? ['לסיכום המשחק', summary] : ['המטרה הבאה', next], ...(isGame() ? [] : [['שוב אותו בית', again]])]);
+    },
+  };
+}

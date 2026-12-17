@@ -1,0 +1,7 @@
+{
+  // Cloudflare Pages. Static files from dist, functions/ for the form and the phone link. Free plan only
+  "name": "orientation-simulator",
+  "pages_build_output_dir": "dist",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "identification-simulator", "database_id": "d3664a0a-db64-44aa-b7ec-0eb76a0cc155", "migrations_dir": "migrations" }]
+}

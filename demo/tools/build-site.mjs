@@ -1,0 +1,39 @@
+// Makes the folder for a web server: the demo, the built engine, the map tiles and the prepared data.
+// The keys in .env never get in: the build runs with empty ones, and the result is searched for them.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const DEMO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DATA = path.resolve(DEMO, '../experiments');
+const SITE = path.join(DEMO, 'dist');
+
+execFileSync('npx', ['vite', 'build', '--emptyOutDir'], {
+  cwd: DEMO, stdio: 'inherit', env: { ...process.env, VITE_GOOGLE_MAPS_KEY: '', VITE_CESIUM_ION_TOKEN: '' },
+});
+// Same order as tools/serve-world.js: the first folder wins, so it is copied last
+for (const folder of ['streets-gl/build', 'streets-gl/variants/cities', 'world-data']) {
+  fs.cpSync(path.join(DATA, folder), path.join(SITE, 'world'), { recursive: true, filter: (f) => !path.basename(f).startsWith('.') });
+}
+fs.copyFileSync(path.join(DATA, 'streets-gl/build/index.html'), path.join(SITE, 'world/index.html'));
+fs.writeFileSync(path.join(SITE, '_headers'), [
+  '/*', '  X-Robots-Tag: noindex', '  X-Content-Type-Options: nosniff',
+  "  Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
+  '  Referrer-Policy: strict-origin-when-cross-origin', '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()',
+  ...['/assets/*', '/world/js/*'].flatMap((p) => [p, '  Cache-Control: public, max-age=31536000, immutable']),
+  ...['/world/textures/*', '/world/models/*', '/world/tiles/*', '/world/data/*'].flatMap((p) => [p, '  Cache-Control: public, max-age=86400']),
+].join('\n') + '\n');
+
+const envFile = path.join(DEMO, '.env');
+const secrets = fs.existsSync(envFile)
+  ? fs.readFileSync(envFile, 'utf8').split('\n').filter((l) => /^\w+=/.test(l) && !l.startsWith('VITE_ESRI_KEY=')) // the Esri key is public by design (src/esri.js)
+   .map((l) => l.slice(l.indexOf('=') + 1).trim().replace(/^["']|["']$/g, '')).filter((v) => v.length > 8) : [];
+let count = 0, bytes = 0, largest = 0;
+for (const f of fs.readdirSync(SITE, { recursive: true, withFileTypes: true })) {
+  if (!f.isFile()) continue;
+  const body = fs.readFileSync(path.join(f.parentPath, f.name));
+  if (secrets.some((s) => body.includes(s))) { fs.rmSync(SITE, { recursive: true }); throw new Error(`A key was found in ${f.name}. The folder was deleted.`); }
+  count++; bytes += body.length; largest = Math.max(largest, body.length);
+}
+console.log(`dist: ${count} files, ${(bytes / 1e6).toFixed(0)} MB, largest ${(largest / 1e6).toFixed(1)} MB, ${secrets.length} keys checked`);

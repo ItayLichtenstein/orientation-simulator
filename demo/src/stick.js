@@ -3,11 +3,12 @@
 // computer about 60 times a second over a direct link
 import './stick.css';
 import { ICE, describe } from './link.js';
+import { createTilt, FULL } from './tilt.js';
 
 const $ = (id) => document.getElementById(id);
 const DEG = Math.PI / 180;
-const DEAD = 3 * DEG; // a hand is never perfectly still
-const FULL = 30 * DEG;
+const tilt = createTilt();
+let last = 0;
 
 let up = null; // where "up" is, in the phone's own axes: x to its right side, y to its top, z out of the screen
 let middle = null; // taken from the first measurement after the start
@@ -23,21 +24,21 @@ function onTilt(e) {
 }
 // Tilt to the right and away from the player, in radians. Measured from "up", so it is steady when the phone stands
 const angles = () => ({ side: Math.atan2(-up[0], Math.hypot(up[1], up[2])), front: Math.atan2(up[2], up[1]) });
-const shape = (a) => { const v = Math.min(1, Math.max(0, Math.abs(a) - DEAD) / (FULL - DEAD)); return Math.sign(a) * v ** 1.5; };
 
-function read() {
+function read(dt) {
   if (!up) return { x: 0, y: 0, side: 0, front: 0 };
   const a = angles();
   const side = a.side - middle.side;
   let front = a.front - middle.front;
   front = Math.atan2(Math.sin(front), Math.cos(front));
-  return { x: shape(side), y: shape(front), side, front };
+  return { ...tilt(side, front, dt), side, front };
 }
 
-function tick() {
-  const r = read();
+function tick(now) {
+  const r = read(Math.min(0.1, (now - last) / 1000));
+  last = now;
   const limit = (a) => Math.max(-FULL, Math.min(FULL, a)) / DEG;
-  $('scope').lastElementChild.style.transform = `translate(${limit(r.side) * 8}%, ${-limit(r.front) * 8}%)`;
+  $('scope').lastElementChild.style.transform = `translate(${limit(r.side) * 7}%, ${-limit(r.front) * 7}%)`;
   if (channel?.readyState === 'open' && channel.bufferedAmount < 2000) {
     channel.send(JSON.stringify({ x: +r.x.toFixed(3), y: +r.y.toFixed(3), z: (held.out ? 1 : 0) - (held.in ? 1 : 0), ...pressed }));
   }
@@ -55,7 +56,7 @@ async function connect() {
   const code = location.hash.slice(1);
   const response = await fetch(`/api/link?code=${encodeURIComponent(code)}&want=offer`);
   const { offer } = response.ok ? await response.json() : {};
-  if (!offer) { stop('הקוד כבר לא בתוקף. במחשב, לחצו "טלפון כסטיק" וסרקו קוד חדש.', false); return; }
+  if (!offer) { stop('הקוד כבר לא בתוקף. במחשב, לחצו "חיבור טלפון כסטיק" וסרקו קוד חדש.', false); return; }
   const peer = new RTCPeerConnection(ICE);
   peer.ondatachannel = (e) => {
     channel = e.channel;

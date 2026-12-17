@@ -62,7 +62,8 @@ export function createRound(card, { label, isGame, region, next, again, home }) 
     results = [];
     show(`<h2>${isBest && best ? 'שיא חדש' : 'סיימתם משחק'}</h2>
       <div class="numbers"><div><b>${total.toLocaleString()}</b><span>נקודות</span></div><div><b>${hits} מתוך ${SIZE}</b><span>בתים מזוהים</span></div><div><b>${seconds(mean)}</b><span>זמן ממוצע</span></div></div>
-      <table><tr><th>מטרה</th><th>תוצאה</th><th>זמן</th><th>נקודות</th></tr>${rows}</table><p class="hint">${note}</p><div class="scores"></div>`,
+      <table><tr><th>מטרה</th><th>תוצאה</th><th>זמן</th><th>נקודות</th></tr>${rows}</table><p class="hint">${note}</p><div class="scores"></div>
+      <button class="link" data-dialog="phone">${icon('phone')}<span class="phoneOffText">חיבור טלפון כסטיק</span><span class="phoneOnText">הטלפון מחובר כסטיק</span></button>`,
     [['משחק נוסף', next], ['שלחו לחברים', () => sendToFriends(total)], ['למסך הראשי', home]]);
     showScores(card.querySelector('.scores'), played, region());
   }

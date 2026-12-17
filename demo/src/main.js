@@ -54,7 +54,7 @@ const state = {
   targetH: 0, // גובה הקרקע במטרה (מטרים)
   platform: null, // Cartesian3 – מיקום הכלי
   platformLL: null, // {lat, lon, h}
-  heading: 0, northErr: 0, orbit: null, areaIdx: 0, slew: null, zoomAnim: null, pitch: -20 * DEG, fov: 20 * DEG,
+  heading: 0, northErr: 0, footprintErr: { angle: 0, metres: 0 }, orbit: null, areaIdx: 0, slew: null, zoomAnim: null, pitch: -20 * DEG, fov: 20 * DEG,
   startTime: 0, stopped: false,
   camSource: 'world', tileset: null,
   picking: false,
@@ -288,6 +288,7 @@ const ORBIT_CENTER_MAX_M = 300; // orbit centre: random point within this distan
 let scenario = 0;
 async function newScenario() {
   const mine = ++scenario; // two quick clicks: only the last one counts
+  state.footprintErr = { angle: Math.random() * 2 * Math.PI, metres: 15 + Math.random() * 20 }; // like a real one: near, not exact
   state.startTime = null; // the clock waits for this one, also when the one before is on the screen
   state.preparing = true;
   const t = state.target;
@@ -454,6 +455,7 @@ function jumpField(dir) {
 const cancelZoomAnim = () => { state.zoomAnim = null; };
 const START_OFFSET_M = 1000; // start roughly this far from the target
 const clampFov = (f) => Math.min(MAX_FOV, Math.max(MIN_FOV, f));
+const PHONE_SPEED = 1.2; // the phone at full tilt, compared with the arrow keys
 const STEER_RATE = 0.3; // arrow keys / stick: on-screen speed, in fields of view per second
 const MIN_PITCH = -89.5 * DEG; // the sensor never passes straight down (no half-turn flip)
 const DRAG_GAIN = 1.0; // the ground follows the mouse 1:1
@@ -537,7 +539,7 @@ function readInputs(dt) {
     $('gpStatus').textContent = phone.on ? 'טלפון מחובר' : '';
   }
   const tilt = phone.read();
-  if (tilt) { yaw += tilt.x * 2; pitch -= tilt.y * 2; zoom += tilt.z; }
+  if (tilt) { yaw += tilt.x * PHONE_SPEED; pitch -= tilt.y * PHONE_SPEED; zoom += tilt.z; }
   phone.setLabel(round.action ?? 'אני מזוהה');
 
   // Same on-screen speed up/down and sideways: looking steeply down, a heading change moves the picture
@@ -635,8 +637,14 @@ let last = performance.now();
 function step() {
   const now = performance.now();
   const dt = Math.min(0.1, (now - last) / 1000);
+  const passed = now - last;
   last = now;
   if (!state.platform) return;
+  // A window over the page (the phone's code, the rules) stops the clock and the aircraft. The page behind it is hidden
+  // meanwhile (style.css), so it is not a way to study the map for free
+  const held = state.startTime !== null && !state.stopped && !start.open && isCovered();
+  document.body.classList.toggle('held', held);
+  if (held) state.startTime += passed;
   if (state.slew) {
     // Smooth "point to" slew
     const k = Math.min(1, (now - state.slew.t0) / 1200);
@@ -653,7 +661,7 @@ function step() {
     if (k >= 1) state.zoomAnim = null;
   }
   if (!start.open && !isCovered()) readInputs(dt);
-  if ($('orbitOn').checked) orbitStep(dt);
+  if ($('orbitOn').checked && !held) orbitStep(dt);
   updateZoomBar();
   // Sensor resolution: fewer effective pixels when zoomed out (wide field optics + atmosphere)
   // The other sources (Cesium) use the values they know
@@ -936,8 +944,10 @@ function groundPoint(x, y) {
 }
 setInterval(() => {
   if (!map.hasLayer(footprint) || !state.platformLL) return;
-  footprintArea.setLatLngs([groundPoint(-1, 1), groundPoint(1, 1), groundPoint(1, -1), groundPoint(-1, -1)]);
-  footprintLine.setLatLngs([[state.platformLL.lat, state.platformLL.lon], groundPoint(0, 0)]);
+  const { angle, metres } = state.footprintErr;
+  const shown = (x, y) => { const p = offsetLL(...groundPoint(x, y), angle, metres); return [p.lat, p.lon]; };
+  footprintArea.setLatLngs([shown(-1, 1), shown(1, 1), shown(1, -1), shown(-1, -1)]);
+  footprintLine.setLatLngs([[state.platformLL.lat, state.platformLL.lon], shown(0, 0)]);
 }, 60);
 // Two switches for the same thing: the button on the map and the one in the settings
 function showFootprint() {

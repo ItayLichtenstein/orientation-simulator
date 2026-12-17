@@ -21,7 +21,7 @@ export function createPhone(dialog, { declare, pointTo }) {
 
   const say = (text) => { status.textContent = text; };
   const isOn = () => channel?.readyState === 'open';
-  function drop() { attempt++; channel?.close(); peer?.close(); peer = channel = stick = pressed = null; off.hidden = true; }
+  function drop() { attempt++; channel?.close(); peer?.close(); peer = channel = stick = pressed = null; off.hidden = true; document.body.classList.remove('phoneOn'); }
   function lost(text) { drop(); qr.hidden = true; say(text); again.hidden = false; }
 
   async function invite() {
@@ -43,7 +43,7 @@ export function createPhone(dialog, { declare, pointTo }) {
         if (pressed && m.p > pressed.p) pointTo();
         pressed = { d: m.d, p: m.p };
       };
-      channel.onopen = () => { if (mine !== attempt) return; label = ''; openedAt = performance.now(); qr.hidden = true; off.hidden = false; say('הטלפון מחובר'); setTimeout(() => { if (isOn()) dialog.close(); }, 1200); };
+      channel.onopen = () => { if (mine !== attempt) return; label = ''; openedAt = performance.now(); qr.hidden = true; off.hidden = false; document.body.classList.add('phoneOn'); say('הטלפון מחובר'); setTimeout(() => { if (isOn()) dialog.close(); }, 1200); };
       channel.onclose = () => { if (mine === attempt) lost('הטלפון התנתק'); };
       const current = peer;
       await peer.setLocalDescription(await peer.createOffer());

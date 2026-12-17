@@ -21,3 +21,4 @@ build/
 /experiments/data/
 /experiments/world-data/
 /experiments/streets-gl/heights-measured.json
+/experiments/streets-gl/variants/

@@ -80,6 +80,8 @@ export default class WebGL2Attribute implements AbstractAttribute {
 
 	public static convertTypeToWebGLConstant(type: RendererTypes.AttributeType): number {
 		switch (type) {
+			case RendererTypes.AttributeType.Byte:
+				return WebGL2Constants.BYTE;
 			case RendererTypes.AttributeType.UnsignedByte:
 				return WebGL2Constants.UNSIGNED_BYTE;
 			case RendererTypes.AttributeType.Float32:

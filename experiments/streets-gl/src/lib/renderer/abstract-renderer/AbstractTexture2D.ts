@@ -7,4 +7,5 @@ export interface AbstractTexture2DParams extends AbstractTextureParams {
 export default interface AbstractTexture2D extends AbstractTexture {
 	data: TypedArray | HTMLImageElement | ImageBitmap;
 	updateFromData(): void;
+	updateRegion(x: number, y: number, width: number, height: number, data: ImageBitmap | Uint8Array): void;
 }

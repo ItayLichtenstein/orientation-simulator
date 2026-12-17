@@ -16,6 +16,9 @@ out vec3 vCenter;
 out vec4 vNormalUV;
 flat out int vTextureId;
 out float vNormalMixFactor;
+out vec2 vPhotoUV0;
+out vec2 vPhotoUV1;
+out vec2 vPhotoUV2;
 
 uniform PerMesh {
 	mat4 modelViewMatrix;
@@ -28,6 +31,9 @@ uniform PerMesh {
 	float segmentCount;
 	vec2 cameraPosition;
 	vec2 detailTextureOffset;
+	vec4 photoTransform0;
+	vec4 photoTransform1;
+	vec4 photoTransform2;
 };
 
 uniform PerMaterial {
@@ -59,6 +65,9 @@ void main() {
 
 	vUv = uv;
 	vNormal = normal;
+	vPhotoUV0 = photoTransform0.xy + vec2(position.z, -position.x) * photoTransform0.z;
+	vPhotoUV1 = photoTransform1.xy + vec2(position.z, -position.x) * photoTransform1.z;
+	vPhotoUV2 = photoTransform2.xy + vec2(position.z, -position.x) * photoTransform2.z;
 	vNormalFollowsGround = normal == vec3(0, 1, 0) ? 1 : 0;
 	vLocalPosition = position;
 

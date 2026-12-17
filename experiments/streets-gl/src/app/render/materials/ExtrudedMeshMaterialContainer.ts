@@ -1,7 +1,9 @@
+import {DroneMode} from "~/app/drone/Drone";
 import Shaders from "../shaders/Shaders";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
+import {AerialRoofsEnabled} from "~/app/terrain/AerialPhoto";
 import ResourceLoader from "~/app/world/ResourceLoader";
 
 export default class ExtrudedMeshMaterialContainer extends MaterialContainer {
@@ -12,6 +14,36 @@ export default class ExtrudedMeshMaterialContainer extends MaterialContainer {
 			name: 'Extruded mesh material',
 			uniforms: [
 				{
+					name: 'photoTransform0',
+					block: 'PerMesh',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'tPhoto0',
+					block: null,
+					type: RendererTypes.UniformType.Texture2D,
+					value: null
+				}, {
+					name: 'photoTransform1',
+					block: 'PerMesh',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'tPhoto1',
+					block: null,
+					type: RendererTypes.UniformType.Texture2D,
+					value: null
+				}, {
+					name: 'photoTransform2',
+					block: 'PerMesh',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'tPhoto2',
+					block: null,
+					type: RendererTypes.UniformType.Texture2D,
+					value: null
+				}, {
 					name: 'modelViewMatrix',
 					block: 'PerMesh',
 					type: RendererTypes.UniformType.Matrix4,
@@ -55,6 +87,10 @@ export default class ExtrudedMeshMaterialContainer extends MaterialContainer {
 					})
 				}
 			],
+			defines: {
+				DRONE_MODE: DroneMode ? '1' : '0',
+				USE_PHOTO_ROOFS: AerialRoofsEnabled ? '1' : '0'
+			},
 			primitive: {
 				frontFace: RendererTypes.FrontFace.CCW,
 				cullMode: RendererTypes.CullMode.Back

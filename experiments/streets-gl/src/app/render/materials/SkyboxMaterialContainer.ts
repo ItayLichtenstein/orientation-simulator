@@ -1,3 +1,4 @@
+import {DroneMode} from "~/app/drone/Drone";
 import Shaders from "../shaders/Shaders";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
@@ -36,8 +37,8 @@ export default class SkyboxMaterialContainer extends MaterialContainer {
 					block: null,
 					type: RendererTypes.UniformType.TextureCube,
 					value: this.renderer.createTextureCube({
-						width: 1024,
-						height: 1024,
+						width: DroneMode ? 4 : 1024, // the stars are not in the picture
+						height: DroneMode ? 4 : 1024,
 						anisotropy: 16,
 						data: [
 							ResourceLoader.get('starmap0'),

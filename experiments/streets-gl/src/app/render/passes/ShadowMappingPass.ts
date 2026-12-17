@@ -20,6 +20,7 @@ import {
 import {InstanceTextureIdList} from "~/app/render/textures/createInstanceTexture";
 import Camera from "~/lib/core/Camera";
 import Vec2 from "~/lib/math/Vec2";
+import {DroneMode} from "~/app/drone/Drone";
 import VehicleSystem from "~/app/systems/VehicleSystem";
 import {AircraftPartType} from "~/app/vehicles/aircraft/Aircraft";
 
@@ -253,6 +254,10 @@ export default class ShadowMappingPass extends Pass<{
 		const csm = this.manager.sceneSystem.objects.csm;
 		const pass = this.getPhysicalResource('ShadowMaps');
 
+		if (!csm.isDue) {
+			return;
+		}
+
 		this.updateMaterialsDefines();
 
 		for (let i = 0; i < csm.cascadeCameras.length; i++) {
@@ -268,7 +273,10 @@ export default class ShadowMappingPass extends Pass<{
 			}
 
 			this.renderExtrudedMeshes(camera);
-			this.renderHuggingMeshes(camera);
+
+			if (!DroneMode) {
+				this.renderHuggingMeshes(camera); // not in the picture, so no shadow either
+			}
 		}
 	}
 

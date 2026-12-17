@@ -1,3 +1,4 @@
+import {DroneMode} from "~/app/drone/Drone";
 import Handler, {RequestedHeightParams} from "~/lib/tile-processing/tile3d/handlers/Handler";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import OSMReference from "~/lib/tile-processing/vector/features/OSMReference";
@@ -188,7 +189,7 @@ export default class VectorNodeHandler implements Handler {
 
 		const textureIdList = getTreeTextureIdFromType(this.descriptor.treeType);
 		const textureId = textureIdList[Math.floor(rnd.generate() * textureIdList.length)];
-		const textureScale = getTreeTextureScaling(textureId);
+		const textureScale = DroneMode ? 1 : getTreeTextureScaling(textureId);
 
 		if (height === undefined) {
 			const range = getTreeHeightRangeFromTextureId(textureId);

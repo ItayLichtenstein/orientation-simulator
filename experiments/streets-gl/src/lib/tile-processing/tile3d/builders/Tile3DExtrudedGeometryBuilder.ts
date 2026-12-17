@@ -47,6 +47,47 @@ export enum RoofType {
 	Saltbox
 }
 
+function smoothstep(from: number, to: number, value: number): number {
+	const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+	return t * t * (3 - 2 * t);
+}
+
+// Distance from the edge of the ring, positive inside and negative outside
+function getDistanceInside(x: number, y: number, ring: Vec2[]): number {
+	let inside = false;
+	let distance = Infinity;
+
+	for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+		const a = ring[i];
+		const b = ring[j];
+		const dx = b.x - a.x;
+		const dy = b.y - a.y;
+
+		if ((a.y > y) !== (b.y > y) && x < dx * (y - a.y) / dy + a.x) {
+			inside = !inside;
+		}
+
+		const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+		distance = Math.min(distance, Math.hypot(a.x + dx * t - x, a.y + dy * t - y));
+	}
+
+	return inside ? distance : -distance;
+}
+
+// Random heights on a 1x1 grid with smooth steps between them, 0 to 1
+function getSmoothNoise(x: number, y: number, seed: number): number {
+	const random = (i: number, j: number): number => {
+		const value = Math.sin(i * 127.1 + j * 311.7 + (seed % 1000) * 74.7) * 43758.5453;
+		return value - Math.floor(value);
+	};
+	const i = Math.floor(x);
+	const j = Math.floor(y);
+	const u = smoothstep(0, 1, x - i);
+	const v = smoothstep(0, 1, y - j);
+
+	return (random(i, j) * (1 - u) + random(i + 1, j) * u) * (1 - v) + (random(i, j + 1) * (1 - u) + random(i + 1, j + 1) * u) * v;
+}
+
 export default class Tile3DExtrudedGeometryBuilder {
 	private readonly osmReference: OSMReference;
 	private readonly arrays: {
@@ -214,6 +255,69 @@ export default class Tile3DExtrudedGeometryBuilder {
 		}
 	}
 
+	// An uneven pile over the outline of a destroyed building. The aerial photo is draped over it (a roof with no photo shift)
+	public addRubble({terrainHeight, height, seed}: {terrainHeight: number; height: number; seed: number}): void {
+		const ring = this.multipolygon.rings[0].nodes;
+		const xs = ring.map(node => node.x);
+		const ys = ring.map(node => node.y);
+		const spill = 2;
+		const minX = Math.min(...xs) - spill;
+		const minY = Math.min(...ys) - spill;
+		const sizeX = Math.max(...xs) + spill - minX;
+		const sizeY = Math.max(...ys) + spill - minY;
+		const step = Math.max(2.2, Math.max(sizeX, sizeY) / 20);
+		const countX = Math.ceil(sizeX / step);
+		const countY = Math.ceil(sizeY / step);
+		const points: Vec3[][] = [];
+
+		for (let i = 0; i <= countX; i++) {
+			points.push([]);
+
+			for (let j = 0; j <= countY; j++) {
+				const x = minX + i * step;
+				const y = minY + j * step;
+				const edge = getDistanceInside(x, y, ring) + spill;
+				// A low broken slab: rises quickly at the edge, sinks unevenly, with rough chunks everywhere
+				const slope = smoothstep(0, 3.5, edge);
+				const slabs = getSmoothNoise(x / 9, y / 9, seed);
+				const chunks = getSmoothNoise(x / 1.3, y / 1.3, seed + 1) - 0.5;
+				const h = edge <= 0 ? -1 : slope * (height * (0.45 + 0.8 * slabs) + chunks * Math.min(1.6, 0.6 + height * 0.4)) - (1 - slope) * 0.4;
+
+				points[i].push(new Vec3(x, h, y));
+			}
+		}
+
+		const position: number[] = [];
+		const normal: number[] = [];
+		for (let i = 0; i < countX; i++) {
+			for (let j = 0; j < countY; j++) {
+				const corners = [[i, j], [i, j + 1], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i + 1, j]];
+
+				if (corners.every(([a, b]) => points[a][b].y <= -0.4)) {
+					continue;
+				}
+
+				// Every triangle gets its own normal, so that the rubble looks like broken concrete and not like sand
+				for (let k = 0; k < 6; k += 3) {
+					const [a, b, c] = corners.slice(k, k + 3).map(([m, n]) => points[m][n]);
+					const facing = Vec3.toArray(Vec3.normalize(MathUtils.calculateNormal(a, b, c)));
+
+					position.push(...Vec3.toArray(a), ...Vec3.toArray(b), ...Vec3.toArray(c));
+					normal.push(...facing, ...facing, ...facing);
+				}
+			}
+		}
+
+		this.addAndPaintGeometry({
+			position,
+			normal,
+			uv: new Array(position.length / 3 * 2).fill(0),
+			color: 0xffffff,
+			textureId: ExtrudedTextures.RoofConcrete,
+			heightOffset: terrainHeight
+		});
+	}
+
 	public addRoof(params: {
 		terrainHeight: number;
 		type: RoofType;
@@ -229,6 +333,7 @@ export default class Tile3DExtrudedGeometryBuilder {
 		scaleY: number;
 		isStretched: boolean;
 		flip: boolean;
+		photoShift?: [number, number];
 	}): {skirt?: RoofSkirt; facadeHeightOverride?: number} {
 		let builder: RoofBuilder;
 
@@ -303,6 +408,18 @@ export default class Tile3DExtrudedGeometryBuilder {
 			multipolygon: this.multipolygon,
 			...params
 		});
+
+		if (params.photoShift) {
+			// With an aerial photo, roof UVs hold the way from the vertex to its place in the photo: [east, south].
+			// Edges are pulled 4% inwards, so that the street next to the building does not leak in
+			const {x, y} = this.multipolygon.getPoleOfInaccessibility();
+
+			for (let i = 0; i < roof.position.length / 3; i++) {
+				roof.uv[i * 2] = params.photoShift[0] + (y - roof.position[i * 3 + 2]) * 0.04;
+				roof.uv[i * 2 + 1] = params.photoShift[1] - (x - roof.position[i * 3]) * 0.04;
+			}
+		}
+
 		this.addAndPaintGeometry({
 			position: roof.position,
 			normal: roof.normal,

@@ -26,6 +26,11 @@ export default class TileExtrudedMesh extends RenderableObject3D {
 		);
 	}
 
+	// Three corners of three numbers for every triangle
+	public get positions(): Float32Array {
+		return this.buffers.positionBuffer;
+	}
+
 	public addDisplayBufferPatch(patch: MeshDisplayBufferPatch): void {
 		this.meshDisplayBufferPatches.push(patch);
 	}
@@ -51,9 +56,9 @@ export default class TileExtrudedMesh extends RenderableObject3D {
 					renderer.createAttribute({
 						name: 'normal',
 						size: 3,
-						type: RendererTypes.AttributeType.Float32,
+						type: RendererTypes.AttributeType.Byte,
 						format: RendererTypes.AttributeFormat.Float,
-						normalized: false,
+						normalized: true,
 						buffer: renderer.createAttributeBuffer({
 							data: this.buffers.normalBuffer
 						})
@@ -110,6 +115,14 @@ export default class TileExtrudedMesh extends RenderableObject3D {
 					})
 				]
 			});
+		}
+
+		if (this.buffers.normalBuffer) {
+			for (const name of ['normal', 'color', 'uv', 'textureId', 'localId']) {
+				this.mesh.getAttribute(name).buffer.forget();
+			}
+
+			this.buffers = {positionBuffer: this.buffers.positionBuffer} as Tile3DBuffersExtruded;
 		}
 
 		for (const {start, size, value} of this.meshDisplayBufferPatches) {

@@ -53,6 +53,7 @@ export default class Tile extends Object3D {
 	public inFrustum: boolean = true;
 	public distanceToCamera: number = null;
 	public disposed = false;
+	public isSettled = false; // loaded, or failed to load
 	public readonly labelBuffersList: TileLabelBuffers[] = [];
 	public labelsAABB: AABB3D = null;
 	public readonly instanceBuffers: TileInstanceBuffers = new Map();

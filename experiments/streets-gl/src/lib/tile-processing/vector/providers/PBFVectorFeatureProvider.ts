@@ -1,3 +1,5 @@
+import fetchAgain from "~/lib/tile-processing/fetchAgain";
+import {BasePath} from "~/app/drone/Drone";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import Pbf from 'pbf';
 import {FeatureProvider} from "~/lib/tile-processing/types";
@@ -12,6 +14,7 @@ import {VectorFeature} from "~/lib/tile-processing/vector/features/VectorFeature
 import {getCollectionFromVectorFeatures} from "~/lib/tile-processing/vector/utils";
 import Utils from "~/app/Utils";
 import Config from "~/app/Config";
+import fillMissingHeights from "~/lib/tile-processing/vector/providers/fillMissingHeights";
 
 const proto = require('./pbf/vector_tile.js').Tile;
 
@@ -102,7 +105,9 @@ export default class PBFVectorFeatureProvider implements FeatureProvider<VectorF
 	private static async fetchTile(x: number, y: number, zoom: number): Promise<VectorTile.Tile> {
 		const size = 40075016.68 / (1 << zoom);
 		const url = PBFVectorFeatureProvider.getTileURL(x, y, zoom);
-		const response = await fetch(url, {
+		// Our own copy first; areas we did not save come from the Streets GL server
+		const local = await fetchAgain(`${BasePath}/tiles/${zoom}/${x}/${y}`);
+		const response = local.ok ? local : await fetchAgain(url, {
 			method: 'GET'
 		});
 
@@ -113,7 +118,11 @@ export default class PBFVectorFeatureProvider implements FeatureProvider<VectorF
 		const pbf = new Pbf(await response.arrayBuffer());
 		const obj = proto.read(pbf) as PBFTile;
 
-		return PBFTileDecoder.decode(obj, PBFTagTypesMap, size);
+		const tile = PBFTileDecoder.decode(obj, PBFTagTypesMap, size);
+
+		await fillMissingHeights(tile, x, y, zoom);
+
+		return tile;
 	}
 
 	private static getTileURL(x: number, y: number, zoom: number): string {

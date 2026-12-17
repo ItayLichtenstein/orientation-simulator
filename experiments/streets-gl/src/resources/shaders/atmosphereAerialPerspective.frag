@@ -1,7 +1,7 @@
 #include <versionPrecision>
 
 #define PLANET_RADIUS_OFFSET 0.00001
-#define SLICES_PER_DRAW 8
+#define SLICES_PER_DRAW 4 // every computer can do 4 at once, not every one can do 8
 
 out vec4 FragColor[SLICES_PER_DRAW];
 

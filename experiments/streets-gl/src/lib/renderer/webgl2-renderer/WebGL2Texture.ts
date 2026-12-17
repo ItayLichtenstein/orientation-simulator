@@ -128,7 +128,12 @@ export default abstract class WebGL2Texture implements AbstractTexture {
 	}
 
 	public updateAnisotropy(): void {
-		const extension = this.renderer.extensions.anisotropy.TEXTURE_MAX_ANISOTROPY_EXT;
+		const extension = this.renderer.extensions.anisotropy?.TEXTURE_MAX_ANISOTROPY_EXT;
+
+		// Not every browser has it, and the picture is fine without it
+		if (!extension) {
+			return;
+		}
 
 		this.renderer.bindTexture(this);
 		this.gl.texParameterf(this.textureTypeConstant, extension, this.anisotropy);

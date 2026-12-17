@@ -1,3 +1,4 @@
+import {DroneMode} from "~/app/drone/Drone";
 import Shaders from "../shaders/Shaders";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
@@ -32,6 +33,36 @@ export default class TreeMaterialContainer extends MaterialContainer {
 					type: RendererTypes.UniformType.Matrix4,
 					value: new Float32Array(16)
 				}, {
+					name: 'photoTransform0',
+					block: 'MainBlock',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'tPhoto0',
+					block: null,
+					type: RendererTypes.UniformType.Texture2D,
+					value: null
+				}, {
+					name: 'photoTransform1',
+					block: 'MainBlock',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'tPhoto1',
+					block: null,
+					type: RendererTypes.UniformType.Texture2D,
+					value: null
+				}, {
+					name: 'photoTransform2',
+					block: 'MainBlock',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'tPhoto2',
+					block: null,
+					type: RendererTypes.UniformType.Texture2D,
+					value: null
+				}, {
 					name: 'tMap',
 					block: null,
 					type: RendererTypes.UniformType.Texture2DArray,
@@ -53,6 +84,9 @@ export default class TreeMaterialContainer extends MaterialContainer {
 					})
 				}
 			],
+			defines: {
+				DRONE_MODE: DroneMode ? '1' : '0'
+			},
 			primitive: {
 				frontFace: RendererTypes.FrontFace.CCW,
 				cullMode: RendererTypes.CullMode.Back

@@ -11,6 +11,21 @@ export default class ScreenMaterialContainer extends MaterialContainer {
 			name: 'Screen material',
 			uniforms: [
 				{
+					name: 'tDepth',
+					block: null,
+					type: RendererTypes.UniformType.Texture2D,
+					value: null
+				}, {
+					name: 'sensorEdges',
+					block: 'Uniforms',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'projectionMatrixInverse',
+					block: 'Uniforms',
+					type: RendererTypes.UniformType.Matrix4,
+					value: new Float32Array(16)
+				}, {
 					name: 'tHDR',
 					block: null,
 					type: RendererTypes.UniformType.Texture2D,
@@ -27,6 +42,26 @@ export default class ScreenMaterialContainer extends MaterialContainer {
 					value: new Float32Array(2)
 				}, {
 					name: 'slippyMapFactor',
+					block: 'Uniforms',
+					type: RendererTypes.UniformType.Float1,
+					value: new Float32Array(1)
+				}, {
+					name: 'sensor',
+					block: 'Uniforms',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'sensorLook',
+					block: 'Uniforms',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'sensorColor',
+					block: 'Uniforms',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'sensorTime',
 					block: 'Uniforms',
 					type: RendererTypes.UniformType.Float1,
 					value: new Float32Array(1)

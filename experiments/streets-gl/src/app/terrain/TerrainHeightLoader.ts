@@ -5,6 +5,8 @@ import EsriElevationFetcher from "~/app/terrain/EsriElevationFetcher";
 
 type AnyObject = any;
 
+const HeightTries = 4;
+
 export class UsageTracker {
 	private users: Set<AnyObject> = new Set();
 
@@ -157,7 +159,13 @@ export default class TerrainHeightLoader {
 		zoom: number,
 		downscaleTimes: number
 	): Promise<void> {
-		const data = await EsriElevationFetcher.fetch(x, y, zoom);
+		let data: Float32Array = null;
+
+		// Every try takes about ten seconds when the network is down. Then the ground is flat, and the trainee can go on
+		for (let i = 1; !data; i++) {
+			data = await EsriElevationFetcher.fetch(x, y, zoom, i === HeightTries).catch((): null => null);
+		}
+
 		const decoded = new TerrainHeightLoaderBitmap(data, 512, 512);
 
 		this.addBitmap(decoded, x, y, zoom, 0);

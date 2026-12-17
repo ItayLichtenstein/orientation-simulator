@@ -14,6 +14,7 @@ import TileLoadingSystem, {OverpassEndpoint} from "~/app/systems/TileLoadingSyst
 import UISystemState from "~/app/ui/UISystemState";
 import RenderGraphSnapshot from "~/app/ui/RenderGraphSnapshot";
 import UIActions from "~/app/ui/UIActions";
+import {DroneMode} from "~/app/drone/Drone";
 
 const FPSUpdateInterval = 0.4;
 
@@ -40,7 +41,11 @@ export default class UISystem extends System {
 
 	public postInit(): void {
 		this.ui = new UI(this.state);
-		this.updateDOM();
+
+		if (!DroneMode) {
+			this.updateDOM();
+			this.detectMobile();
+		}
 
 		this.systemManager.onSystemReady(MapTimeSystem, system => {
 			this.ui.addStateFieldListener('mapTimeMode', value => {
@@ -70,8 +75,6 @@ export default class UISystem extends System {
 		});
 
 		this.state.settingsSchema = this.systemManager.getSystem(SettingsSystem).schema;
-
-		this.detectMobile();
 	}
 
 	private detectMobile(): void {

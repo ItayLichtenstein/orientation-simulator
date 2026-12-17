@@ -9,9 +9,14 @@ import AbstractTexture2D from "~/lib/renderer/abstract-renderer/AbstractTexture2
 import ScreenMaterialContainer from "../materials/ScreenMaterialContainer";
 import {UniformFloat1, UniformFloat2} from "~/lib/renderer/abstract-renderer/Uniform";
 import AbstractTexture2DArray from "~/lib/renderer/abstract-renderer/AbstractTexture2DArray";
+import {DroneMode, DroneState} from "~/app/drone/Drone";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 
 export default class ScreenPass extends Pass<{
+	GBuffer: {
+		type: InternalResourceType.Input;
+		resource: RenderPassResource;
+	};
 	HDR: {
 		type: InternalResourceType.Input;
 		resource: RenderPassResource;
@@ -34,6 +39,7 @@ export default class ScreenPass extends Pass<{
 
 	public constructor(manager: PassManager) {
 		super('ScreenPass', manager, {
+			GBuffer: {type: InternalResourceType.Input, resource: manager.getSharedResource('GBufferRenderPass')},
 			HDR: {type: InternalResourceType.Input, resource: manager.getSharedResource('Bloom')},
 			Labels: {type: InternalResourceType.Input, resource: manager.getSharedResource('Labels')},
 			SlippyMap: {type: InternalResourceType.Input, resource: manager.getSharedResource('SlippyMap')},
@@ -107,6 +113,15 @@ export default class ScreenPass extends Pass<{
 		this.material.getUniform<UniformFloat2>('resolution', 'Uniforms').value[0] = uiResolution.x;
 		this.material.getUniform<UniformFloat2>('resolution', 'Uniforms').value[1] = uiResolution.y;
 		this.material.getUniform<UniformFloat1>('slippyMapFactor', 'Uniforms').value[0] = slippyMapFactor;
+		const {look} = DroneState;
+		this.material.getUniform('sensor', 'Uniforms').value = new Float32Array([DroneState.thermal, look.contrast, look.noise, look.resolution]);
+		this.material.getUniform('sensorLook', 'Uniforms').value = new Float32Array([look.brightness, look.sharpen, look.blur, look.vignette]);
+		this.material.getUniform('sensorColor', 'Uniforms').value = new Float32Array([look.saturation, look.haze, DroneMode ? 1 : 0, 0]);
+		this.material.getUniform('tDepth').value = <AbstractTexture2D>this.getPhysicalResource('GBuffer').depthAttachment.texture;
+		this.material.getUniform('sensorEdges', 'Uniforms').value = new Float32Array([look.soften, DroneState.pictureWidth, 0, 0]);
+		this.material.getUniform('projectionMatrixInverse', 'Uniforms').value =
+			new Float32Array(this.manager.sceneSystem.objects.camera.jitteredProjectionMatrixInverse.values);
+		this.material.getUniform<UniformFloat1>('sensorTime', 'Uniforms').value[0] = performance.now() * 0.001 % 100;
 		this.material.updateUniformBlock('Uniforms');
 
 		this.renderer.useMaterial(this.material);

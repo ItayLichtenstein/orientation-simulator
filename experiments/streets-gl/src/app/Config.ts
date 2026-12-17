@@ -1,3 +1,4 @@
+import {DroneMode} from "~/app/drone/Drone";
 import {SettingsSchema, SettingsSchemaRangeScale} from "~/app/settings/SettingsSchema";
 
 const Config = {
@@ -38,7 +39,7 @@ const Config = {
 	TerrainRingSize: 40075016.68 / (1 << 13),
 	TerrainMaskResolution: 32,
 	TerrainNormalMixRange: [10000, 14500],
-	TerrainUsageTextureSize: 512,
+	TerrainUsageTextureSize: DroneMode ? 16 : 512, // paths painted on the ground. The photo covers them
 	TerrainUsageTexturePadding: 3,
 	TerrainUsageSDFPasses: 3,
 	TerrainDetailUVScale: 64,
@@ -57,7 +58,7 @@ const Config = {
 			label: 'Text labels',
 			status: ['off', 'on'],
 			statusLabels: ['Disabled', 'Enabled'],
-			statusDefault: 'on',
+			statusDefault: DroneMode ? 'off' : 'on',
 			category: 'general'
 		},
 		terrainHeight: {
@@ -71,14 +72,14 @@ const Config = {
 			label: 'Real-time air traffic',
 			status: ['off', 'on'],
 			statusLabels: ['Disabled', 'Enabled'],
-			statusDefault: 'on',
+			statusDefault: DroneMode ? 'off' : 'on',
 			category: 'general'
 		},*/
 		shadows: {
 			label: 'Shadows',
 			status: ['off', 'low', 'medium', 'high'],
 			statusLabels: ['Disabled', 'Low', 'Medium', 'High'],
-			statusDefault: 'medium',
+			statusDefault: DroneMode ? 'low' : 'medium',
 			category: 'graphics'
 		},
 		taa: {
@@ -117,7 +118,7 @@ const Config = {
 			label: 'Bloom',
 			status: ['off', 'on'],
 			statusLabels: ['Disabled', 'Enabled'],
-			statusDefault: 'on',
+			statusDefault: DroneMode ? 'off' : 'on',
 			category: 'graphics'
 		},
 		ssr: {
@@ -131,7 +132,7 @@ const Config = {
 			label: 'Screen-space ambient occlusion',
 			status: ['off', 'on'],
 			statusLabels: ['Disabled', 'Enabled'],
-			statusDefault: 'on',
+			statusDefault: DroneMode ? 'off' : 'on',
 			category: 'graphics'
 		}
 	} as SettingsSchema,

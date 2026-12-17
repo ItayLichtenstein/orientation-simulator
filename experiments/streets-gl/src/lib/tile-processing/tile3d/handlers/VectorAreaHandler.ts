@@ -417,6 +417,16 @@ export default class VectorAreaHandler implements Handler {
 		const multipolygon = this.getMultipolygon();
 		const builder = new Tile3DExtrudedGeometryBuilder(this.osmReference, multipolygon);
 
+		if (this.descriptor.buildingRubble) {
+			builder.addRubble({
+				terrainHeight: (this.terrainMinHeight + this.terrainMaxHeight) / 2,
+				height: this.descriptor.buildingRubble * this.mercatorScale,
+				seed: this.osmReference.id
+			});
+
+			return [builder.getGeometry()];
+		}
+
 		const noDefaultRoof = builder.getAreaToOMBBRatio() < 0.75 || multipolygon.getArea() < 10;
 		const roofParams = this.getRoofParams(noDefaultRoof);
 
@@ -437,14 +447,18 @@ export default class VectorAreaHandler implements Handler {
 			scaleX: roofParams.scaleX,
 			scaleY: roofParams.scaleY,
 			isStretched: roofParams.isStretched,
-			flip: false
+			flip: false,
+			photoShift: this.descriptor.buildingPhotoShift
 		});
 
+		// One row of windows per 5 m: fewer rows than the real floors, calmer from a drone's distance
+		const facadeHeight = this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight - this.descriptor.buildingMinHeight;
+		const facadeLevels = Math.max(1, Math.round(facadeHeight / 5 / this.mercatorScale));
 		const facadeParams = this.getFacadeParams();
 
 		builder.addWalls({
 			terrainHeight: facadeMinHeight,
-			levels: this.descriptor.buildingLevels,
+			levels: facadeLevels,
 			windowWidth: facadeParams.windowWidth,
 			minHeight: this.descriptor.buildingMinHeight,
 			height: facadeHeightOverride ?? (this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight),
@@ -714,7 +728,7 @@ export default class VectorAreaHandler implements Handler {
 			plaster: {
 				wall: ExtrudedTextures.FacadePlasterWall,
 				window: ExtrudedTextures.FacadePlasterWindow,
-				width: 4
+				width: 5
 			},
 			glass: {
 				wall: ExtrudedTextures.FacadeGlass,

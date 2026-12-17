@@ -1,5 +1,6 @@
 import {load} from '@loaders.gl/core';
 import {GLTFLoader} from '@loaders.gl/gltf';
+import {BasePath, DroneMode} from "~/app/drone/Drone";
 
 export enum ResourceType {
 	Image,
@@ -12,6 +13,20 @@ export type ResourceJSON = Record<string, {url: string; type: ResourceJSONTypes}
 export interface ResourceRequest {
 	url: string;
 	type: ResourceType;
+}
+
+// From the air the photo covers roofs and ground and the walls are computed, so in drone mode only trees need pictures
+const DroneImages = ['noise', 'treeVolumeNormal', 'treeBeechDiffuse', 'treeFirDiffuse', 'treeLinden0Diffuse', 'treeLinden1Diffuse', 'treeOakDiffuse'];
+
+function createPlainImage(name: string): HTMLCanvasElement {
+	const canvas = document.createElement('canvas');
+	canvas.width = canvas.height = name.startsWith('tree') ? 512 : 4;
+
+	const context = canvas.getContext('2d');
+	context.fillStyle = name.endsWith('Normal') ? '#8080ff' : name.endsWith('Mask') ? '#e60000' : name.endsWith('Glow') || name.startsWith('starmap') ? '#000' : '#999';
+	context.fillRect(0, 0, canvas.width, canvas.height);
+
+	return canvas;
 }
 
 export default new class ResourceLoader {
@@ -31,7 +46,7 @@ export default new class ResourceLoader {
 				continue;
 			}
 
-			this.add(name, record.url, type);
+			this.add(name, BasePath + record.url, type);
 		}
 	}
 
@@ -52,12 +67,14 @@ export default new class ResourceLoader {
 		const total = this.requests.size;
 
 		return new Promise<void>(async resolve => {
-			for (const [name, request] of this.requests.entries()) {
+			await Promise.all([...this.requests.entries()].map(async ([name, request]) => {
 				let promise: Promise<any> = null;
 
 				switch (request.type) {
 					case ResourceType.Image: {
-						promise = this.loadImage(request.url);
+						promise = DroneMode && !DroneImages.includes(name) ?
+							Promise.resolve(createPlainImage(name)) :
+							this.loadImage(request.url);
 						break;
 					}
 					case ResourceType.GLTF: {
@@ -77,7 +94,7 @@ export default new class ResourceLoader {
 					onLoadedFileNameChange('');
 					resolve();
 				}
-			}
+			}));
 		});
 	}
 

@@ -1,3 +1,4 @@
+import {DroneMode} from "~/app/drone/Drone";
 import Shaders from "../shaders/Shaders";
 import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
@@ -28,6 +29,9 @@ export default class TreeDepthMaterialContainer extends MaterialContainer {
 					value: null
 				}
 			],
+			defines: {
+				DRONE_MODE: DroneMode ? '1' : '0'
+			},
 			primitive: {
 				frontFace: RendererTypes.FrontFace.CCW,
 				cullMode: RendererTypes.CullMode.Back

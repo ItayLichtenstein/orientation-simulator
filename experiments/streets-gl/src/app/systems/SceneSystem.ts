@@ -1,3 +1,4 @@
+import createCrownModel from "~/app/objects/models/CrownModel";
 import System from '../System';
 import Object3D from '~/lib/core/Object3D';
 import PerspectiveCamera from '~/lib/core/PerspectiveCamera';
@@ -21,6 +22,7 @@ import InstancedObject from "~/app/objects/InstancedObject";
 import {Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Camera from "~/lib/core/Camera";
 import Utils from "~/app/Utils";
+import {DroneMode} from "~/app/drone/Drone";
 import {AircraftPartType} from "~/app/vehicles/aircraft/Aircraft";
 
 interface SceneObjects {
@@ -52,7 +54,7 @@ export default class SceneSystem extends System {
 		const wrapper = new Object3D();
 		const camera = new PerspectiveCamera({
 			fov: this.getCameraFoVFromSettings(),
-			near: 10,
+			near: DroneMode ? 100 : 10,
 			far: 100000,
 			aspect: window.innerWidth / window.innerHeight
 		});
@@ -60,8 +62,8 @@ export default class SceneSystem extends System {
 		const tiles = new Object3D();
 		const csm = new CSM({
 			camera,
-			near: camera.near,
-			far: 4000,
+			near: DroneMode ? 1200 : camera.near,
+			far: DroneMode ? 7000 : 4000,
 			resolution: 2048,
 			cascades: 3,
 			shadowBias: -0.003,
@@ -119,7 +121,7 @@ export default class SceneSystem extends System {
 			new InstancedAircraftPart(ModelManager.getGLTFModel('aircraftHeliRotorTailStatic'))
 		);*/
 
-		this.objects.instancedObjects.set('tree', new InstancedTree(ModelManager.getGLTFModel('tree')));
+		this.objects.instancedObjects.set('tree', new InstancedTree(DroneMode ? createCrownModel() : ModelManager.getGLTFModel('tree')));
 		this.objects.instancedObjects.set('adColumn', new GenericInstancedObject(ModelManager.getGLTFModel('adColumn')));
 		this.objects.instancedObjects.set('transmissionTower', new GenericInstancedObject(ModelManager.getGLTFModel('transmissionTower')));
 		this.objects.instancedObjects.set('hydrant', new GenericInstancedObject(ModelManager.getGLTFModel('hydrant')));

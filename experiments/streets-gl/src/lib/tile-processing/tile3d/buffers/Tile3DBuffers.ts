@@ -10,7 +10,7 @@ export interface BoundingBox {
 export interface Tile3DBuffersExtruded {
 	positionBuffer: Float32Array;
 	uvBuffer: Float32Array;
-	normalBuffer: Float32Array;
+	normalBuffer: Int8Array; // -127 to 127, a quarter of the memory of floats
 	textureIdBuffer: Uint8Array;
 	colorBuffer: Uint8Array;
 	idBuffer: Uint32Array;

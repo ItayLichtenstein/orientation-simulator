@@ -1,3 +1,4 @@
+import {DroneMode} from "~/app/drone/Drone";
 import Pass from './Pass';
 import * as RG from "~/lib/render-graph";
 import RenderPassResource from '../render-graph/resources/RenderPassResource';
@@ -20,7 +21,7 @@ import AbstractTexture3D from "~/lib/renderer/abstract-renderer/AbstractTexture3
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 
 const AerialPerspectiveSlices = 16;
-const AerialPerspectiveSliceStep = 8;
+const AerialPerspectiveSliceStep = 4; // as SLICES_PER_DRAW in atmosphereAerialPerspective.frag
 
 export default class AtmosphereLUTPass extends Pass<{
 	Transmittance: {
@@ -65,6 +66,8 @@ export default class AtmosphereLUTPass extends Pass<{
 		this.init();
 	}
 
+	private skyState: string = null;
+
 	private init(): void {
 		this.transmittanceMaterial = new AtmosphereTransmittanceMaterialContainer(this.renderer).material;
 		this.multipleScatteringMaterial = new AtmosphereMultipleScatteringMaterialContainer(this.renderer).material;
@@ -72,6 +75,16 @@ export default class AtmosphereLUTPass extends Pass<{
 		this.aerialPerspectiveMaterial = new AtmosphereAerialPerspectiveMaterialContainer(this.renderer).material;
 		this.skyboxMaterial = new AtmosphereSkyboxMaterialContainer(this.renderer).material;
 		this.fullScreenTriangle = new FullScreenTriangle(this.renderer);
+	}
+
+	// The sky changes only with the sun and with height, so it is not painted again in every frame
+	private isSkyDue(height: number, sun: Float32Array): boolean {
+		const state = [Math.round(height / 50), ...sun].join();
+		const isDue = !DroneMode || state !== this.skyState;
+
+		this.skyState = state;
+
+		return isDue;
 	}
 
 	public render(): void {
@@ -96,16 +109,20 @@ export default class AtmosphereLUTPass extends Pass<{
 			this.staticLUTsReady = true;
 		}
 
+		const isSkyDue = this.isSkyDue(camera.position.y, lightDirection);
+
 		this.skyViewMaterial.getUniform('tTransmittanceLUT').value = transmittanceLUT;
 		this.skyViewMaterial.getUniform('tMultipleScatteringLUT').value = multipleScatteringLUT;
 		this.skyViewMaterial.getUniform<UniformFloat3>('sunDirection', 'Uniforms').value = lightDirection;
 		this.skyViewMaterial.getUniform<UniformFloat3>('cameraHeight', 'Uniforms').value[0] = camera.position.y / 1e6;
 		this.skyViewMaterial.updateUniformBlock('Uniforms');
 
-		this.renderer.beginRenderPass(this.getPhysicalResource('SkyView'));
-		this.renderer.useMaterial(this.skyViewMaterial);
+		if (isSkyDue) {
+			this.renderer.beginRenderPass(this.getPhysicalResource('SkyView'));
+			this.renderer.useMaterial(this.skyViewMaterial);
 
-		this.fullScreenTriangle.mesh.draw();
+			this.fullScreenTriangle.mesh.draw();
+		}
 
 		const aerialPerspectiveTexture = <AbstractTexture3D>this.getPhysicalResource('AerialPerspective');
 
@@ -155,6 +172,10 @@ export default class AtmosphereLUTPass extends Pass<{
 
 				this.fullScreenTriangle.mesh.draw();
 			}
+		}
+
+		if (!isSkyDue) {
+			return;
 		}
 
 		const skyboxRenderPass = this.getPhysicalResource('Skybox');

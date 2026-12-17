@@ -16,6 +16,8 @@ import VehicleSystem from "./systems/VehicleSystem";
 import TerrainSystem from "./systems/TerrainSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
 import SlippyMapSystem from "~/app/systems/SlippyMapSystem";
+import DroneSystem from "~/app/drone/DroneSystem";
+import {DroneMode, DroneState} from "~/app/drone/Drone";
 
 class App {
 	private loop = (deltaTime: number): void => this.update(deltaTime);
@@ -55,6 +57,7 @@ class App {
 				RenderSystem,
 				MapWorkerSystem,
 				TileLoadingSystem,
+				DroneSystem,
 			);
 		});
 
@@ -63,6 +66,15 @@ class App {
 
 	private update(rafTime = 0): void {
 		requestAnimationFrame(this.loop);
+
+		// 60 pictures a second are enough, also for a screen that shows 120 or 144
+		if (DroneMode && rafTime - this.time < 13.5) {
+			return;
+		}
+
+		if (DroneState.paused || DroneState.problem === 'lost') {
+			return;
+		}
 
 		const frameStart = performance.now();
 		const deltaTime = (rafTime - this.time) / 1e3;

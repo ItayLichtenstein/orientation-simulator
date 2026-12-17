@@ -2,11 +2,12 @@ import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer"
 import AbstractTexture2DArray from "~/lib/renderer/abstract-renderer/AbstractTexture2DArray";
 import ResourceLoader from "~/app/world/ResourceLoader";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
+import {DroneMode} from "~/app/drone/Drone";
 
 export default function createExtrudedMeshTexture(renderer: AbstractRenderer): AbstractTexture2DArray {
 	return renderer.createTexture2DArray({
-		width: 512,
-		height: 512,
+		width: DroneMode ? 4 : 512,
+		height: DroneMode ? 4 : 512,
 		depth: 21 * 4,
 		anisotropy: 16,
 		data: [

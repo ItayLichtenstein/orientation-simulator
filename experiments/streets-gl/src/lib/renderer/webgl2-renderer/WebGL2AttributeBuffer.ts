@@ -43,6 +43,11 @@ export default class WebGL2AttributeBuffer implements AbstractAttributeBuffer {
 		this.renderer.gl.bindBuffer(WebGL2Constants.ARRAY_BUFFER, null);
 	}
 
+	// After this only the copy on the graphics card is left
+	public forget(): void {
+		this.data = null;
+	}
+
 	public bind(): void {
 		this.renderer.gl.bindBuffer(WebGL2Constants.ARRAY_BUFFER, this.buffer);
 	}

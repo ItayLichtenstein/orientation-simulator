@@ -15,12 +15,19 @@ out vec3 vPosition;
 out vec4 vClipPos;
 out vec4 vClipPosPrev;
 flat out int vTextureId;
+flat out float vIsRoof;
+out vec2 vPhotoUV0;
+out vec2 vPhotoUV1;
+out vec2 vPhotoUV2;
 flat out uint vObjectId;
 
 uniform PerMesh {
     mat4 modelViewMatrix;
     mat4 modelViewMatrixPrev;
     uint tileId;
+    vec4 photoTransform0;
+    vec4 photoTransform1;
+    vec4 photoTransform2;
 };
 
 uniform PerMaterial {
@@ -34,6 +41,13 @@ void main() {
         return;
     }
 
+    // Roof textures come first in the list. With a photo, a roof's uv is its shift in the photo, in meters
+    vIsRoof = textureId < 12u && normal.y > 0.01 ? 1. : 0.;
+    vec2 photoShift = uv * vIsRoof;
+
+    vPhotoUV0 = photoTransform0.xy + vec2(position.z, -position.x) * photoTransform0.z + photoShift * photoTransform0.z;
+    vPhotoUV1 = photoTransform1.xy + vec2(position.z, -position.x) * photoTransform1.z + photoShift * photoTransform1.z;
+    vPhotoUV2 = photoTransform2.xy + vec2(position.z, -position.x) * photoTransform2.z + photoShift * photoTransform2.z;
     vColor = color;
     vNormal = vec3(modelViewMatrix * vec4(normal, 0));
     vUv = uv;

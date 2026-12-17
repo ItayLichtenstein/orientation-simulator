@@ -1,3 +1,4 @@
+import fetchAgain from "~/lib/tile-processing/fetchAgain";
 import earcut from 'earcut';
 import TileSource from "./TileSource";
 import AbstractMesh from "~/lib/renderer/abstract-renderer/AbstractMesh";
@@ -20,7 +21,7 @@ export default class WaterTileSource extends TileSource<Float32Array> {
 	private async fetchTile(x: number, y: number, zoom: number, scale: number): Promise<PBFPolygon[]> {
 		const polygons: PBFPolygon[] = [];
 		const url = WaterTileSource.getURL(x, y, zoom);
-		const response = await fetch(url, {
+		const response = await fetchAgain(url, {
 			method: 'GET'
 		});
 

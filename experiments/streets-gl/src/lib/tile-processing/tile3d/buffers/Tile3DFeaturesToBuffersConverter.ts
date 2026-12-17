@@ -151,7 +151,7 @@ export class Tile3DFeaturesToBuffersConverter {
 		return {
 			positionBuffer: positionBufferMerged,
 			uvBuffer: uvBufferMerged,
-			normalBuffer: normalBufferMerged,
+			normalBuffer: Int8Array.from(normalBufferMerged, value => Math.round(value * 127)),
 			textureIdBuffer: textureIdBufferMerged,
 			colorBuffer: colorBufferMerged,
 			idBuffer: idBuffer,

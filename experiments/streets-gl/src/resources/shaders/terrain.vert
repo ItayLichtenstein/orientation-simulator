@@ -14,6 +14,9 @@ out vec3 vPosition;
 out vec3 vCenter;
 out vec3 vBiomeColor;
 out float vMixFactor;
+out vec2 vPhotoUV0;
+out vec2 vPhotoUV1;
+out vec2 vPhotoUV2;
 
 uniform PerMesh {
 	mat4 modelViewMatrix;
@@ -28,6 +31,9 @@ uniform PerMesh {
 	vec2 detailTextureOffset;
 	int levelId;
 	vec2 cameraPosition;
+    vec4 photoTransform0;
+    vec4 photoTransform1;
+    vec4 photoTransform2;
 };
 
 uniform PerMaterial {
@@ -41,6 +47,9 @@ uniform sampler2DArray tRingHeight;
 uniform sampler2D tBiomeMap;
 
 void main() {
+    vPhotoUV0 = photoTransform0.xy + vec2(position.z, -position.x) * photoTransform0.z;
+    vPhotoUV1 = photoTransform1.xy + vec2(position.z, -position.x) * photoTransform1.z;
+    vPhotoUV2 = photoTransform2.xy + vec2(position.z, -position.x) * photoTransform2.z;
 	vBiomeColor = texture(tBiomeMap, biomeCoordinates).rgb * 1.5;
 
 	vCenter = vec3(0);

@@ -1,4 +1,5 @@
 import Pass from './Pass';
+import {DroneMode} from "~/app/drone/Drone";
 import * as RG from "~/lib/render-graph";
 import PassManager from '../PassManager';
 import AbstractMaterial from '~/lib/renderer/abstract-renderer/AbstractMaterial';
@@ -145,12 +146,13 @@ export default class TerrainTexturesPass extends Pass<{
 		const textureSize = 4 * 512;
 
 		this.getResource('TerrainHeight').descriptor.setSize(textureSize, textureSize, 2);
-		this.getResource('TerrainNormal').descriptor.setSize(textureSize, textureSize, 2);
+		const normalSize = DroneMode ? textureSize / 2 : textureSize;
+		this.getResource('TerrainNormal').descriptor.setSize(normalSize, normalSize, 2);
 		this.getResource('TerrainWater').descriptor.setSize(2048, 2048, 2);
 
 		this.tileMaskStorage = new Texture2DArrayScalableStorage(8);
 
-		const usageTileSize = 512;
+		const usageTileSize = Config.TerrainUsageTextureSize;
 
 		this.getResource('TerrainUsage').descriptor.setSize(usageTileSize, usageTileSize, 256);
 		this.getResource('TerrainUsageTemp0').descriptor.setSize(usageTileSize * 4, usageTileSize * 4);
@@ -226,7 +228,9 @@ export default class TerrainTexturesPass extends Pass<{
 			}
 		}
 
-		heightTex.generateMipmaps();
+		if (!DroneMode || heightLoadersUpdateFlags.includes(true)) {
+			heightTex.generateMipmaps();
+		}
 
 		/*this.renderer.useMaterial(this.heightDownscaleMaterial);
 
@@ -429,6 +433,9 @@ export default class TerrainTexturesPass extends Pass<{
 		this.usageMaterial.getUniform('transform', 'MainBlock').value = this.getTileUsageTransform();
 		this.usageMaterial.updateUniformBlock('MainBlock');
 		tile.terrainMaskMesh.draw();
+		// It is drawn only this once
+		tile.terrainMaskMesh.delete();
+		tile.terrainMaskMesh = null;
 
 		const sdfPassCount: number = Config.TerrainUsageSDFPasses;
 		const targets: AbstractRenderPass[] = [

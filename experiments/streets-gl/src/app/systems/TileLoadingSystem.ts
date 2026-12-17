@@ -128,7 +128,7 @@ export default class TileLoadingSystem extends System {
 		}: {
 			tile: Vec2;
 			onBeforeLoad: () => Promise<any>;
-			onLoad: (buffers: Tile3DBuffers) => void;
+			onLoad: (buffers: Tile3DBuffers, error?: Error) => void;
 			worker: MapWorker;
 			overpassEndpoint: string;
 			isTerrainHeightEnabled: boolean;
@@ -145,7 +145,7 @@ export default class TileLoadingSystem extends System {
 			onLoad(result);
 		}, error => {
 			//console.error(`Failed to load tile ${tile.x},${tile.y}. Retrying...`, error);
-			onLoad(null);
+			onLoad(null, error);
 		});
 	}
 }

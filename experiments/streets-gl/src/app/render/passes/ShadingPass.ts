@@ -1,3 +1,4 @@
+import {DroneState} from "~/app/drone/Drone";
 import Pass from "./Pass";
 import * as RG from "~/lib/render-graph";
 import {InternalResourceType} from "~/lib/render-graph";
@@ -118,6 +119,7 @@ export default class ShadingPass extends Pass<{
 			SHADOW_ENABLED: this.getResource('ShadowMaps') ? '1' : '0',
 			SSAO_ENABLED: this.getResource('SSAO') ? '1' : '0',
 			SSR_ENABLED: this.getResource('SSR') ? '1' : '0',
+			THERMAL: DroneState.thermal ? '1' : '0',
 			SHADOW_CASCADES: this.getResource('ShadowMaps') ?
 				this.getResource('ShadowMaps').descriptor.depthAttachment.texture.depth.toString() :
 				this.shadingMaterial.defines.SHADOW_CASCADES
@@ -175,6 +177,14 @@ export default class ShadingPass extends Pass<{
 		this.shadingMaterial.getUniform('projectionMatrixInverse', 'MainBlock').value = new Float32Array(camera.projectionMatrixInverse.values);
 		this.shadingMaterial.getUniform('projectionMatrixInverseJittered', 'MainBlock').value = new Float32Array(camera.jitteredProjectionMatrixInverse.values);
 		this.shadingMaterial.getUniform('sunDirection', 'MainBlock').value = sunDirection;
+
+		const {look} = DroneState;
+		[
+			[look.roof, look.tiles, look.road, look.ground],
+			[look.wall, look.window, look.tree, look.water],
+			[look.sky, look.detail, look.shadow, 0]
+		].forEach((values, i) => this.shadingMaterial.getUniform(`thermal${i}`, 'MainBlock').value = new Float32Array(values));
+
 		this.shadingMaterial.getUniform('tAerialPerspectiveLUT').value = aerialPerspectiveLUT;
 		this.shadingMaterial.getUniform('tTransmittanceLUT').value = transmittanceLUT;
 		this.shadingMaterial.getUniform('tSSR').value = ssrTexture;

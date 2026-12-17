@@ -25,6 +25,8 @@ import AircraftMaterialContainer from "../materials/AircraftMaterialContainer";
 import AbstractTexture2D from "~/lib/renderer/abstract-renderer/AbstractTexture2D";
 import MathUtils from "~/lib/math/MathUtils";
 import Config from "../../Config";
+import {DroneMode, DroneState} from "~/app/drone/Drone";
+import AerialPhoto, {AerialPhotoEnabled, SharpestZoom} from "~/app/terrain/AerialPhoto";
 import TerrainSystem from "../../systems/TerrainSystem";
 import AbstractTexture2DArray from "~/lib/renderer/abstract-renderer/AbstractTexture2DArray";
 import Camera from "~/lib/core/Camera";
@@ -39,6 +41,8 @@ import {InstanceTextureIdList} from "~/app/render/textures/createInstanceTexture
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import {AircraftPartTextures} from "~/app/render/textures/createAircraftTexture";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
+
+const SharpPhotoWidth = 1400; // meters of ground across the picture
 
 export default class GBufferPass extends Pass<{
 	GBufferRenderPass: {
@@ -70,6 +74,7 @@ export default class GBufferPass extends Pass<{
 		resource: RenderPassResource;
 	};
 }> {
+	private readonly photos: AerialPhoto[] = [];
 	private extrudedMeshMaterial: AbstractMaterial;
 	private projectedMeshMaterial: AbstractMaterial;
 	private huggingMeshMaterial: AbstractMaterial;
@@ -120,6 +125,8 @@ export default class GBufferPass extends Pass<{
 		this.fullScreenTriangle = new FullScreenTriangle(this.renderer);
 
 		this.createMaterials();
+		this.photos = (DroneMode ? [[SharpestZoom, 10], [SharpestZoom - 2, 14], [14, 8]] : [[18, 14], [16, 14], [13, 14]])
+			.map(([zoom, tiles]) => new AerialPhoto(this.renderer, zoom, AerialPhotoEnabled ? tiles : 1));
 	}
 
 	private createMaterials(): void {
@@ -222,6 +229,7 @@ export default class GBufferPass extends Pass<{
 		const camera = this.manager.sceneSystem.objects.camera;
 		const tiles = this.manager.sceneSystem.objects.tiles;
 
+		this.setPhotoTextures(this.extrudedMeshMaterial);
 		this.renderer.useMaterial(this.extrudedMeshMaterial);
 
 		this.extrudedMeshMaterial.getUniform('projectionMatrix', 'PerMaterial').value = new Float32Array(camera.jitteredProjectionMatrix.values);
@@ -239,10 +247,52 @@ export default class GBufferPass extends Pass<{
 			this.extrudedMeshMaterial.getUniform('modelViewMatrix', 'PerMesh').value = new Float32Array(mvMatrix.values);
 			this.extrudedMeshMaterial.getUniform('modelViewMatrixPrev', 'PerMesh').value = new Float32Array(mvMatrixPrev.values);
 			this.extrudedMeshMaterial.getUniform<UniformFloat1>('tileId', 'PerMesh').value[0] = tile.localId;
+			this.setPhotoTransforms(this.extrudedMeshMaterial, tile.position.x, tile.position.z);
 			this.extrudedMeshMaterial.updateUniformBlock('PerMesh');
 
 			tile.extrudedMesh.draw();
 		}
+	}
+
+	private updatePhotos(camera: Camera): void {
+		if (!AerialPhotoEnabled) {
+			return;
+		}
+
+		if (DroneMode) {
+			const center = DroneState.lookAt;
+
+			// From far the sharpest photo looks the same as the next one, so it is not asked for (the monthly quota)
+			this.photos[0].isWanted = DroneState.pictureWidth < SharpPhotoWidth;
+
+			for (const photo of center ? this.photos : []) {
+				if (photo.isWanted) {
+					photo.update(center.x, center.z);
+				}
+			}
+
+			return;
+		}
+
+		// The sharp square is centered ahead of the camera, where it looks
+		const view = camera.matrixWorld.values;
+		const ahead = 500 / (Math.hypot(view[8], view[10]) || 1);
+
+		for (const photo of this.photos) {
+			photo.update(camera.position.x - view[8] * ahead, camera.position.z - view[10] * ahead);
+		}
+	}
+
+	private setPhotoTextures(material: AbstractMaterial): void {
+		this.photos.forEach((photo, i) => {
+			material.getUniform(`tPhoto${i}`).value = photo.texture;
+		});
+	}
+
+	private setPhotoTransforms(material: AbstractMaterial, x: number, z: number, block: string = 'PerMesh'): void {
+		this.photos.forEach((photo, i) => {
+			material.getUniform(`photoTransform${i}`, block).value = photo.getTransform(x, z);
+		});
 	}
 
 	private renderTerrain(): void {
@@ -262,6 +312,7 @@ export default class GBufferPass extends Pass<{
 		this.terrainMaterial.getUniform('tWaterMask').value = terrainWaterTileMask;
 		this.terrainMaterial.getUniform('tUsage').value = terrainUsage;
 		this.terrainMaterial.getUniform('tUsageMask').value = terrainUsageTileMask;
+		this.setPhotoTextures(this.terrainMaterial);
 		this.renderer.useMaterial(this.terrainMaterial);
 
 		this.terrainMaterial.getUniform<UniformMatrix4>('projectionMatrix', 'PerMaterial').value =
@@ -299,6 +350,7 @@ export default class GBufferPass extends Pass<{
 				camera.position.x - ring.position.x, camera.position.z - ring.position.z
 			]);
 			this.terrainMaterial.getUniform<UniformInt1>('levelId', 'PerMesh').value[0] = i;
+			this.setPhotoTransforms(this.terrainMaterial, ring.position.x, ring.position.z);
 			this.terrainMaterial.updateUniformBlock('PerMesh');
 
 			ring.draw();
@@ -324,6 +376,7 @@ export default class GBufferPass extends Pass<{
 		this.projectedMeshMaterial.getUniform('tRingHeight').value = terrainRingHeight;
 		this.projectedMeshMaterial.getUniform('tNormal').value = terrainNormal;
 
+		this.setPhotoTextures(this.projectedMeshMaterial);
 		this.renderer.useMaterial(this.projectedMeshMaterial);
 
 		this.projectedMeshMaterial.getUniform<UniformMatrix4>('projectionMatrix', 'PerMaterial').value = new Float32Array(camera.jitteredProjectionMatrix.values);
@@ -359,6 +412,7 @@ export default class GBufferPass extends Pass<{
 			this.projectedMeshMaterial.getUniform<UniformFloat1>('terrainLevelId', 'PerMesh').value[0] = levelId;
 			this.projectedMeshMaterial.getUniform<UniformFloat1>('segmentCount', 'PerMesh').value[0] = ring0.segmentCount * 2;
 			this.projectedMeshMaterial.getUniform('cameraPosition', 'PerMesh').value = new Float32Array(relativeCameraPosition);
+			this.setPhotoTransforms(this.projectedMeshMaterial, tile.position.x, tile.position.z);
 			this.projectedMeshMaterial.getUniform('detailTextureOffset', 'PerMesh').value = detailTextureOffset;
 			this.projectedMeshMaterial.getUniform<UniformFloat1>('time', 'PerMaterial').value[0] = performance.now() * 0.001;
 
@@ -440,6 +494,11 @@ export default class GBufferPass extends Pass<{
 			const config = Tile3DInstanceLODConfig[name as Tile3DInstanceType];
 			const material = materials[config.structure];
 			const mvMatrixPrev = Mat4.multiply(this.cameraMatrixWorldInversePrev, instancedObject.matrixWorld);
+
+			if (material === this.treeMaterial) {
+				this.setPhotoTextures(material);
+				this.setPhotoTransforms(material, instancesOrigin.x, instancesOrigin.y, 'MainBlock');
+			}
 
 			this.renderer.useMaterial(material);
 
@@ -539,13 +598,24 @@ export default class GBufferPass extends Pass<{
 		this.renderer.beginRenderPass(mainRenderPass);
 
 		this.renderSkybox();
+		this.updatePhotos(camera);
 		this.renderExtrudedMeshes();
 		this.renderAircraft(instancesOrigin);
 		this.renderTerrain();
-		this.renderProjectedMeshes();
-		this.renderHuggingMeshes();
+
+		if (!AerialPhotoEnabled || (DroneMode && DroneState.thermal)) {
+			this.renderProjectedMeshes(); // Painted roads and parks. A photo already shows them, but the thermal picture needs to know
+		}
+
+		if (!DroneMode) {
+			this.renderHuggingMeshes();
+		}
+
 		this.renderInstances(instancesOrigin);
-		this.writeToObjectIdBuffer();
+
+		if (!DroneMode) {
+			this.writeToObjectIdBuffer(); // what is under the mouse, which the trainer never asks
+		}
 
 		this.saveCameraMatrixWorldInverse();
 	}

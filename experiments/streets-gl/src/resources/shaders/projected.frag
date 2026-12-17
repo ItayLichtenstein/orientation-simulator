@@ -13,6 +13,9 @@ in vec3 vCenter;
 in vec4 vNormalUV;
 flat in int vTextureId;
 in float vNormalMixFactor;
+in vec2 vPhotoUV0;
+in vec2 vPhotoUV1;
+in vec2 vPhotoUV2;
 
 uniform PerMesh {
 	mat4 modelViewMatrix;
@@ -25,6 +28,9 @@ uniform PerMesh {
 	float segmentCount;
 	vec2 cameraPosition;
 	vec2 detailTextureOffset;
+	vec4 photoTransform0;
+	vec4 photoTransform1;
+	vec4 photoTransform2;
 };
 
 uniform PerMaterial {
@@ -37,6 +43,10 @@ uniform sampler2DArray tNormal;
 uniform sampler2D tWaterNormal;
 uniform sampler2D tWaterNoise;
 
+uniform sampler2D tPhoto0;
+uniform sampler2D tPhoto1;
+uniform sampler2D tPhoto2;
+
 #include <packNormal>
 #include <getMotionVector>
 #include <sampleCatmullRom>
@@ -45,6 +55,8 @@ uniform sampler2D tWaterNoise;
 #include <sampleWaterNormal>
 #include <RNM>
 #include <getScreenDoorFactor>
+#include <sampleAerialPhoto>
+#include <thermalClass>
 
 vec3 sampleNormalMap() {
 	vec2 size = vec2(textureSize(tNormal, 0));
@@ -67,6 +79,25 @@ void main() {
 	if (edgeFactor() > 0.9) {
 		//discard;
 	}
+
+	#if DRONE_MODE == 1
+		// Only used for the thermal picture: marks the roads, and keeps the photo on them
+		bool isAsphalt = vTextureId == 2 || vTextureId == 15 || vTextureId == 16;
+		bool isPaving = vTextureId == 1 || vTextureId == 3 || vTextureId == 8 || (vTextureId >= 17 && vTextureId <= 19);
+
+		if (!isAsphalt && !isPaving) {
+			discard;
+		}
+
+		outColor = vec4(sampleAerialPhoto(vec3(0.4)), 1);
+		vec3 surroundings = getThermalSurroundings(outColor.rgb);
+		outGlow = vec3(0.5, surroundings.x, surroundings.z);
+		outNormal = packNormal(vec3(modelViewMatrix * vec4(0, 1, 0, 0)));
+		outRoughnessMetalnessF0 = vec3(0.95, encodeThermalClass(isAsphalt ? THERMAL_ROAD : THERMAL_PAVING), 0.005);
+		outMotion = getMotionVector(vClipPos, vClipPosPrev);
+		outObjectId = 0u;
+		return;
+	#endif
 
 	if (vTextureId == 0) {
 		vec2 normalizedUV = fract((vUv + detailTextureOffset) / (TILE_SIZE * DETAIL_UV_SCALE));

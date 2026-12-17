@@ -8,5 +8,6 @@ export interface AbstractAttributeBufferParams {
 export default interface AbstractAttributeBuffer {
 	data: TypedArray;
 	setData(data: TypedArray): void;
+	forget(): void;
 	delete(): void;
 }

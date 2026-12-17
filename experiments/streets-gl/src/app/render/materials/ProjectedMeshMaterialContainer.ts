@@ -4,6 +4,7 @@ import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import ResourceLoader from "../../world/ResourceLoader";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
 import Config from "../../Config";
+import {DroneMode} from "~/app/drone/Drone";
 
 export default class ProjectedMeshMaterialContainer extends MaterialContainer {
 	public constructor(renderer: AbstractRenderer, isExtruded: boolean) {
@@ -13,6 +14,36 @@ export default class ProjectedMeshMaterialContainer extends MaterialContainer {
 			name: 'Projected mesh material',
 			uniforms: [
 				{
+					name: 'photoTransform0',
+					block: 'PerMesh',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'tPhoto0',
+					block: null,
+					type: RendererTypes.UniformType.Texture2D,
+					value: null
+				}, {
+					name: 'photoTransform1',
+					block: 'PerMesh',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'tPhoto1',
+					block: null,
+					type: RendererTypes.UniformType.Texture2D,
+					value: null
+				}, {
+					name: 'photoTransform2',
+					block: 'PerMesh',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'tPhoto2',
+					block: null,
+					type: RendererTypes.UniformType.Texture2D,
+					value: null
+				}, {
 					name: 'modelViewMatrix',
 					block: 'PerMesh',
 					type: RendererTypes.UniformType.Matrix4,
@@ -120,6 +151,7 @@ export default class ProjectedMeshMaterialContainer extends MaterialContainer {
 				NORMAL_MIX_TO: Config.TerrainNormalMixRange[1].toFixed(1),
 				IS_EXTRUDED: isExtruded ? '1' : '0',
 				USE_HEIGHT: '1',
+				DRONE_MODE: DroneMode && !isExtruded ? '1' : '0',
 				TILE_SIZE: Config.TileSize.toFixed(10),
 				DETAIL_UV_SCALE: Config.TerrainDetailUVScale.toFixed(10),
 			},

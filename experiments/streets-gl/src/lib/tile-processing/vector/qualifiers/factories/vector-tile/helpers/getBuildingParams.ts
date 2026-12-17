@@ -26,6 +26,8 @@ export default function getBuildingParams(
 	buildingRoofColor: number;
 	buildingWindows: boolean;
 	buildingFoundation: boolean;
+	buildingPhotoShift: [number, number];
+	buildingRubble: number;
 } {
 	const fallbackLevels = 1;
 	const levelHeight = 4;
@@ -98,6 +100,8 @@ export default function getBuildingParams(
 		buildingRoofMaterial: roofParams.material,
 		buildingRoofColor: roofParams.color,
 		buildingWindows: windows,
-		buildingFoundation: hasFoundation
+		buildingFoundation: hasFoundation,
+		buildingRubble: <number>tags.rubble ?? null,
+		buildingPhotoShift: tags.photoShiftX === undefined ? null : [<number>tags.photoShiftX, <number>tags.photoShiftY]
 	};
 }

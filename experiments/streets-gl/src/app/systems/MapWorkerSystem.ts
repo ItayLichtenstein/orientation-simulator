@@ -34,6 +34,10 @@ export default class MapWorkerSystem extends System {
 		}
 	}
 
+	public getWorker(index: number): MapWorker {
+		return this.workers[index];
+	}
+
 	public getFreeWorker(): MapWorker {
 		for (let i = 0; i < this.workers.length; i++) {
 			const worker = this.workers[i];

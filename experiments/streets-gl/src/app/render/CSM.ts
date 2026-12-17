@@ -4,11 +4,18 @@ import Vec3 from "~/lib/math/Vec3";
 import Frustum from "~/lib/core/Frustum";
 import CSMCascadeCamera from "./CSMCascadeCamera";
 import Config from "../Config";
+import {DroneMode} from "~/app/drone/Drone";
 import Mat4 from "~/lib/math/Mat4";
 import AABB3D from "~/lib/math/AABB3D";
 
 const ShadowCameraTopOffset = 2000;
 const FadeOffsetFactor = 250;
+
+// The sun stands still, so a drawn shadow map stays right until the picture leaves it. The map is a little larger than
+// needed, and is drawn again only when the picture gets out of it, or once in a while for buildings that have just loaded.
+// Drawing it in every frame was two thirds of the work of the graphics card
+const ReuseMargin = 1.15;
+const ReuseFrames = 12;
 
 export default class CSM extends Object3D {
 	private readonly camera: PerspectiveCamera;
@@ -26,6 +33,10 @@ export default class CSM extends Object3D {
 	private frustums: Frustum[];
 	private breaks: number[][];
 	private fadeOffsets: number[];
+	private sizes: number[] = [];
+	private drawn: {x: number; y: number; size: number}[] = [];
+	private age: number = 0;
+	public isDue: boolean = true; // the shadow maps have to be drawn in this frame
 
 	public constructor(
 		{
@@ -71,6 +82,7 @@ export default class CSM extends Object3D {
 	private createCameras(): void {
 		this.remove(...this.children);
 		this.cascadeCameras = [];
+		this.drawn = [];
 
 		for (let i = 0; i < this.cascades; i++) {
 			const camera = new CSMCascadeCamera({
@@ -128,15 +140,31 @@ export default class CSM extends Object3D {
 				Vec3.distance(farVerts[0], nearVerts[2]),
 			);
 
-			const cascadeCamera = this.cascadeCameras[i];
+			this.sizes[i] = maxSize;
 
-			cascadeCamera.left = -maxSize / 2;
-			cascadeCamera.right = maxSize / 2;
-			cascadeCamera.top = maxSize / 2;
-			cascadeCamera.bottom = -maxSize / 2;
-
-			cascadeCamera.updateProjectionMatrix();
+			if (!DroneMode) {
+				this.applySize(i, maxSize);
+			}
 		}
+	}
+
+	private applySize(index: number, size: number): void {
+		const cascadeCamera = this.cascadeCameras[index];
+
+		cascadeCamera.left = -size / 2;
+		cascadeCamera.right = size / 2;
+		cascadeCamera.top = size / 2;
+		cascadeCamera.bottom = -size / 2;
+
+		cascadeCamera.updateProjectionMatrix();
+	}
+
+	private isStillCovered(centers: Vec3[]): boolean {
+		return this.drawn.length === centers.length && centers.every(({x, y}, i) => {
+			const {x: drawnX, y: drawnY, size} = this.drawn[i];
+
+			return Math.max(Math.abs(x - drawnX), Math.abs(y - drawnY)) + this.sizes[i] / 2 <= size / 2;
+		});
 	}
 
 	private checkForCameraChanges(): void {
@@ -157,35 +185,55 @@ export default class CSM extends Object3D {
 		this.checkForCameraChanges();
 		this.fixDirection();
 
+		const lightOrientationMatrix = Mat4.lookAt(new Vec3(), this.direction, new Vec3(0, 1, 0));
+		const lightOrientationMatrixInverse = Mat4.inverse(lightOrientationMatrix);
+		const boxes = this.frustums.map(frustum =>
+			AABB3D.fromFrustum(frustum.toSpace(this.camera.matrix).toSpace(lightOrientationMatrixInverse))
+		);
+		const centers = boxes.map(box => box.getCenter());
+
+		this.isDue = !DroneMode || ++this.age >= ReuseFrames || !this.isStillCovered(centers);
+
+		if (this.isDue) {
+			this.age = 0;
+			this.drawn = centers.map(({x, y}, i) => ({x, y, size: this.sizes[i] * ReuseMargin}));
+		}
+
 		for (let i = 0; i < this.frustums.length; i++) {
-			const worldSpaceFrustum = this.frustums[i].toSpace(this.camera.matrix);
 			const cascadeCamera = this.cascadeCameras[i];
 
-			const lightOrientationMatrix = Mat4.lookAt(new Vec3(), this.direction, new Vec3(0, 1, 0));
-			const lightOrientationMatrixInverse = Mat4.inverse(lightOrientationMatrix);
+			if (this.isDue) {
+				if (DroneMode) {
+					this.applySize(i, this.drawn[i].size);
+				}
 
-			const texelSize = (cascadeCamera.right - cascadeCamera.left) / this.resolution;
+				const texelSize = (cascadeCamera.right - cascadeCamera.left) / this.resolution;
+				let bboxCenter = centers[i];
 
-			const lightSpaceFrustum = worldSpaceFrustum.toSpace(lightOrientationMatrixInverse);
-			const bbox = AABB3D.fromFrustum(lightSpaceFrustum);
+				bboxCenter.z = boxes[i].max.z + ShadowCameraTopOffset;
+				bboxCenter.x = Math.floor(bboxCenter.x / texelSize) * texelSize;
+				bboxCenter.y = Math.floor(bboxCenter.y / texelSize) * texelSize;
 
-			let bboxCenter = bbox.getCenter();
+				bboxCenter = Vec3.applyMatrix4(bboxCenter, lightOrientationMatrix);
 
-			bboxCenter.z = bbox.max.z + ShadowCameraTopOffset;
-			bboxCenter.x = Math.floor(bboxCenter.x / texelSize) * texelSize;
-			bboxCenter.y = Math.floor(bboxCenter.y / texelSize) * texelSize;
+				cascadeCamera.position.set(bboxCenter.x, bboxCenter.y, bboxCenter.z);
+				cascadeCamera.lookAt(Vec3.add(bboxCenter, this.direction));
+			}
 
-			bboxCenter = Vec3.applyMatrix4(bboxCenter, lightOrientationMatrix);
-
-			cascadeCamera.position.set(bboxCenter.x, bboxCenter.y, bboxCenter.z);
-
-			const target = Vec3.add(bboxCenter, this.direction);
-
-			cascadeCamera.lookAt(target);
-
+			// The whole scene moves with the camera, so this is needed also for a map that was drawn before
 			cascadeCamera.updateMatrixWorld();
 			cascadeCamera.updateMatrixWorldInverse();
 			cascadeCamera.updateFrustum();
+		}
+	}
+
+	// Shadows only between these distances along the view
+	public setRange(near: number, far: number): void {
+		if (near !== this.near || far !== this.far) {
+			this.near = near;
+			this.far = far;
+			this.updateBreaks();
+			this.updateFrustums();
 		}
 	}
 
@@ -193,8 +241,11 @@ export default class CSM extends Object3D {
 		const worldSpaceBreaks = [];
 
 		for (let i = 0; i < this.breaks.length; i++) {
-			worldSpaceBreaks.push(this.breaks[i][0] * (this.far - this.near));
-			worldSpaceBreaks.push(this.breaks[i][1] * (this.far - this.near));
+			const start = DroneMode && i > 0 ? this.near : 0;
+			const end = DroneMode ? this.near : 0;
+
+			worldSpaceBreaks.push(start + this.breaks[i][0] * (this.far - this.near));
+			worldSpaceBreaks.push(end + this.breaks[i][1] * (this.far - this.near));
 			worldSpaceBreaks.push(0, 0);
 		}
 

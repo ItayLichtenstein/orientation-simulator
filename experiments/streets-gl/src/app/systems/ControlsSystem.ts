@@ -11,6 +11,7 @@ import FreeControlsNavigator from "../controls/FreeControlsNavigator";
 import CursorStyleSystem from "./CursorStyleSystem";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainSystem from "~/app/systems/TerrainSystem";
+import {DroneMode} from "~/app/drone/Drone";
 import SlippyControlsNavigator from "~/app/controls/SlippyControlsNavigator";
 
 const WheelZoomFactor = 6;
@@ -216,14 +217,18 @@ export default class ControlsSystem extends System {
 	}
 
 	public get isSlippyMapVisible(): boolean {
-		return this.slippyNavigator.isEnabled || this.groundNavigator.slippyMapOverlayFactor > 0;
+		return !DroneMode && (this.slippyNavigator.isEnabled || this.groundNavigator.slippyMapOverlayFactor > 0);
 	}
 
 	public get isTilesVisible(): boolean {
-		return this.groundNavigator.isEnabled || this.freeNavigator.isEnabled;
+		return DroneMode || this.groundNavigator.isEnabled || this.freeNavigator.isEnabled;
 	}
 
 	public get slippyMapAndTilesFactor(): number {
+		if (DroneMode) {
+			return 0;
+		}
+
 		if (this.slippyNavigator.isEnabled) {
 			return 1;
 		}
@@ -240,10 +245,20 @@ export default class ControlsSystem extends System {
 	}
 
 	public getGroundControlsTarget(): Vec3 {
+		if (DroneMode) {
+			return this.target;
+		}
+
 		return this.groundNavigator.target;
 	}
 
 	public update(deltaTime: number): void {
+		if (DroneMode) {
+			this.camera = this.systemManager.getSystem(SceneSystem).objects.camera;
+			this.mode = NavigationMode.Free;
+			return; // DroneSystem moves the camera
+		}
+
 		if (!this.camera) {
 			this.initCameraAndNavigators();
 		}

@@ -1,6 +1,7 @@
 import System from "~/app/System";
 import {SettingsSchema} from "~/app/settings/SettingsSchema";
 import Config from "~/app/Config";
+import {DroneMode} from "~/app/drone/Drone";
 import {fetchSettingsFromLocalStorage, makeSettingsMatchSchema} from "~/app/settings/SettingsUtils";
 import SettingsContainer from "~/app/settings/SettingsContainer";
 import {SettingsObjectEntry} from "~/app/settings/SettingsObject";
@@ -12,7 +13,7 @@ export default class SettingsSystem extends System {
 	public constructor() {
 		super();
 
-		const stored = fetchSettingsFromLocalStorage();
+		const stored = DroneMode ? {} : fetchSettingsFromLocalStorage(); // the trainer has its own fixed settings
 		const settingsObject = makeSettingsMatchSchema(stored, this.settingsSchema);
 
 		this.settingsContainer = new SettingsContainer(settingsObject)

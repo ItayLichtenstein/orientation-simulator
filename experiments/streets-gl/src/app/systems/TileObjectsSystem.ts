@@ -39,6 +39,10 @@ export default class TileObjectsSystem extends System {
 
 			if (object) {
 				object.removeParent(tile);
+
+				if (object.parents.length === 0) {
+					this.buildingsList.delete(packedId);
+				}
 			}
 		}
 	}

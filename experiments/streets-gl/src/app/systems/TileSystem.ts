@@ -13,17 +13,21 @@ import TerrainSystem from "~/app/systems/TerrainSystem";
 import {HeightLoaderTile} from "~/app/terrain/TerrainHeightLoader";
 import ControlsSystem, {NavigationMode} from "~/app/systems/ControlsSystem";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
+import {DroneMode, DroneState} from "~/app/drone/Drone";
 import SettingsSystem from "~/app/systems/SettingsSystem";
+
+const RetryAfter = 10000; // ms
 
 interface QueueItem {
 	position: Vec2;
 	onBeforeLoad: () => Promise<void>;
-	onLoad: (tileData: Tile3DBuffers) => Promise<void>;
+	onLoad: (tileData: Tile3DBuffers, error?: Error) => Promise<void>;
 }
 
 export default class TileSystem extends System {
 	public readonly tiles: Map<string, Tile> = new Map();
 	private readonly queue: QueueItem[] = [];
+	private readonly arrivals: (() => void)[] = []; // loaded tiles enter one per frame, so that the picture doesn't freeze
 	private cameraFrustum: Frustum;
 	private objectsManager: TileObjectsSystem;
 	public enableTerrainHeight: boolean = true;
@@ -67,15 +71,33 @@ export default class TileSystem extends System {
 
 				if (this.enableTerrainHeight) {
 					await this.claimHeightDataForTile(x, y, tile);
+
+					if (tile.disposed) {
+						this.releaseHeightData(tile); // removed while the heights were on their way
+					}
 				}
 			},
-			onLoad: async (tileData) => {
+			onLoad: async (tileData, error) => {
+				if (DroneMode && tileData) {
+					await new Promise<void>(resolve => this.arrivals.push(resolve));
+				}
+
 				if (tile.disposed) {
 					return;
 				}
 
+				tile.isSettled = true;
+
 				if (!tileData) {
-					//this.removeTile(x, y);
+					// The network failed, so the tile is asked for again after a while. A missing tile (sea, desert) is not
+					if (DroneMode && !/: 404$/.test(error?.message)) {
+						setTimeout(() => {
+							if (!tile.disposed) {
+								this.removeTile(x, y);
+							}
+						}, RetryAfter);
+					}
+
 					return;
 				}
 
@@ -95,18 +117,17 @@ export default class TileSystem extends System {
 
 		this.objectsManager.removeTile(tile);
 
-		const heightProvider = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
-
-		for (const pos of tile.usedHeightTiles) {
-			const tile = heightProvider.heightLoader.getTile(pos.x, pos.y, 12);
-
-			if (tile) {
-				tile.tracker.release(tile);
-			}
-		}
-
+		this.releaseHeightData(tile);
 		tile.dispose();
 		this.tiles.delete(`${x},${y}`);
+	}
+
+	private releaseHeightData(tile: Tile): void {
+		const {heightLoader} = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+
+		for (const {x, y} of tile.usedHeightTiles) {
+			heightLoader.getTile(x, y, 12)?.tracker.release(tile);
+		}
 	}
 
 	public getTileByLocalId(localId: number): Tile {
@@ -161,6 +182,8 @@ export default class TileSystem extends System {
 	}
 
 	public update(deltaTime: number): void {
+		this.arrivals.shift()?.();
+
 		const slippyMode = this.systemManager.getSystem(ControlsSystem).mode === NavigationMode.Slippy;
 
 		if (!slippyMode) {
@@ -183,7 +206,9 @@ export default class TileSystem extends System {
 		}
 
 		const worldSpaceFrustum = this.cameraFrustum.toSpace(camera.matrix);
-		const frustumTiles = this.getTilesInFrustum(worldSpaceFrustum, camera.position);
+		const frustumTiles = DroneMode ?
+			this.getDroneTiles(worldSpaceFrustum, camera.position) :
+			this.getTilesInFrustum(worldSpaceFrustum, camera.position);
 
 		for (const tile of this.tiles.values()) {
 			tile.inFrustum = false;
@@ -215,6 +240,49 @@ export default class TileSystem extends System {
 		for (const tile of this.tiles.values()) {
 			tile.updateDistanceToCamera(camera);
 		}
+	}
+
+	// The practice area first, then whatever the camera sees, then the surroundings
+	private getDroneTiles(frustum: Frustum, cameraPosition: Vec3): Vec2[] {
+		const {anchor, lookAt} = DroneState;
+
+		if (!anchor || !lookAt) {
+			return [];
+		}
+
+		const seen = this.getTilesInFrustum(frustum, new Vec3(lookAt.x, 0, lookAt.z)).filter(({x, y}) => {
+			const center = MathUtils.tile2meters(x + 0.5, y + 0.5);
+			return Math.hypot(center.x - cameraPosition.x, center.y - cameraPosition.z) < 6500;
+		});
+		const tiles: Map<string, Vec2> = new Map();
+
+		for (const tile of [
+			...TileSystem.getTilesAround(anchor.x, anchor.z, 700),
+			...seen,
+			...TileSystem.getTilesAround(anchor.x, anchor.z, 2200)
+		]) {
+			tiles.set(`${tile.x},${tile.y}`, tile);
+		}
+
+		return [...tiles.values()].slice(0, Config.MaxConcurrentTiles - 10);
+	}
+
+	public static getTilesAround(x: number, z: number, radius: number): Vec2[] {
+		const center = MathUtils.meters2tile(x, z);
+		const size = radius / Config.TileSize;
+		const tiles: [number, Vec2][] = [];
+
+		for (let tileX = Math.floor(center.x - size); tileX <= center.x + size; tileX++) {
+			for (let tileY = Math.floor(center.y - size); tileY <= center.y + size; tileY++) {
+				const distance = Math.hypot(tileX + 0.5 - center.x, tileY + 0.5 - center.y);
+
+				if (distance < size + 0.5) {
+					tiles.push([distance, new Vec2(tileX, tileY)]);
+				}
+			}
+		}
+
+		return tiles.sort((a, b) => a[0] - b[0]).map(entry => entry[1]);
 	}
 
 	private getTilesInFrustum(frustum: Frustum, cameraPosition: Vec3): Vec2[] {

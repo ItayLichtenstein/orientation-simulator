@@ -6,13 +6,14 @@ import Config from "../Config";
 import SunCalc from 'suncalc';
 import Easing from "~/lib/math/Easing";
 import UISystem from "./UISystem";
+import {DroneMode} from "~/app/drone/Drone";
 import {createTimeOfInterest} from "astronomy-bundle/time";
 import {createStar} from "astronomy-bundle/stars";
 import {createLocation} from "astronomy-bundle/earth";
 import Mat4 from "~/lib/math/Mat4";
 
 const StaticPresets: [Vec3, Vec3][] = [
-	[new Vec3(-1, -1, -1).normalize(), new Vec3(0, 1, 0).normalize()],
+	[(DroneMode ? new Vec3(0.75, -0.9, -0.3) : new Vec3(-1, -1, -1)).normalize(), new Vec3(0, 1, 0).normalize()],
 	[new Vec3(-1, -3, -1).normalize(), new Vec3(0, 1, 0).normalize()],
 	[new Vec3(1, -0.3, 1).normalize(), new Vec3(0, 1, 0).normalize()],
 	[new Vec3(0, 1, 0).normalize(), new Vec3(-1, -1, -1).normalize()]

@@ -15,6 +15,9 @@ in vec4 vClipPosPrev;
 in vec3 vCenter;
 in vec3 vBiomeColor;
 in float vMixFactor;
+in vec2 vPhotoUV0;
+in vec2 vPhotoUV1;
+in vec2 vPhotoUV2;
 
 uniform PerMesh {
     mat4 modelViewMatrix;
@@ -29,6 +32,9 @@ uniform PerMesh {
     vec2 detailTextureOffset;
     int levelId;
     vec2 cameraPosition;
+    vec4 photoTransform0;
+    vec4 photoTransform1;
+    vec4 photoTransform2;
 };
 
 uniform PerMaterial {
@@ -51,6 +57,10 @@ uniform sampler2DArray tDetailMaps;
 uniform sampler2D tDetailNoise;
 uniform sampler2D tWaterNormal;
 
+uniform sampler2D tPhoto0;
+uniform sampler2D tPhoto1;
+uniform sampler2D tPhoto2;
+
 #include <packNormal>
 #include <getMotionVector>
 #include <sampleCatmullRom>
@@ -58,11 +68,18 @@ uniform sampler2D tWaterNormal;
 #include <textureNoTile>
 #include <sampleWaterNormal>
 #include <RNM>
+#include <sampleAerialPhoto>
+#include <thermalClass>
 
 vec3 sampleNormalMap() {
     vec2 size = vec2(textureSize(tNormal, 0));
-    vec3 level0 = sampleCatmullRom(tNormal, vec3(vNormalUV.xy, 0), size).xyz;
-    vec3 level1 = sampleCatmullRom(tNormal, vec3(vNormalUV.zw, 1), size).xyz;
+    #if USE_PHOTO == 1
+        vec3 level0 = texture(tNormal, vec3(vNormalUV.xy, 0)).xyz;
+        vec3 level1 = texture(tNormal, vec3(vNormalUV.zw, 1)).xyz;
+    #else
+        vec3 level0 = sampleCatmullRom(tNormal, vec3(vNormalUV.xy, 0), size).xyz;
+        vec3 level1 = sampleCatmullRom(tNormal, vec3(vNormalUV.zw, 1), size).xyz;
+    #endif
     float factor = smoothstep(NORMAL_MIX_FROM, NORMAL_MIX_TO, vMixFactor);
 
     return mix(level0, level1, factor);
@@ -126,6 +143,7 @@ void main() {
         waterMask = 0.;
     }
 
+    #if USE_PHOTO == 0
     float usageFactor = 0.;
 
     if (vMaskUV.x >= 0. && vMaskUV.x <= 1. && vMaskUV.y >= 0. && vMaskUV.y <= 1.) {
@@ -151,6 +169,12 @@ void main() {
     vec3 detailNormal = textureNoTile(tDetailNoise, tDetailMaps, 1., normalizedTileUV, DETAIL_UV_SCALE * GRASS_SCALE, GRASS_SCALE);
     vec3 detailColor = textureNoTile(tDetailNoise, tDetailMaps, 0., normalizedTileUV, DETAIL_UV_SCALE * GRASS_SCALE, GRASS_SCALE) * vBiomeColor;
 
+    #else
+    // The photo hides all of this. Only where it is missing, a plain ground is seen
+    vec3 detailNormal = vec3(0.5, 0.5, 1);
+    vec3 detailColor = vBiomeColor * 0.35;
+    #endif
+
     vec3 waterUV = vec3(0);
     waterUV.xy = transformWater0.xy + vWaterUV * transformWater0.zw;
 
@@ -167,12 +191,14 @@ void main() {
     outNormal = packNormal(getNormal(detailNormal));
     outRoughnessMetalnessF0 = vec3(0.8, 0, 0.005);
 
+    #if USE_PHOTO == 0
     usageFactor = remap(usageFactor, -0.2, 2., 0., 1.);
 
     vec3 usedTerrainColor = texture(tUsageMaps, vec3(normalizedTileUV * USED_TEXTURE_SCALE, 0)).rgb;
     float usedTerrainHeight = texture(tUsageMaps, vec3(normalizedTileUV * USED_TEXTURE_SCALE, 1)).r;
 
     outColor.rgb = heightblend(outColor.rgb, 1. - usageFactor, usedTerrainColor, usedTerrainHeight);
+    #endif
 
     if (waterFactor > 0.5) {
         vec2 normalizedTileUV = fract(vDetailUV / (TILE_SIZE * DETAIL_UV_SCALE));
@@ -186,6 +212,19 @@ void main() {
         outNormal = packNormal(mvWaterNormal);
         outRoughnessMetalnessF0 = vec3(0.05, 0, 0.03);
     }
+
+    #if USE_PHOTO == 1
+        outColor = vec4(sampleAerialPhoto(outColor.rgb), 1);
+        outGlow = vec3(0);
+        outNormal = packNormal(getNormal(vec3(0.5, 0.5, 1)));
+        outRoughnessMetalnessF0 = vec3(0.95, 0, 0.005);
+    #endif
+
+    #if DRONE_MODE == 1
+        vec3 surroundings = getThermalSurroundings(outColor.rgb);
+        outGlow = vec3(0.5, surroundings.x, surroundings.z);
+        outRoughnessMetalnessF0.y = encodeThermalClass(waterFactor > 0.5 ? THERMAL_WATER : THERMAL_GROUND);
+    #endif
 
     outMotion = getMotionVector(vClipPos, vClipPosPrev);
     outObjectId = 0u;

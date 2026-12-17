@@ -34,6 +34,22 @@ export default class WebGL2Texture2D extends WebGL2Texture implements AbstractTe
 		this.renderer.unbindTexture();
 	}
 
+	// Replaces one part of the texture. Call generateMipmaps() after the last part
+	public updateRegion(x: number, y: number, width: number, height: number, data: ImageBitmap | Uint8Array): void {
+		this.renderer.bindTexture(this);
+		this.updateFlipY();
+
+		const {format, type} = WebGL2Texture.convertFormatToWebGLConstants(this.format);
+
+		if (data instanceof ImageBitmap) {
+			this.gl.texSubImage2D(this.textureTypeConstant, 0, x, y, format, type, data);
+		} else {
+			this.gl.texSubImage2D(this.textureTypeConstant, 0, x, y, width, height, format, type, data);
+		}
+
+		this.renderer.unbindTexture();
+	}
+
 	private writeFromImage(image: HTMLImageElement | ImageBitmap): void {
 		this.width = image.width;
 		this.height = image.height;

@@ -51,6 +51,10 @@ export interface VectorAreaDescriptor {
 	buildingRoofColor?: number;
 	buildingWindows?: boolean;
 	buildingFoundation?: boolean;
+	// Typical height of the rubble, if the building was destroyed
+	buildingRubble?: number;
+	// Where the roof appears in the aerial photo, relative to the outline: [east, south] in Web Mercator meters
+	buildingPhotoShift?: [number, number];
 	ombb?: OMBBResult;
 	poi?: Vec3;
 }

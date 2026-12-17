@@ -1,3 +1,4 @@
+import {DroneState} from "~/app/drone/Drone";
 import WebGL2Renderer from "~/lib/renderer/webgl2-renderer/WebGL2Renderer";
 import WebGL2Constants from "~/lib/renderer/webgl2-renderer/WebGL2Constants";
 import ShaderPrecompiler from "~/app/render/shaders/ShaderPrecompiler";
@@ -74,6 +75,7 @@ export default class WebGL2Program {
 		this.gl.linkProgram(program);
 
 		if (!this.gl.getProgramParameter(program, WebGL2Constants.LINK_STATUS)) {
+			DroneState.shaderErrors++;
 			console.error(this.gl.getProgramInfoLog(program));
 		}
 

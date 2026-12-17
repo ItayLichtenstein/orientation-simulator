@@ -319,7 +319,7 @@ export default class PassManager {
 			}),
 			ShadowMaps: this.resourceFactory.createRenderPassResource({
 				name: 'ShadowMaps',
-				isTransient: true,
+				isTransient: false, // used again in the next frames, see CSM.ts
 				isUsedExternally: false,
 				descriptor: new RenderPassResourceDescriptor({
 					colorAttachments: [],
@@ -352,7 +352,7 @@ export default class PassManager {
 								type: TextureResourceType.Texture2D,
 								width: 1,
 								height: 1,
-								format: RendererTypes.TextureFormat.RGBA32Float,
+								format: RendererTypes.TextureFormat.RGBA16Float,
 								minFilter: RendererTypes.MinFilter.Linear,
 								magFilter: RendererTypes.MagFilter.Linear,
 								mipmaps: false
@@ -375,7 +375,7 @@ export default class PassManager {
 								type: TextureResourceType.Texture2D,
 								width: 1,
 								height: 1,
-								format: RendererTypes.TextureFormat.RGBA32Float,
+								format: RendererTypes.TextureFormat.RGBA16Float,
 								minFilter: RendererTypes.MinFilter.Linear,
 								magFilter: RendererTypes.MagFilter.Linear,
 								mipmaps: false
@@ -398,7 +398,7 @@ export default class PassManager {
 								type: TextureResourceType.Texture2D,
 								width: 1,
 								height: 1,
-								format: RendererTypes.TextureFormat.RGBA32Float,
+								format: RendererTypes.TextureFormat.RGBA16Float,
 								minFilter: RendererTypes.MinFilter.Linear,
 								magFilter: RendererTypes.MagFilter.Linear,
 								mipmaps: false

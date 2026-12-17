@@ -32,6 +32,9 @@ uniform MainBlock {
 	mat4 projectionMatrixInverseJittered;
 	vec3 sunDirection;
 	mat4 skyRotationMatrix;
+	vec4 thermal0; // roof, tiles, road, ground
+	vec4 thermal1; // wall, window, tree, water
+	vec4 thermal2; // sky, detail, shadow
 };
 
 uniform CSM {
@@ -44,10 +47,17 @@ uniform CSM {
 	float[SHADOW_CASCADES] CSMFadeOffset;
 };
 
+#include <thermalClass>
+
+#if THERMAL == 1
+	#include <getThermalValue>
+#endif
+
 #include <unpackNormal>
 #include <gamma>
 #include <atmosphere>
 #include <reconstructPositionFromDepth>
+
 
 struct Light {
 	vec3 direction;
@@ -324,18 +334,34 @@ void main() {
 		vec3 viewNoJitter = normalize(-positionNoJitter);
 		vec3 worldViewNoJitter = normalize((viewMatrix * vec4(viewNoJitter, 0)).xyz);
 
-		vec4 skyColor = textureLod(tAtmosphere, -worldViewNoJitter, 0.);
+		vec3 skyDirection = -worldViewNoJitter;
+
+		#if DRONE_MODE == 1
+			// Below the horizon, past the end of the ground, the haze of the horizon goes on
+			skyDirection.y = max(skyDirection.y, 0.01);
+		#endif
+
+		vec4 skyColor = textureLod(tAtmosphere, skyDirection, 0.);
 		vec3 sunLum = getSun(worldViewNoJitter, sunDirection) * 200. * sunColor;
 
 		float starsIntensity = 0.1 / (length(sunColor) * 5. + 1.);
 		vec3 color = skyColor.rgb + sunLum + baseColor.rgb * starsIntensity * skyColor.a;
+
+		#if THERMAL == 1
+			// An even grey, a little warmer close to the horizon
+			color = vec3(pow(thermal2.x * mix(1.1, 0.9, smoothstep(0., 0.25, -worldViewNoJitter.y)), 2.2));
+		#endif
 
 		FragColor.rgb = applySelectionOverlay(color);
 		return;
 	}
 
 	float perceptualRoughness = roughnessMetalness.x;
-	float metallic = roughnessMetalness.y;
+	#if DRONE_MODE == 1
+		float metallic = 0.;
+	#else
+		float metallic = roughnessMetalness.y;
+	#endif
 	vec3 f0 = vec3(roughnessMetalness.z);
 	vec3 diffuseColor = baseColor.rgb * (vec3(1.) - f0) * (1. - metallic);
 	vec3 specularColor = mix(f0, baseColor.rgb, metallic);
@@ -375,6 +401,27 @@ void main() {
 	}
 	#endif
 
+	#if THERMAL == 1
+		float occlusion = 1.;
+
+		#if SSAO_ENABLED == 1
+			occlusion = texture(tSSAO, vUv).r;
+		#endif
+
+		float thermal = getThermalValue(
+			decodeThermalClass(roughnessMetalness.y),
+			texture(tGlow, vUv).rgb,
+			texture(tColor, vUv).rgb,
+			max(dot(worldNormal, -CSMLightDirectionAndIntensity.xyz), 0.) * shadowFactor,
+			shadowFactor,
+			occlusion,
+			worldNormal.y,
+			length(position)
+		);
+		FragColor = vec4(vec3(pow(thermal, 2.2)), 1);
+		return;
+	#endif
+
 	Light light = Light(
 		CSMLightDirectionAndIntensity.xyz,
 		vec3(1) * sunColor,
@@ -397,7 +444,9 @@ void main() {
 
 	color += getIBLContribution(materialInfo, worldNormal, worldView, reflectionColor);
 	color += applyDirectionalLight(light, materialInfo, worldNormal, worldView) * shadowFactor;
-	color += texture(tGlow, vUv).rgb * 2.;
+	#if DRONE_MODE == 0
+		color += texture(tGlow, vUv).rgb * 2.;
+	#endif
 
 	color = min(color, vec3(500.));
 
@@ -415,6 +464,13 @@ void main() {
 	);
 
 	color = color * clamp(aerialPerspective.a, 0., 1.) + aerialPerspective.rgb;
+
+	#if DRONE_MODE == 1
+		// Far ground fades into the haze of the horizon, which also hides where the photo ends
+		vec3 horizonDirection = normalize(vec3(-worldView.x, 0.01, -worldView.z));
+		color = mix(color, textureLod(tAtmosphere, horizonDirection, 0.).rgb, smoothstep(12000., 36000., length(position)));
+	#endif
+
 	color = applySelectionOverlay(color);
 
 	FragColor = vec4(color, 1);

@@ -172,8 +172,17 @@ export default class TileAreaLoader<T extends TileSource<any>> {
 
 	private async loadTile(x: number, y: number): Promise<void> {
 		this.tileLoadingCount++;
-		const tile = await this.sourceFactory.create(x, y, this.zoom);
-		this.tileLoadingCount--;
+		let tile: T;
+
+		try {
+			tile = await this.sourceFactory.create(x, y, this.zoom);
+		} catch (error) {
+			// No network: the next update asks again, after a short rest
+			await new Promise(resolve => setTimeout(resolve, 5000));
+			return;
+		} finally {
+			this.tileLoadingCount--;
+		}
 
 		this.setTile(x, y, tile);
 		tile.markUsed();

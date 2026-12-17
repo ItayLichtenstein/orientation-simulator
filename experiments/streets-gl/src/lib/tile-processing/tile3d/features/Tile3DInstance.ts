@@ -1,3 +1,4 @@
+import {DroneMode} from "~/app/drone/Drone";
 import Tile3DFeature from "~/lib/tile-processing/tile3d/features/Tile3DFeature";
 import AABB3D from "~/lib/math/AABB3D";
 
@@ -78,9 +79,10 @@ export interface LODConfig {
 export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	tree: {
 		structure: InstanceStructure.Tree,
-		LOD0MaxDistance: 2000,
-		LOD1MaxDistance: 5000,
-		LOD1Fraction: 0.5
+		// From the air there are thousands of trees in the picture, and the far ones are only a few dots
+		LOD0MaxDistance: DroneMode ? 1800 : 2000,
+		LOD1MaxDistance: DroneMode ? 3200 : 5000,
+		LOD1Fraction: 0.4
 	},
 	shrubbery: {
 		structure: InstanceStructure.Generic,

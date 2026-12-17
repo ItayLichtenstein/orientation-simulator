@@ -3,6 +3,7 @@ import MaterialContainer from "./MaterialContainer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
 import Config from "../../Config";
+import {DroneMode} from "~/app/drone/Drone";
 
 export default class ShadingMaterialContainer extends MaterialContainer {
 	public constructor(renderer: AbstractRenderer) {
@@ -16,7 +17,9 @@ export default class ShadingMaterialContainer extends MaterialContainer {
 				SHADOW_CAMERA_NEAR: `${Config.CSMShadowCameraNear}.`,
 				SHADOW_CAMERA_FAR: `${Config.CSMShadowCameraFar}.`,
 				SSAO_ENABLED: '1',
-				SSR_ENABLED: '1'
+				SSR_ENABLED: '1',
+				DRONE_MODE: DroneMode ? '1' : '0',
+				THERMAL: '0'
 			},
 			uniforms: [
 				{
@@ -109,6 +112,21 @@ export default class ShadingMaterialContainer extends MaterialContainer {
 					block: 'MainBlock',
 					type: RendererTypes.UniformType.Matrix4,
 					value: new Float32Array()
+				}, {
+					name: 'thermal0',
+					block: 'MainBlock',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'thermal1',
+					block: 'MainBlock',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
+				}, {
+					name: 'thermal2',
+					block: 'MainBlock',
+					type: RendererTypes.UniformType.Float4,
+					value: new Float32Array(4)
 				}, {
 					name: 'sunDirection',
 					block: 'MainBlock',

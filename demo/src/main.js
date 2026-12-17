@@ -491,22 +491,8 @@ const clampFov = (f) => Math.min(MAX_FOV, Math.max(MIN_FOV, f));
 const PHONE_SPEED = 1.2; // the phone at full tilt, compared with the arrow keys
 const STEER_RATE = 0.3; // arrow keys / stick: on-screen speed, in fields of view per second
 const MIN_PITCH = -89.5 * DEG; // the sensor never passes straight down (no half-turn flip)
-const DRAG_GAIN = 1.0; // the ground follows the mouse 1:1
-const radPerPixel = () => state.fov / Math.max($('camPane').clientWidth, $('camPane').clientHeight);
-
+// The camera moves only with the arrows, the phone or a game controller, as in a real one. The mouse does not drag it
 const cesiumEl = $('cesium');
-let drag = null;
-cesiumEl.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; cesiumEl.setPointerCapture(e.pointerId); });
-for (const type of ['pointerup', 'pointercancel']) cesiumEl.addEventListener(type, () => { drag = null; });
-cesiumEl.addEventListener('pointermove', (e) => {
-  if (!drag) return;
-  // "לתפוס את הקרקע": גוררים ימינה – התמונה זזה ימינה
-  const k = radPerPixel() * DRAG_GAIN;
-  state.heading -= (e.clientX - drag.x) * k / Math.max(Math.cos(state.pitch), 0.25);
-  state.pitch += (e.clientY - drag.y) * k;
-  coach.did('moved', Math.hypot(e.clientX - drag.x, e.clientY - drag.y) * k / state.fov);
-  drag = { x: e.clientX, y: e.clientY };
-});
 cesiumEl.addEventListener('wheel', (e) => {
   e.preventDefault();
   cancelZoomAnim();
@@ -516,6 +502,7 @@ cesiumEl.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 const keys = new Set();
+let zoomHeld = 0; // -1 = in, +1 = out, while a zoom button on the screen is pressed
 window.addEventListener('keydown', (e) => {
   if (start.open || isCovered()) return; // the start page and the windows have their own buttons
   // A button chosen with Tab is pressed as usual
@@ -550,6 +537,7 @@ function readInputs(dt) {
   if (keys.has('ArrowUp')) pitch += fast;
   if (keys.has('KeyW')) zoom -= 1; // hold W = continuous zoom in
   if (keys.has('KeyS')) zoom += 1; // hold S = continuous zoom out
+  zoom += zoomHeld; // the + and - buttons on the screen, while pressed
   if (keys.has('ArrowDown')) pitch -= fast;
 
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -694,7 +682,7 @@ function step() {
   }
   phone.show(round.action ?? 'אני מזוהה', !state.game);
   if (!start.open && !isCovered()) readInputs(dt);
-  if ($('orbitOn').checked && !held && state.startTime !== null) orbitStep(dt); // everyone starts from the same place, however long it loads
+  if ($('orbitOn').checked && !held && !round.summary && state.startTime !== null) orbitStep(dt); // everyone starts from the same place, however long it loads
   updateZoomBar();
   // Sensor resolution: fewer effective pixels when zoomed out (wide field optics + atmosphere)
   // The other sources (Cesium) use the values they know
@@ -728,7 +716,7 @@ function step() {
   if (inWorld()) {
     step();
     // Nobody looks at the picture behind the start page or a window, so the graphics card rests. Loading goes on as usual
-    world.setPaused((start.choosing && world.progress() > 0.97) || (state.startTime !== null && isCovered()));
+    world.setPaused((start.choosing && world.progress() > 0.97) || (state.startTime !== null && isCovered()) || round.summary);
   }
   requestAnimationFrame(worldLoop);
 })();
@@ -1056,8 +1044,19 @@ divider.addEventListener('pointermove', (e) => {
   setCameraShare((cameraOnRight ? app.right - e.clientX : e.clientX - app.left) / app.width);
 });
 divider.addEventListener('dblclick', () => setCameraShare(0.5));
-$('zoomIn').addEventListener('click', () => jumpField(+1));
-$('zoomOut').addEventListener('click', () => jumpField(-1));
+// + and -: zoom goes on smoothly while the button is pressed. A short click still moves a little
+for (const [id, dir] of [['zoomIn', -1], ['zoomOut', 1]]) {
+  const button = $(id);
+  let downAt = 0;
+  button.addEventListener('pointerdown', (e) => { button.setPointerCapture(e.pointerId); cancelZoomAnim(); zoomHeld = dir; downAt = performance.now(); });
+  const up = () => {
+    if (!zoomHeld) return;
+    zoomHeld = 0;
+    if (performance.now() - downAt < 200) zoomTo(clampFov(state.fov * Math.exp(dir * 0.35)));
+  };
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, up);
+  button.addEventListener('keydown', (e) => { if (e.code === 'Enter') { e.preventDefault(); zoomTo(clampFov(state.fov * Math.exp(dir * 0.35))); } });
+}
 function setStabMode(m) {
   stabMode = m;
   $('stab').value = m;

@@ -282,3 +282,15 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 #phoneOffer { width: min(460px, calc(100vw - 24px)); padding: 22px 24px; }
 #phoneOffer .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 #phoneOffer .actions button { display: inline-flex; align-items: center; gap: 8px; }
+/* The summary of a game: in the middle of the screen, the page behind it dark and still (src/round.js) */
+body.summaryOpen::after { content: ''; position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.72); }
+#result.summary { position: fixed; z-index: 2001; top: 50%; bottom: auto; left: 50%; transform: translate(-50%, -50%); width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 24px 28px; }
+#result.summary h2 { font-size: 26px; }
+#result.summary .numbers { gap: 40px; margin: 12px 0 16px; }
+#result.summary .numbers b { font-size: 30px; }
+#result.summary .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+#result.summary .cols > * { min-width: 0; }
+#result.summary .cols h3, #result.summary .scores h3 { margin-top: 0; }
+#result.summary .buttons { display: flex; gap: 10px; justify-content: center; }
+#result.summary .buttons button { flex: 0 1 220px; }
+@media (max-width: 760px) { #result.summary .cols { grid-template-columns: 1fr; } }

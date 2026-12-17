@@ -37,7 +37,19 @@ export function createRound(card, { label, game, next, again, home }) {
   const counter = () => { label.textContent = game() ? `${game().mode === 'daily' ? 'האתגר היומי, ' : ''}מטרה ${Math.min(results.length + 1, SIZE)} מתוך ${SIZE}${game().level === 'pro' ? ', מקצועי' : ''}` : 'אימון'; };
   const icon = (name) => `<svg class="icon"><use href="#i-${name}"/></svg>`;
 
-  function show(html, buttons) {
+  // The summary of a game: in the middle, larger, and the picture behind it dark and still
+  let summaryOpen = false;
+  const home0 = card.parentElement; // the camera half; the summary moves to the whole page and comes back
+  const setSummary = (on) => {
+    summaryOpen = on;
+    card.classList.toggle('summary', on);
+    document.body.classList.toggle('summaryOpen', on);
+    if (on && card.parentElement !== document.body) document.body.append(card);
+    if (!on && card.parentElement !== home0) home0.append(card);
+  };
+
+  function show(html, buttons, summary = false) {
+    setSummary(summary);
     card.innerHTML = `${html}<div class="buttons"></div>`;
     card.lastChild.append(...buttons.map(([text, action], i) => {
       const button = document.createElement('button');
@@ -50,7 +62,7 @@ export function createRound(card, { label, game, next, again, home }) {
     primary = buttons[0];
     shownAt = performance.now();
   }
-  const hide = () => { card.hidden = true; primary = null; };
+  const hide = () => { card.hidden = true; primary = null; setSummary(false); };
 
   function summary() {
     const now = game();
@@ -69,10 +81,9 @@ export function createRound(card, { label, game, next, again, home }) {
     results = [];
     show(`<h2>${isBest && best ? 'שיא חדש' : daily ? `האתגר היומי, רמה ${LEVELS[now.level]}` : 'סיימתם משחק'}</h2>
       <div class="numbers"><div><b>${total.toLocaleString()}</b><span>נקודות</span></div><div><b>${hits} מתוך ${SIZE}</b><span>בתים מזוהים</span></div><div><b>${seconds(mean)}</b><span>זמן ממוצע</span></div></div>
-      <table><tr><th>מטרה</th><th>תוצאה</th><th>זמן</th><th>נקודות</th></tr>${rows}</table><p class="hint">${note}</p><div class="scores"></div>
-      <button class="link" data-dialog="phone">${icon('phone')}<span class="phoneOffText">חיבור טלפון כסטיק</span><span class="phoneOnText">הטלפון מחובר כסטיק</span></button>`,
+      <div class="cols"><div><h3>המשחק שלכם</h3><table><tr><th>מטרה</th><th>תוצאה</th><th>זמן</th><th>נקודות</th></tr>${rows}</table><p class="hint">${note}</p></div><div class="scores"></div></div>`,
     daily ? [['למסך הראשי', home], ['שלחו לחברים', () => sendToFriends(total, now)]]
-      : [['משחק נוסף', next], ['שלחו לחברים', () => sendToFriends(total, now)], ['למסך הראשי', home]]);
+      : [['משחק נוסף', next], ['שלחו לחברים', () => sendToFriends(total, now)], ['למסך הראשי', home]], true);
     showScores(card.querySelector('.scores'), { ...now, results: played });
   }
 
@@ -81,6 +92,7 @@ export function createRound(card, { label, game, next, again, home }) {
     get action() { return primary?.[0] ?? null; },
     press() { if (primary && performance.now() - shownAt > WAIT_MS) primary[1](); },
     get count() { return results.length; },
+    get summary() { return summaryOpen; },
     get results() { return results; },
     reset(from = []) { results = [...from]; hide(); counter(); },
     hide() { hide(); counter(); },

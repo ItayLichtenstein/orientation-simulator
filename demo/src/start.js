@@ -50,7 +50,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     slow.hidden = true;
     const sensor = look.mode ? 'מצלמה תרמית' : 'מצלמת יום';
     for (const b of root.querySelectorAll('[data-level]')) mark(b, b.dataset.level === level);
-    $('.levelNote').textContent = level === 'pro' ? 'מתחילים במבט קדימה ומחפשים לבד, בלי עקבה ובלי כיוון לאזור' : 'המצלמה מתחילה ליד המטרה, ויש עקבה וכיוון לאזור';
+    $('.levelNote').textContent = level === 'pro' ? 'מתחילים במבט קדימה ומחפשים את האזור לבד, בלי עקבה' : 'המצלמה מתחילה ליד המטרה, ויש עקבה';
     $('[data-play=daily] span').textContent = daily.label(level);
     $('.chosen').textContent = [region.within && time.value === 'before' ? `${region.name} לפני המלחמה` : region.name, sensor].join(' · ');
   }

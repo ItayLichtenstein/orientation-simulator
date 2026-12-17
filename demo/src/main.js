@@ -10,7 +10,7 @@ import { createRound, points, sendToFriends } from './round.js';
 import { createCoach } from './coach.js';
 import { createPhone } from './phone.js';
 import { isCovered, onOpen } from './dialogs.js';
-import { dailyArea, dailyTargets, progress, randomFrom, today } from './daily.js';
+import { dailyArea, dailyFlights, dailyTargets, progress, randomFrom, today } from './daily.js';
 import { showScores } from './scores.js';
 import { setReportDetails } from './report.js';
 import { ESRI_PHOTO } from './esri.js';
@@ -331,13 +331,15 @@ async function newScenario() {
   if (mine !== scenario) return;
   state.targetH = targetH;
   // Altitude is given in feet above sea level; keep at least MIN_AGL_M above the target
-  const agl = Math.max(Number($('alt').value) * FT - state.targetH, MIN_AGL_M);
+  const flight = state.game?.flights?.[round.count]; // only in the challenge of the day
+  const agl = Math.max((flight?.height ?? Number($('alt').value)) * FT - state.targetH, MIN_AGL_M);
+  $('altNow').textContent = `גובה ${(Math.round((agl + state.targetH) / FT / 100) * 100).toLocaleString()} רגל`;
   const distM = Number($('orbitR').value); // orbit radius, metres (the yellow circle)
   state.agl = agl;
   showVals();
 
   // The aircraft loiters around a random point up to ORBIT_CENTER_MAX_M from the target (not the target itself)
-  const cAng = random() * 2 * Math.PI, cR = ORBIT_CENTER_MAX_M * Math.sqrt(random()); // uniform in the disc
+  const cAng = random() * 2 * Math.PI, cR = flight?.aside || ORBIT_CENTER_MAX_M * Math.sqrt(random()); // uniform in the disc
   const center = offsetLL(t.lat, t.lon, cAng, cR);
   const bearing = random() * 2 * Math.PI; // where on the circle the aircraft starts
   const p = offsetLL(center.lat, center.lon, bearing, distM);
@@ -349,7 +351,7 @@ async function newScenario() {
 
   // Start aimed about 1 km away from the target, but only where the camera may look
   // (depression >= MIN_DEPRESSION + 1). Pick the reachable ground point closest to 1 km from the target.
-  const reach = agl / Math.tan((MIN_DEPRESSION + 1) * DEG); // max horizontal look distance
+  const reach = agl / Math.tan((flight?.aside ? ASIDE_DEPRESSION : MIN_DEPRESSION + 1) * DEG); // max horizontal look distance
   const want = START_OFFSET_M * (0.8 + random() * 0.4);
   const px = cR * Math.sin(cAng) + distM * Math.sin(bearing), py = cR * Math.cos(cAng) + distM * Math.cos(bearing); // platform, metres east/north of target
   let best = null;
@@ -388,7 +390,7 @@ async function newScenario() {
 
 // ---------- Point to: slew the sensor to the general area of the target (not exactly on it) ----------
 function pointTo() {
-  if (!state.platform || state.game?.level === 'pro') return;
+  if (!state.platform || state.game) return; // help for training only
   const t = state.target;
   const off = offsetLL(t.lat, t.lon, state.pointOff.angle, state.pointOff.metres);
   const hp = headingPitch(state.platform, Cesium.Cartesian3.fromDegrees(off.lon, off.lat, state.targetH));
@@ -455,6 +457,7 @@ function mainAction() {
 const FT = 0.3048; // metres per foot
 const MIN_AGL_M = 300;
 const MIN_DEPRESSION = 65; // מעלות
+const ASIDE_DEPRESSION = 25; // a target outside the circle is seen from the side
 const MIN_FOV = 1.3 * DEG, MAX_FOV = 45 * DEG; // zoom limits = the very-narrow and wide fields
 // Fixed zoom "fields" (widest first)
 const FIELDS = [
@@ -566,7 +569,6 @@ function readInputs(dt) {
   }
   const tilt = phone.read();
   if (tilt) { yaw += tilt.x * PHONE_SPEED; pitch -= tilt.y * PHONE_SPEED; zoom += tilt.z; }
-  phone.setLabel(round.action ?? 'אני מזוהה');
 
   // Same on-screen speed up/down and sideways: looking steeply down, a heading change moves the picture
   // only by cos(pitch), so heading gets 1/cos(pitch) (capped near straight down)
@@ -686,6 +688,7 @@ function step() {
     state.fov = Math.exp(state.zoomAnim.l0 + (state.zoomAnim.l1 - state.zoomAnim.l0) * e);
     if (k >= 1) state.zoomAnim = null;
   }
+  phone.show(round.action ?? 'אני מזוהה', !state.game);
   if (!start.open && !isCovered()) readInputs(dt);
   if ($('orbitOn').checked && !held && state.startTime !== null) orbitStep(dt); // everyone starts from the same place, however long it loads
   updateZoomBar();
@@ -826,7 +829,10 @@ function updateMap() {
   }
   hitMarker.remove(); map.removeLayer(hitLine);
   planeMarker.bringToFront(); tgtMarker.bringToFront();
-  map.setView([t.lat, t.lon], MAP_START_ZOOM);
+  // A target outside the circle: both are on the map from the start
+  const round = o && orbitCircle.getBounds();
+  if (!round || round.contains([t.lat, t.lon])) map.setView([t.lat, t.lon], MAP_START_ZOOM);
+  else map.fitBounds(round.extend([t.lat, t.lon]).pad(0.08), { animate: false });
 }
 
 function showHitOnMap(lat, lon) {
@@ -934,6 +940,7 @@ function setGame(mode) {
     done = saved.results;
     Object.assign(game, {
       day, area, region: start.regionOf(area), spent: saved.spent,
+      flights: dailyFlights(day, level),
       targets: dailyTargets(day, level, AREAS[area].buildings.length),
       finished(results) { done = [...results]; saved.save(done, 0); },
       keep(spent) { saved.save(done, spent); },

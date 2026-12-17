@@ -27,6 +27,22 @@ export function dailyTargets(day, level, count) {
   return [...chosen];
 }
 
+// The flight of every target. Three of the five are off to the side: the aircraft circles somewhere else, and the house is
+// outside its circle. The heights change too. The low flights stay closer, so that the house is never seen too flat
+const HEIGHTS = [7000, 8000, 9500, 11000, 13000]; // feet above the sea
+const ASIDE = [false, true, false, true, true];
+const CIRCLE = 800, NEAREST = 1200, FARTHEST = 2500; // metres
+export function dailyFlights(day, level) {
+  const random = randomFrom(`${day}/${level}/flights`);
+  const heights = [...HEIGHTS];
+  for (let i = heights.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [heights[i], heights[j]] = [heights[j], heights[i]]; }
+  return heights.map((height, i) => {
+    const above = height * 0.3048 - 750; // the highest area is about 750 m above the sea
+    const far = Math.min(FARTHEST, above / Math.tan(Math.PI / 6) - CIRCLE);
+    return { height, aside: ASIDE[i] ? NEAREST + random() * (far - NEAREST) : 0 };
+  });
+}
+
 // What this browser did today: the results so far, and the seconds already spent on the open target, so that leaving
 // and coming back does not give a fresh clock
 export function progress(day, level) {

@@ -53,6 +53,8 @@ header { align-self: stretch; }
 #pad #fire { font-size: clamp(24px, 7.4vw, 31px); line-height: 1.12; background-color: #dba51f; box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(0,0,0,.25), 0 5px 0 #77560a, 0 6px 0 2px #0a0b0c; }
 #fire span { display: block; }
 #pad #aim { grid-column: 2; font-size: 17px; }
+#pad #aim[hidden] { display: none; }
+#pad #aim[hidden] + #center { grid-column: 1 / -1; } /* only in training there is a button beside it */
 /* Not for the flight itself, so it is dark and lies flat */
 #pad #center { grid-column: 1; grid-row: 2; display: flex; align-items: center; justify-content: center; gap: 7px; color: #ff9a62; font-size: 16px; font-weight: 700; background-color: #1b1d1f; background-image: var(--grain); background-blend-mode: soft-light; box-shadow: inset 0 0 0 1.5px #8c4a28, inset 0 3px 7px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.14); }
 #center svg { flex: none; width: 19px; fill: none; stroke: currentColor; stroke-width: 2; }

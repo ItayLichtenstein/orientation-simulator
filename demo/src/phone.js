@@ -107,11 +107,12 @@ export function createPhone(dialog, { declare, pointTo }) {
     // null when there is no phone, or when it has been silent for half a second
     read: () => (isOn() && stick && performance.now() - stick.at < 500 ? stick : null),
     get on() { return isOn(); },
-    // The big button on the phone does what the main button on the screen does
-    setLabel(text) {
-      if (!isOn() || text === label) return;
-      label = text;
-      for (let i = 0; i < 3; i++) setTimeout(() => { if (isOn() && label === text) tell(JSON.stringify({ label: text })); }, i * 150);
+    // The big button on the phone does what the main button on the screen does. aim: is there "point to the area" now
+    show(text, aim) {
+      const now = JSON.stringify({ label: text, aim });
+      if (!isOn() || now === label) return;
+      label = now;
+      for (let i = 0; i < 3; i++) setTimeout(() => { if (isOn() && label === now) tell(now); }, i * 150);
     },
   };
 }

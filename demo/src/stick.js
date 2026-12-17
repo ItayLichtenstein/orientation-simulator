@@ -62,6 +62,7 @@ async function connect() {
     const m = JSON.parse(e.data);
     if (m.there) connected();
     if (m.label) $('fire').firstElementChild.textContent = m.label;
+    if ('aim' in m) $('aim').hidden = !m.aim;
   };
   const closed = () => { if (met && channel?.readyState !== 'open' && far?.readyState !== 1) stop('החיבור למחשב נסגר. סרקו קוד חדש כדי לחזור.', false); };
   far = relay(code, 'phone');

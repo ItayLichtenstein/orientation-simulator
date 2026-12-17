@@ -48,8 +48,8 @@ input[type=checkbox] { width: 22px; height: 22px; margin: 0; }
 #roundNow { color: var(--muted); }
 #bar .modes { margin-inline-end: 6px; }
 body.game .training { display: none; }
-/* The hard level has no help, and the challenge of the day has one camera for everyone */
-body.pro :is(#footprint, #pointTo), body.daily #bar .modes { display: none; }
+/* Help is for training, the footprint also for the regular level. The challenge of the day has one camera for everyone */
+body.game #pointTo, body.pro #footprint, body.daily #bar .modes { display: none; }
 @media (max-width: 1100px) { #bar .quiet span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 
 /* ---------- The two halves. Swapping them turns the flex direction ---------- */

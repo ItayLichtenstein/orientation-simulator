@@ -14,7 +14,7 @@ let up = null; // where "up" is, in the phone's own axes: x to its right side, y
 let middle = null; // taken from the first measurement after the start
 const pressed = { d: 0, p: 0 };
 const held = { in: false, out: false };
-let channel = null, far = null, farAt = 0, met = false;
+let channel = null, far = null, farAt = 0, farSent = '', met = false;
 
 function onTilt(e) {
   if (e.beta === null) return;
@@ -41,7 +41,12 @@ function tick(now) {
   $('scope').lastElementChild.style.transform = `translate(${limit(r.side) * 7}%, ${-limit(r.front) * 7}%)`;
   const state = () => JSON.stringify({ x: +r.x.toFixed(3), y: +r.y.toFixed(3), z: (held.out ? 1 : 0) - (held.in ? 1 : 0), ...pressed });
   if (channel?.readyState === 'open') { if (channel.bufferedAmount < 2000) channel.send(state()); }
-  else if (met && far?.readyState === 1 && far.bufferedAmount < 500 && now - farAt > 50) { farAt = now; far.send(state()); }
+  else if (met && far?.readyState === 1 && far.bufferedAmount < 500 && now - farAt > 50) {
+    // Through our server every message counts in the free daily quota: a change goes at once, a phone held still only
+    // says it is there (the computer waits 500 ms, src/phone.js)
+    const message = state();
+    if (message !== farSent || now - farAt > 300) { farAt = now; farSent = message; far.send(message); }
+  }
   requestAnimationFrame(tick);
 }
 

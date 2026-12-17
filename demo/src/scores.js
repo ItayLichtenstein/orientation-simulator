@@ -1,14 +1,14 @@
 // The table of the week, in the summary of a game. A funny name is ready, so nobody has to stop and write one
 const STORE = 'simulator-player';
-const NOUNS = ['הינשוף', 'הנץ', 'הצלף', 'המפעיל', 'הטייס', 'העטלף', 'הנווט', 'הפלאפל', 'השניצל', 'הפינגווין', 'הקקטוס', 'היתוש', 'הפלמינגו', 'הבייגלה', 'הצב', 'השכן', 'הבלש', 'האוגר', 'המלפפון', 'התוכי'];
-const ADJECTIVES = ['המהיר', 'הנוצץ', 'המנומנם', 'החד', 'המרחף', 'הסקרן', 'הרעב', 'הזריז', 'המסתורי', 'הקופצני', 'האגדי', 'הנחוש', 'המבולבל', 'הקריר', 'התרמי', 'החמקמק', 'המקצועי', 'השזוף', 'המעופף', 'הטורבו'];
+const NOUNS = ['הנווט', 'הטייס', 'המפעיל', 'הקברניט', 'הפקח', 'התצפיתן', 'הצנחן', 'הצלף', 'הדאון', 'הרחפן', 'המסוק', 'הלוויין', 'הנץ', 'הבז', 'העיט', 'השחף', 'הינשוף', 'העטלף'];
+const ADJECTIVES = ['המהיר', 'הנוצץ', 'המנומנם', 'החד', 'המרחף', 'הסקרן', 'הזריז', 'המסתורי', 'האגדי', 'הנחוש', 'הקריר', 'התרמי', 'החמקמק', 'המקצועי', 'המעופף', 'הטורבו', 'השקט', 'המדויק', 'העל־קולי'];
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 export const funnyName = () => `${pick(NOUNS)} ${pick(ADJECTIVES)} ${10 + Math.floor(Math.random() * 90)}`;
 
 let me = {};
 try { me = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* first game */ }
 me.player ??= crypto.randomUUID();
-me.name ??= funnyName();
+if (!me.name || /^(הפלאפל|השניצל|הפינגווין|הקקטוס|היתוש|הפלמינגו|הבייגלה|הצב|השכן|הבלש|האוגר|המלפפון|התוכי) \S+ \d\d$/.test(me.name)) me.name = funnyName(); // also names from an older list
 const keep = () => localStorage.setItem(STORE, JSON.stringify(me));
 
 async function send(body) {

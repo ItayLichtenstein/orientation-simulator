@@ -399,7 +399,6 @@ function declare() {
   coach.stop();
   $('actions').hidden = true;
   round.finish({ hit: onBuilding, distance: d, time: secs });
-  if (state.target.poly) targetOutline.setLatLngs(state.target.poly).addTo(map);
   showHitOnMap(Cesium.Math.toDegrees(hc.latitude), Cesium.Math.toDegrees(hc.longitude));
 
   // אחרי ההכרזה מראים איפה המטרה הייתה באמת
@@ -724,11 +723,26 @@ map.attributionControl.addAttribution('Targets: Microsoft Building Footprints (O
 let mapLayer = null;
 let mapPhoto = null; // the photo the map shows now
 const NO_MAP = 'המפה לא נטענת כרגע. אפשר לבחור תצלום אחר בהגדרות';
-const tgtMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<svg class="targetIcon" viewBox="0 0 44 44"><g><circle cx="22" cy="22" r="13"/><path d="M22 2v13M22 29v13M2 22h13M29 22h13M22 19v6M19 22h6"/></g><g><circle cx="22" cy="22" r="13"/><path d="M22 2v13M22 29v13M2 22h13M29 22h13M22 19v6M19 22h6"/></g></svg>', iconSize: [44, 44], iconAnchor: [22, 22] }) });
-const planeMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="planeIcon"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) });
-const hitMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="hitIcon"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) });
+// Marks of a fixed size on the screen, drawn in the same layer as the yellow circle. As HTML markers of Leaflet they
+// vanished under the photo in Safari whenever the map stood still. draw: x, y -> an SVG path; looks: one style per path
+const Mark = L.CircleMarker.extend({
+  _updatePath() { this._renderer._setPath(this, this._empty() ? 'M0 0' : this.options.draw(this._point.x, this._point.y)); },
+});
+function createMark(draw, size, looks) {
+  const parts = looks.map((look) => new Mark([0, 0], { draw, radius: size, interactive: false, fill: false, ...look }));
+  const mark = {
+    setLatLng(at) { for (const p of parts) p.setLatLng(at); return mark; },
+    addTo(m) { for (const p of parts) { p.addTo(m); p.bringToFront(); } return mark; },
+    remove() { for (const p of parts) p.remove(); },
+    bringToFront() { for (const p of parts) if (map.hasLayer(p)) p.bringToFront(); },
+  };
+  return mark;
+}
+const drawSight = (x, y) => `M${x - 13} ${y}a13 13 0 1 0 26 0a13 13 0 1 0 -26 0M${x} ${y - 20}v13M${x} ${y + 7}v13M${x - 20} ${y}h13M${x + 7} ${y}h13M${x} ${y - 3}v6M${x - 3} ${y}h6`;
+const tgtMarker = createMark(drawSight, 22, [{ color: '#000', opacity: 0.6, weight: 4.6 }, { color: '#ff3b30', weight: 2.2 }]);
+const planeMarker = createMark((x, y) => `M${x} ${y - 10}l9 18h-18z`, 12, [{ color: '#000', weight: 1.5, fill: true, fillColor: '#3fa7ff', fillOpacity: 1 }]);
+const hitMarker = createMark((x, y) => `M${x} ${y - 9}l9 9l-9 9l-9 -9z`, 10, [{ color: '#000', weight: 2, fill: true, fillColor: '#ffd400', fillOpacity: 1 }]);
 const hitLine = L.polyline([], { color: '#ffd400', weight: 2 });
-const targetOutline = L.polygon([], { color: '#ff3b3b', weight: 2, fillOpacity: 0.15, interactive: false }); // shown after declaring
 // The aircraft's orbit: thin yellow circle plus a yellow dot at its centre
 const orbitCircle = L.circle([0, 0], { radius: 1, color: '#ffd400', weight: 4, fill: false, interactive: false });
 const orbitCenterDot = L.circleMarker([0, 0], { radius: 3, color: '#ffd400', weight: 1, fillColor: '#ffd400', fillOpacity: 1, interactive: false });
@@ -776,13 +790,15 @@ function updateMap() {
     orbitCircle.setLatLng([o.center.lat, o.center.lon]).setRadius(o.radius).addTo(map);
     orbitCenterDot.setLatLng([o.center.lat, o.center.lon]).addTo(map);
   }
-  map.removeLayer(hitMarker); map.removeLayer(hitLine); map.removeLayer(targetOutline);
+  hitMarker.remove(); map.removeLayer(hitLine);
+  planeMarker.bringToFront(); tgtMarker.bringToFront();
   map.setView([t.lat, t.lon], MAP_START_ZOOM);
 }
 
 function showHitOnMap(lat, lon) {
-  hitMarker.setLatLng([lat, lon]).addTo(map);
   hitLine.setLatLngs([[lat, lon], [state.target.lat, state.target.lon]]).addTo(map);
+  hitMarker.setLatLng([lat, lon]).addTo(map);
+  tgtMarker.bringToFront();
   map.fitBounds(L.latLngBounds([[lat, lon], [state.target.lat, state.target.lon]]).pad(0.5), { maxZoom: 18 });
 }
 
@@ -926,7 +942,7 @@ setInterval(() => {
 // Two switches for the same thing: the button on the map and the one in the settings
 function showFootprint() {
   const on = $('footprintOn').checked;
-  if (on) footprint.addTo(map); else footprint.remove();
+  if (on) { footprint.addTo(map); planeMarker.bringToFront(); tgtMarker.bringToFront(); } else footprint.remove();
   $('footprint').classList.toggle('active', on);
   $('footprint').setAttribute('aria-pressed', on);
 }

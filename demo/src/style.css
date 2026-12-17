@@ -118,11 +118,6 @@ body.game .training { display: none; }
 #result .buttons .primary { flex: 1; }
 #result .buttons button { min-height: 48px; padding: 0 12px; white-space: nowrap; }
 
-/* A thin red sight on a soft dark edge. The house stays visible inside it */
-.targetIcon { display: block; width: 44px; height: 44px; fill: none; stroke: rgba(0,0,0,.6); stroke-width: 4.6; stroke-linecap: round; }
-.targetIcon g + g { stroke: #ff3b30; stroke-width: 2.2; }
-.planeIcon { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 18px solid #3fa7ff; filter: drop-shadow(0 0 1px #000); }
-.hitIcon { width: 14px; height: 14px; background: #ffd400; border: 2px solid #000; transform: rotate(45deg); }
 
 /* לא להסתיר את הקרדיטים של Cesium/Google – זה נדרש בתנאי השימוש */
 #cesium .cesium-viewer-bottom { z-index: 5; }

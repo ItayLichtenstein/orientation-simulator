@@ -77,7 +77,7 @@ export function createRound(card, { label, isGame, region, next, again, home }) 
       const { title, good } = verdict(result);
       if (isGame()) results.push(result);
       const last = isGame() && results.length === SIZE;
-      const where = result.hit ? '' : '<p class="hint">במפה ובמצלמה מסומן באדום הבית הנכון. הקו הצהוב מראה לאן כיוונתם.</p>';
+      const where = result.hit ? '' : '<p class="hint">הסימון האדום במפה ובמצלמה הוא הבית הנכון. הקו הצהוב מראה לאן כיוונתם.</p>';
       show(`<h2 class="${good ? 'good' : 'bad'}">${icon(good ? 'check' : 'aim')}${title}</h2>
         <div class="numbers">${result.hit ? '' : `<div><b>${Math.round(result.distance)} מ׳</b><span>מהמטרה</span></div>`}<div><b>${seconds(result.time)}</b><span>זמן</span></div>${isGame() ? `<div><b>${points(result).toLocaleString()}</b><span>נקודות</span></div>` : ''}</div>${where}`,
       [last ? ['לסיכום המשחק', summary] : ['המטרה הבאה', next], ...(isGame() ? [] : [['שוב אותו בית', again]])]);

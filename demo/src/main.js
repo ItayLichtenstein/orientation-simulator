@@ -14,7 +14,7 @@ import { dailyArea, dailyFlights, dailyTargets, progress, randomFrom, today } fr
 import { showScores } from './scores.js';
 import { setReportDetails } from './report.js';
 import { track } from './track.js';
-import { ESRI_PHOTO } from './esri.js';
+import { esriPhoto, esriKeyed, useEsriKey, onEsriKey } from './esri.js';
 
 const Cesium = window.Cesium;
 const L = window.L;
@@ -44,7 +44,7 @@ const WAYBACK = (release) =>
 const areaPhoto = () => AREAS[state.areaIdx ?? lastArea]?.world?.photo ?? 'now';
 const MAP_SOURCES = [
   // The player sees one map: the photo that fits the area. The others are for tests (?dev)
-  { id: 'area', name: 'מתאים לאזור', url: () => (areaPhoto() === 'now' ? ESRI_PHOTO : WAYBACK(areaPhoto())), maxNative: 18, attr: 'Esri, Maxar, Earthstar Geographics' },
+  { id: 'area', name: 'מתאים לאזור', url: () => (areaPhoto() === 'now' ? esriPhoto() : WAYBACK(areaPhoto())), maxNative: 18, attr: 'Esri, Maxar, Earthstar Geographics' },
   { id: 'wb2024', name: 'לוויין, 2024', url: () => WAYBACK(16453), maxNative: 18, attr: 'Esri World Imagery Wayback' },
   { id: 'google2d', name: 'Google לוויין 2D', google: true, ok: !!GOOGLE_KEY, need: 'מפתח Google' },
 ];
@@ -173,7 +173,7 @@ async function applyCamSource(id) {
         state.tileset = scene.primitives.add(tileset);
       } else {
         viewer.imageryLayers.add(new Cesium.ImageryLayer(new Cesium.UrlTemplateImageryProvider({
-          url: ESRI_PHOTO,
+          url: esriPhoto(),
           maximumLevel: 19,
           credit: 'Esri, Maxar, Earthstar Geographics',
         })));
@@ -799,6 +799,12 @@ async function googleTileLayer() {
     { maxZoom: 20, maxNativeZoom: 20, attribution: 'Google' });
 }
 
+// Esri stopped giving the photo without a key: the map asks again with ours, and the owner hears about it (admin page, mail)
+onEsriKey(() => {
+  track('error', { message: 'Esri stopped giving the photo without a key: now using our key (quota)', source: 'esri.js' });
+  if (mapLayer?.setUrl && $('mapSource').value === 'area' && areaPhoto() === 'now') mapLayer.setUrl(esriPhoto());
+});
+
 async function applyMapSource(id) {
   const src = MAP_SOURCES.find((s) => s.id === id);
   let layer;
@@ -815,7 +821,9 @@ async function applyMapSource(id) {
   let failed = 0, retry = null;
   layer.on('tileerror', () => {
     if (inWorld() && world.photoDenied()) return; // the monthly quota is over: asking again only adds traffic
-    if (++failed === 8 && navigator.onLine) setStatus(NO_MAP);
+    // Esri stopped giving the photo without a key: from now on with ours (esri.js)
+    if (++failed === 6 && navigator.onLine && src.id === 'area' && areaPhoto() === 'now' && !esriKeyed() && useEsriKey()) return;
+    if (failed === 8 && navigator.onLine) setStatus(NO_MAP);
     retry ??= setTimeout(() => { retry = null; failed = 0; if (mapLayer === layer) layer.redraw(); }, 12000);
   });
   layer.on('load', () => { if (!failed && $('status').textContent === NO_MAP) setStatus(''); });

@@ -21,11 +21,13 @@ export const AerialRoofsEnabled = AerialPhotoEnabled && params.get('roofs') === 
 // Tests: everything but the photo, so that they cost nothing of the monthly quota (&nophoto=1)
 const NoPhoto = params.get('nophoto') === '1';
 
-// Our Esri account key, given by the trainer page around this frame
+// The same photo is asked without a key first, as omap.org.il does, so that it costs nothing of our monthly quota. Our
+// Esri account key, given by the trainer page around this frame, is the spare: it is used only if Esri stops answering
+// without it (and then for the rest of the browser session)
 const key = window.parent === window ? '' : (window.parent as any).esriKey ?? '';
-const NewestPhoto = key ?
-	'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile' :
-	'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile';
+const Keyless = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile';
+const Keyed = 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile';
+const keyedNow = (): boolean => !!key && (window.parent as any).esriKeyed?.() === true;
 
 // A photo that is still in the browser is used again without asking, however old. Esri does not count those
 const FromCache: RequestInit = {cache: 'force-cache'};
@@ -33,7 +35,9 @@ const FromCache: RequestInit = {cache: 'force-cache'};
 function getTileURL(x: number, y: number, zoom: number): string {
 	return photo === 'now' || photo === '' ?
 		// blankTile=false: where there is no photo at this level Esri answers "not found" instead of sending a grey picture
-		`${NewestPhoto}/${zoom}/${y}/${x}?blankTile=false${key ? `&token=${key}` : ''}` :
+		// Without a key Esri's "not found" cannot be read from another site, so there the grey picture comes (NoDataBytes),
+		// and it costs nothing
+		(keyedNow() ? `${Keyed}/${zoom}/${y}/${x}?blankTile=false&token=${key}` : `${Keyless}/${zoom}/${y}/${x}`) :
 		`https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/${Number(photo)}/${zoom}/${y}/${x}`;
 }
 
@@ -291,6 +295,8 @@ export default class AerialPhoto {
 		return x >= this.drawnX && x < this.drawnX + this.count && y >= this.drawnY && y < this.drawnY + this.count;
 	}
 
+	private static keylessFailures = 0;
+
 	// A photo, or null where there is none at this level of detail
 	private static async fetchPhoto(x: number, y: number, zoom: number): Promise<Blob> {
 		const block = `${zoom}/${x >> 5},${y >> 5}`;
@@ -299,7 +305,26 @@ export default class AerialPhoto {
 			return null;
 		}
 
-		const response = await fetchAgain(getTileURL(x, y, zoom), FromCache);
+		const keyed = keyedNow();
+		let response: Response;
+
+		try {
+			response = await fetchAgain(getTileURL(x, y, zoom), FromCache);
+		} catch (error) {
+			// Without a key, a refusal can also come as no answer at all (no permission for another site)
+			if (!keyed && key && ++AerialPhoto.keylessFailures >= 6 && navigator.onLine) {
+				(window.parent as any).useEsriKey?.();
+				return AerialPhoto.fetchPhoto(x, y, zoom);
+			}
+
+			throw error;
+		}
+
+		if (!keyed && key && (response.status === 401 || response.status === 403)) {
+			(window.parent as any).useEsriKey?.();
+			return AerialPhoto.fetchPhoto(x, y, zoom);
+		}
+
 		const blob = await response.blob();
 
 		if (response.ok && blob.type.startsWith('image/')) {

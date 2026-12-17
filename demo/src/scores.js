@@ -29,7 +29,7 @@ export function showScores(box, { results, region, mode, level, day }) {
   const form = box.querySelector('form'), input = box.querySelector('input'), note = box.querySelector('.hint'), list = box.querySelector('ol');
   const saveButton = form.lastElementChild;
   input.value = me.name;
-  const draw = ({ top, mine }) => {
+  const draw = ({ top, mine, past }) => {
     list.replaceChildren(...top.map((row) => {
       const li = document.createElement('li');
       const name = document.createElement('span'), score = document.createElement('b');
@@ -39,7 +39,13 @@ export function showScores(box, { results, region, mode, level, day }) {
       li.classList.toggle('me', !!row.me);
       return li;
     }));
-    note.textContent = mine ? `אתם במקום ${mine.place}, עם ${mine.score.toLocaleString()} נקודות${daily ? '' : ' במשחק הכי טוב שלכם השבוע'}.` : 'צריך לפגוע לפחות בבית אחד כדי להיכנס לטבלה.';
+    const alone = top.every((row) => row.me);
+    note.textContent = [
+      mine ? `אתם במקום ${mine.place}, עם ${mine.score.toLocaleString()} נקודות${daily ? '' : ' במשחק הכי טוב שלכם השבוע'}.` : results ? 'צריך לפגוע לפחות בבית אחד כדי להיכנס לטבלה.' : '',
+      // Few players in the first days: an empty table invites, and the days before give a comparison
+      alone ? (mine ? 'אתם הראשונים כאן. שלחו לחברים, ונראה מי יעקוף אתכם.' : `עוד אף אחד לא שיחק ${daily ? 'היום' : 'השבוע'}. אפשר להיות הראשונים.`) : '',
+      past ? `התוצאה שלכם טובה מ־${past.better}% מכל מי ששיחק את האתגר היומי ברמה הזו.` : '',
+    ].filter(Boolean).join(' ');
   };
   const failed = (e) => { note.textContent = e.status === 422 ? 'השם הזה לא מתאים. נסו אחר.' : 'הטבלה לא זמינה כרגע. התוצאה שלכם נשמרה בדפדפן.'; };
   const rename = async (name) => {

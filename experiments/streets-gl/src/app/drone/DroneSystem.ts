@@ -55,6 +55,9 @@ export default class DroneSystem extends System {
 				},
 				getProblem: (): string => DroneState.problem,
 				isPhotoDenied: (): boolean => DroneState.photoDenied,
+				startPhoto: (): void => {
+					DroneState.photoHeld = false;
+				},
 				isPhotoFailing: (): boolean => DroneState.photoFailing,
 				getDevice: (): string => this.systemManager.getSystem(RenderSystem).getDevice(),
 				findWrongPhotos: (): Promise<string[]> => AerialPhoto.findWrongTiles((this.systemManager.getSystem(RenderSystem) as any).renderer.gl),

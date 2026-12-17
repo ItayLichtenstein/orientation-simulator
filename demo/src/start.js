@@ -16,11 +16,11 @@ const GIVE_UP_MS = 45000; // offer a way in when something never arrives
 
 let readyOnce = false;
 
-// The first time someone starts, and the phone is not connected yet: offer it before the clock runs. Only once
+// The first start since the browser opened the site, when the phone is not connected: offer it before the clock runs
 const OFFERED = 'simulator-phone-offered';
 function offerPhone() {
   if (document.body.classList.contains('phoneOn') || matchMedia('(pointer: coarse)').matches) return false;
-  try { if (localStorage.getItem(OFFERED)) return false; localStorage.setItem(OFFERED, '1'); } catch { return false; }
+  try { if (sessionStorage.getItem(OFFERED)) return false; sessionStorage.setItem(OFFERED, '1'); } catch { return false; }
   return true;
 }
 function askPhone(go) {
@@ -73,7 +73,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     slow.hidden = true;
     const sensor = look.mode ? 'מצלמה תרמית' : 'מצלמת יום';
     for (const b of root.querySelectorAll('[data-level]')) mark(b, b.dataset.level === level);
-    $('.levelNote').textContent = level === 'pro' ? 'מתחילים במבט קדימה ומחפשים את האזור לבד, בלי עקבה' : 'המצלמה מתחילה ליד המטרה, ויש עקבה';
+    $('.levelNote').textContent = level === 'pro' ? 'מתחילים במבט קדימה ומחפשים את האזור לבד, בלי עקבה' : 'המצלמה מתחילה באזור המטרה ויש עקבה';
     $('[data-play=daily] span').textContent = daily.label(level);
     $('.chosen').textContent = [region.within && time.value === 'before' ? `${region.name} לפני המלחמה` : region.name, sensor].join(' · ');
   }
@@ -171,7 +171,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
       $('.percent').textContent = loaded ? '' : `${percent}%`;
       root.toggleAttribute('data-ready', loaded);
       $('.loading').setAttribute('aria-valuenow', percent);
-      $('#startStep').textContent = loaded ? 'האזור מוכן' : engine ? `טוען את ${preset.selectedOptions[0]?.textContent ?? 'האזור'}…` : 'מפעיל את התלת־ממד…';
+      $('#startStep').textContent = loaded ? 'המפה מוכנה' : 'טוען מפה…';
       if (view === 'choose') return false;
       if (loaded && !readyOnce) { readyOnce = true; track('ready', { seconds: Math.round(performance.now() / 100) / 10, area }); }
       if (loaded || force) {

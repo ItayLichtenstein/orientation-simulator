@@ -20,12 +20,26 @@ export function verdict({ hit, distance }) {
 // for the time: all of it in 5 seconds, a third of it after 30. A full game of 5,000 is nearly impossible
 export const points = ({ hit, time }) => (hit ? Math.round(500 + 500 * Math.min(1, Math.exp((5 - time) / 25))) : 0);
 
-// Opens WhatsApp with a ready message. The player chooses whom to send it to
+// "Send to friends": a small window with the ready message. WhatsApp, a copy of the message with the link, or the
+// share sheet of the device where there is one. Nothing opens by itself
 export const sendToFriends = (total, { mode, level }) => {
-  track('share', { mode, level, score: total });
   const where = `${mode === 'daily' ? 'באתגר היומי של סימולטור הזדהות' : 'בסימולטור הזדהות'}${level === 'pro' ? ', ברמה המקצועית' : ''}`;
-  const text = `${total ? `עשיתי ${total.toLocaleString()} נקודות ${where}. נראה אתכם עוברים אותי` : 'תנסו את סימולטור הזדהות'}\n${location.origin}/`;
-  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  const words = total ? `עשיתי ${total.toLocaleString()} נקודות ${where}. נראה אתכם עוברים אותי` : 'תנסו את סימולטור הזדהות';
+  const url = `${location.origin}/`;
+  const text = `${words}\n${url}`;
+  const dialog = document.getElementById('share');
+  dialog.querySelector('.message').textContent = text;
+  const copy = dialog.querySelector('.copy');
+  copy.textContent = 'העתקת ההודעה והקישור';
+  const done = (how) => track('share', { how, mode, level, score: total });
+  dialog.querySelector('.whatsapp').onclick = () => { done('whatsapp'); window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); dialog.close(); };
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(text); copy.textContent = 'הועתק. אפשר להדביק בכל מקום'; done('copy'); } catch { copy.textContent = 'ההעתקה לא הצליחה'; }
+  };
+  const more = dialog.querySelector('.more');
+  more.hidden = !navigator.share;
+  more.onclick = () => navigator.share({ title: 'סימולטור הזדהות', text: words, url }).then(() => { done('device'); dialog.close(); }).catch(() => {});
+  dialog.showModal();
 };
 
 // game(): { mode: 'game' | 'daily', level, region, day, finished(results) }, or null in training

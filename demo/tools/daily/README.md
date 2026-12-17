@@ -11,6 +11,8 @@ day, with an area and ten houses, five for each level. No house comes twice unti
    and not a neighbour that hides it, or no building at all. One miss and the house is out.
 5. `make-plan.py` deals the accepted houses to days.
 6. `check-days.js` plays days of the plan in the real game, both levels, and looks at every house from all around the flight.
+   Open the game page with `?nophoto`: the 3D world then loads no aerial photo, so the check costs nothing of the Esri quota.
+   Steps 4 and 6 test only geometry, so they never need the photo.
 
 `guard.py` runs on every upload (`build-site.mjs`). If the map data moved under one of the houses, the upload stops.
 It also says how many days are left, and warns in the last 30. To go on, make more houses and add pages at the end of the

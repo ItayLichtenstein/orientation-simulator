@@ -96,7 +96,7 @@
       </div>
       <div class="loading" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="startStep">
         <div class="track"><div class="fill"></div></div>
-        <div class="step"><span id="startStep">מוריד את התוכנה…</span><span class="percent"></span></div>
+        <div class="step"><span id="startStep">טוען מפה…</span><span class="percent"></span></div>
       </div>
       <div class="slow" hidden>
         <p>הטעינה לוקחת יותר מהרגיל. אפשר לנסות שוב, או להיכנס בזמן שהתמונה ממשיכה להיטען.</p>
@@ -312,6 +312,16 @@
     <div class="buttons"><button class="primary todaySend">שלחו לחברים</button></div>
   </dialog>
 
+  <!-- "Send to friends": the message, and where to send it (src/round.js) -->
+  <dialog id="share" aria-labelledby="shareTitle">
+    <header><h2 id="shareTitle">שליחה לחברים</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
+    <p class="message"></p>
+    <div class="actions">
+      <button class="primary whatsapp">וואטסאפ</button>
+      <button class="copy">העתקת ההודעה והקישור</button>
+      <button class="more" hidden>שיתוף בדרך אחרת</button>
+    </div>
+  </dialog>
   <dialog id="report" aria-labelledby="reportTitle">
     <header><h2 id="reportTitle">כתבו לנו</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
     <form>
@@ -358,7 +368,7 @@
     <p>מטים את הטלפון, והמצלמה זזה איתו. החיבור לוקח חצי דקה, ועדיף לעשות אותו עכשיו, לפני שהשעון מתחיל.</p>
     <div class="actions">
       <button class="primary" value="phone"><svg class="icon"><use href="#i-phone"/></svg>חיבור הטלפון</button>
-      <button value="skip">להתחיל בלי טלפון</button>
+      <button value="skip">להתחיל בלי טלפון<small>(משחקים עם החצים במקלדת)</small></button>
     </div>
     <p class="hint">אפשר לחבר טלפון גם אחר כך, מהכפתור למעלה.</p>
   </dialog>

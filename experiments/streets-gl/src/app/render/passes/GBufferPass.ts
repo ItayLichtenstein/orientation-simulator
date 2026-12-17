@@ -266,7 +266,8 @@ export default class GBufferPass extends Pass<{
 			const center = DroneState.lookAt;
 
 			// From far the sharpest photo looks the same as the next one, so it is not asked for (the monthly quota)
-			this.photos[0].isWanted = DroneState.pictureWidth < SharpPhotoWidth;
+			this.photos[0].isWanted = !DroneState.photoHeld && DroneState.pictureWidth < SharpPhotoWidth;
+			this.photos[1].isWanted = !DroneState.photoHeld;
 
 			if (center) {
 				this.hiddenGround.update(center.x, center.z);

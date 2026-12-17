@@ -18,6 +18,8 @@ const photo = params.get('photo');
 export const SharpestZoom = DroneMode && (photo === 'now' || photo === '') ? 19 : 18;
 export const AerialPhotoEnabled = photo !== null;
 export const AerialRoofsEnabled = AerialPhotoEnabled && params.get('roofs') === '1';
+// Tests: everything but the photo, so that they cost nothing of the monthly quota (&nophoto=1)
+const NoPhoto = params.get('nophoto') === '1';
 
 // Our Esri account key, given by the trainer page around this frame
 const key = window.parent === window ? '' : (window.parent as any).esriKey ?? '';
@@ -30,7 +32,8 @@ const FromCache: RequestInit = {cache: 'force-cache'};
 
 function getTileURL(x: number, y: number, zoom: number): string {
 	return photo === 'now' || photo === '' ?
-		`${NewestPhoto}/${zoom}/${y}/${x}${key ? `?token=${key}` : ''}` :
+		// blankTile=false: where there is no photo at this level Esri answers "not found" instead of sending a grey picture
+		`${NewestPhoto}/${zoom}/${y}/${x}?blankTile=false${key ? `&token=${key}` : ''}` :
 		`https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/${Number(photo)}/${zoom}/${y}/${x}`;
 }
 
@@ -58,6 +61,10 @@ export default class AerialPhoto {
 	private isIntact: boolean = true; // false while tiles of the shown square are being replaced
 	private static readonly all: AerialPhoto[] = [];
 	private static canvas: CanvasRenderingContext2D;
+	// Places without the sharpest photo (most villages in South Lebanon): after a few misses in a block of 32 x 32 tiles,
+	// the sharpest level is not asked for there any more, and the next level is used at once
+	private static readonly misses: Map<string, number> = new Map();
+	private static readonly MissesToSkip = 3;
 	private static prepareTurn: number = 0;
 
 	public static getReadyShare(): number {
@@ -286,12 +293,24 @@ export default class AerialPhoto {
 
 	// A photo, or null where there is none at this level of detail
 	private static async fetchPhoto(x: number, y: number, zoom: number): Promise<Blob> {
+		const block = `${zoom}/${x >> 5},${y >> 5}`;
+
+		if (NoPhoto || (AerialPhoto.misses.get(block) ?? 0) >= AerialPhoto.MissesToSkip) {
+			return null;
+		}
+
 		const response = await fetchAgain(getTileURL(x, y, zoom), FromCache);
 		const blob = await response.blob();
 
 		if (response.ok && blob.type.startsWith('image/')) {
 			DroneState.photoDenied = DroneState.photoFailing = false;
-			return blob.size === NoDataBytes ? null : blob;
+
+			if (blob.size === NoDataBytes) {
+				AerialPhoto.misses.set(block, (AerialPhoto.misses.get(block) ?? 0) + 1);
+				return null;
+			}
+
+			return blob;
 		}
 
 		if (response.status !== 404 && response.status < 500 && response.status !== 429) {
@@ -302,6 +321,7 @@ export default class AerialPhoto {
 			throw new Error(`Photo: ${response.status}`);
 		}
 
+		AerialPhoto.misses.set(block, (AerialPhoto.misses.get(block) ?? 0) + 1);
 		return null;
 	}
 
@@ -325,19 +345,25 @@ export default class AerialPhoto {
 		const turn = ++AerialPhoto.prepareTurn;
 		const isCurrent = (): boolean => turn === AerialPhoto.prepareTurn;
 
-		do { // what is on the screen comes first
+		if (NoPhoto) {
+			return;
+		}
+
+		do { // what is on the screen comes first, and nothing while the trainer page holds the photo (its start page)
 			await new Promise(resolve => setTimeout(resolve, 1000));
-		} while (isCurrent() && AerialPhoto.getReadyShare() < 1);
+		} while (isCurrent() && (DroneState.photoHeld || AerialPhoto.getReadyShare() < 1));
 
 		const queue: [number, number, number][] = [];
 
-		for (const photo of AerialPhoto.all.slice(0, 2).reverse()) {
+		// Only right around the target (8 x 8 of the middle level, 6 x 6 of the sharpest): the rest comes if the player really
+		// looks there
+		for (const [photo, count] of AerialPhoto.all.slice(0, 2).reverse().map((p, i): [AerialPhoto, number] => [p, Math.min(i ? 6 : 8, p.count)])) {
 			const center = MathUtils.meters2tile(x, z, photo.zoom);
-			const left = Math.round(center.x - photo.count / 2);
-			const top = Math.round(center.y - photo.count / 2);
+			const left = Math.round(center.x - count / 2);
+			const top = Math.round(center.y - count / 2);
 
-			for (let i = 0; i < photo.count ** 2; i++) {
-				queue.push([left + i % photo.count, top + Math.floor(i / photo.count), photo.zoom]);
+			for (let i = 0; i < count ** 2; i++) {
+				queue.push([left + i % count, top + Math.floor(i / count), photo.zoom]);
 			}
 		}
 

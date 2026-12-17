@@ -66,10 +66,12 @@ const state = {
 
 const look = createLook($('look'), document.querySelectorAll('[data-sensor]'), $('polarity'));
 const qs = new URLSearchParams(location.search);
-const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onPlay: (mode) => setGame(mode === 'training' ? null : mode), daily: { label: dailyLabel, over: showToday } });
+const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onPlay: (mode) => { world.startPhoto(); setGame(mode === 'training' ? null : mode); }, daily: { label: dailyLabel, over: showToday } });
 const setStatus = (msg) => { $('status').textContent = msg || ''; };
 const coach = createCoach($('coach'));
 const round = createRound($('result'), { label: $('roundNow'), game: () => state.game, next: () => nextExercise(), again: () => newScenario(), home: () => goHome() });
+// A hand on a start button: the sharp photo starts loading, a moment before the click
+for (const b of document.querySelectorAll('[data-play]')) for (const type of ['pointerenter', 'focus']) b.addEventListener(type, () => world.startPhoto(), { once: true });
 const phone = createPhone($('phone'), { declare: () => mainAction(), pointTo: () => { if (!start.open) pointTo(); } });
 
 // ============================== CESIUM ==============================
@@ -476,6 +478,7 @@ const FIELD_ANIM_MS = 300;
 // Animated jump to a field: interpolated in log(fov) with easing
 function zoomTo(fov) {
   coach.did('zoomed', Math.log(fov / state.fov));
+  wheelZoom = 0;
   state.slew = null;
   state.zoomAnim = { t0: performance.now(), l0: Math.log(state.fov), l1: Math.log(fov) };
 }
@@ -493,12 +496,14 @@ const STEER_RATE = 0.3; // arrow keys / stick: on-screen speed, in fields of vie
 const MIN_PITCH = -89.5 * DEG; // the sensor never passes straight down (no half-turn flip)
 // The camera moves only with the arrows, the phone or a game controller, as in a real one. The mouse does not drag it
 const cesiumEl = $('cesium');
+// The wheel and the touchpad: each notch adds to where the zoom is going, and the picture glides there (step())
+let wheelZoom = 0; // log of the zoom still to go
 cesiumEl.addEventListener('wheel', (e) => {
   e.preventDefault();
   cancelZoomAnim();
-  const before = state.fov;
-  state.fov = clampFov(state.fov * Math.exp(e.deltaY * 0.00075));
-  coach.did('zoomed', Math.log(state.fov / before));
+  const lines = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
+  wheelZoom = Math.max(Math.log(MIN_FOV / state.fov), Math.min(Math.log(MAX_FOV / state.fov), wheelZoom + e.deltaY * lines * 0.00075));
+  coach.did('zoomed', e.deltaY * lines * 0.00075);
 }, { passive: false });
 
 const keys = new Set();
@@ -681,6 +686,11 @@ function step() {
     if (k >= 1) state.zoomAnim = null;
   }
   phone.show(round.action ?? 'אני מזוהה', !state.game);
+  if (wheelZoom) { // about 0.15 s to arrive
+    const part = Math.abs(wheelZoom) < 0.002 ? wheelZoom : wheelZoom * (1 - Math.exp(-dt * 14));
+    state.fov = clampFov(state.fov * Math.exp(part));
+    wheelZoom -= part;
+  }
   if (!start.open && !isCovered()) readInputs(dt);
   if ($('orbitOn').checked && !held && !round.summary && state.startTime !== null) orbitStep(dt); // everyone starts from the same place, however long it loads
   updateZoomBar();
@@ -804,6 +814,7 @@ async function applyMapSource(id) {
   mapLayer = layer.addTo(map);
   let failed = 0, retry = null;
   layer.on('tileerror', () => {
+    if (inWorld() && world.photoDenied()) return; // the monthly quota is over: asking again only adds traffic
     if (++failed === 8 && navigator.onLine) setStatus(NO_MAP);
     retry ??= setTimeout(() => { retry = null; failed = 0; if (mapLayer === layer) layer.redraw(); }, 12000);
   });

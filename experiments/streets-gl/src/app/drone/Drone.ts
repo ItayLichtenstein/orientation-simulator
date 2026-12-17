@@ -40,6 +40,8 @@ export const DroneState = {
 	// Esri answers with a message instead of a photo: the key is wrong, or the monthly quota is over
 	photoDenied: false,
 	photoFailing: false, // the photos do not arrive at all
+	// The sharp photos wait until the player starts (&photolater=1, the trainer's start page). Only the far ground loads before
+	photoHeld: isPage && new URLSearchParams(window.location.search).get('photolater') === '1',
 	// Share of the full number of pixels, in each direction. Goes down by itself on a slow computer
 	pixelScale: isPage ? Number(sessionStorage.getItem('world-pixel-scale')) || 1 : 1,
 	thermal: Thermal.Off as Thermal,

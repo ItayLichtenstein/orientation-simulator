@@ -5,6 +5,7 @@
 // this way old data never meets a newer list of houses
 const WORLD = import.meta.env.VITE_WORLD || '/world';
 
+const NO_PHOTO = new URLSearchParams(location.search).has('nophoto');
 export function createWorld(container) {
   let frame = null;
   let loaded = null; // which data the frame holds
@@ -21,11 +22,14 @@ export function createWorld(container) {
   let areaSent = null;
   let broken = null; // why the engine did not start
   let target = null; // red dot after declaring: {lat, lon, h}
+  let photoOn = false, photoSent = null;
 
   return {
     // world: {set, photo} from areas.json
     show(world, lat, lon) {
-      const url = `${WORLD}/?embed=1&roofs=1&set=${world.set}&photo=${world.photo}`;
+      // photolater: the sharp photo waits for startPhoto() (the player starts), so a visitor who only looks costs little of
+      // the monthly quota. nophoto: tests, no photo at all
+      const url = `${WORLD}/?embed=1&roofs=1&set=${world.set}&photo=${world.photo}&photolater=1${NO_PHOTO ? '&nophoto=1' : ''}`;
       if (loaded !== url) { frame?.remove(); this.start(url); }
       area = [lat, lon];
     },
@@ -68,11 +72,14 @@ export function createWorld(container) {
     photoFailing: () => api()?.isPhotoFailing() ?? false,
     device: () => api()?.getDevice() ?? '',
     setPaused(paused) { api()?.setPaused(paused); },
+    // The player is about to start: from now on the sharp photo loads, in this frame and in every later one
+    startPhoto() { photoOn = true; },
     // fov is for the larger side of the picture, as in Cesium
     update({ lat, lon, height, heading, pitch, fov }, look, resPx) {
       const world = api();
       if (!world) return;
       if (areaSent !== area) { world.setArea(...area); areaSent = area; }
+      if (photoOn && photoSent !== frame) { world.startPhoto?.(); photoSent = frame; }
       const { clientWidth: w, clientHeight: h } = container;
       const vertical = w > h ? 2 * Math.atan(Math.tan(fov / 2) * h / w) : fov;
       world.setView({ lat, lon, height, heading, pitch, fov: vertical });

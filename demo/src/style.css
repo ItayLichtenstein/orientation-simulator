@@ -202,6 +202,7 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 .demo svg { stroke: #e9ebee; }
 .demo svg [fill="#fff"] { fill: var(--raised); }
 .demo svg [fill="#15171a"] { fill: #e9ebee; }
+.demo svg [fill="#4d4544"] { fill: #9aa0a8; }
 .demo svg { display: block; width: 100%; height: auto; max-height: 210px; }
 /* The phone leans right and left, and the picture follows it */
 .tilting { transform-origin: 70px 190px; animation: tilting 5s ease-in-out infinite; }

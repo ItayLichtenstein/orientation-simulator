@@ -1,6 +1,7 @@
 // Makes the folder for a web server: the demo, the built engine, the map tiles and the prepared data.
 // The keys in .env never get in: the build runs with empty ones, and the result is searched for them.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,21 +9,26 @@ import { fileURLToPath } from 'node:url';
 const DEMO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.resolve(DEMO, '../experiments');
 const SITE = path.join(DEMO, 'dist');
+const hash = createHash('sha256');
+const prepared = path.join(DATA, 'world-data/data');
+for (const f of fs.readdirSync(prepared, { recursive: true }).sort()) if (f.endsWith('.json') || f.endsWith('.png')) hash.update(f).update(fs.readFileSync(path.join(prepared, f)));
+const WORLD = `world-${hash.digest('hex').slice(0, 8)}`; // a new name whenever the data changes (src/world.js)
 
+execFileSync('python3', [path.join(DEMO, 'tools/daily/guard.py')], { stdio: 'inherit' });
 execFileSync('npx', ['vite', 'build', '--emptyOutDir'], {
-  cwd: DEMO, stdio: 'inherit', env: { ...process.env, VITE_GOOGLE_MAPS_KEY: '', VITE_CESIUM_ION_TOKEN: '' },
+  cwd: DEMO, stdio: 'inherit', env: { ...process.env, VITE_GOOGLE_MAPS_KEY: '', VITE_CESIUM_ION_TOKEN: '', VITE_WORLD: `/${WORLD}` },
 });
 // Same order as tools/serve-world.js: the first folder wins, so it is copied last
 for (const folder of ['streets-gl/build', 'streets-gl/variants/cities', 'world-data']) {
-  fs.cpSync(path.join(DATA, folder), path.join(SITE, 'world'), { recursive: true, filter: (f) => !path.basename(f).startsWith('.') });
+  fs.cpSync(path.join(DATA, folder), path.join(SITE, WORLD), { recursive: true, filter: (f) => !path.basename(f).startsWith('.') });
 }
-fs.copyFileSync(path.join(DATA, 'streets-gl/build/index.html'), path.join(SITE, 'world/index.html'));
+fs.copyFileSync(path.join(DATA, 'streets-gl/build/index.html'), path.join(SITE, WORLD, 'index.html'));
 fs.writeFileSync(path.join(SITE, '_headers'), [
   '/*', '  X-Robots-Tag: noindex', '  X-Content-Type-Options: nosniff',
   "  Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
   '  Referrer-Policy: strict-origin-when-cross-origin', '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()',
-  ...['/assets/*', '/world/js/*'].flatMap((p) => [p, '  Cache-Control: public, max-age=31536000, immutable']),
-  ...['/world/textures/*', '/world/models/*', '/world/tiles/*', '/world/data/*'].flatMap((p) => [p, '  Cache-Control: public, max-age=86400']),
+  ...['/assets/*', `/${WORLD}/js/*`].flatMap((p) => [p, '  Cache-Control: public, max-age=31536000, immutable']),
+  ...[`/${WORLD}/textures/*`, `/${WORLD}/models/*`, `/${WORLD}/tiles/*`, `/${WORLD}/data/*`].flatMap((p) => [p, '  Cache-Control: public, max-age=86400']),
 ].join('\n') + '\n');
 
 const envFile = path.join(DEMO, '.env');

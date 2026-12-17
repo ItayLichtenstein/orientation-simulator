@@ -272,8 +272,8 @@ function showToday(level) {
 // ---------- Target: a random building in the chosen area; the point is deep inside its roof ----------
 function pickRandomTarget() {
   const area = AREAS[state.areaIdx];
-  const b = area.buildings[state.game?.targets?.[round.count] ?? Math.floor(Math.random() * area.buildings.length)];
-  state.target = { name: area.name, lat: b.t[0], lon: b.t[1], poly: b.poly, h: b.h };
+  const b = state.game?.targets?.[round.count] ?? area.buildings[Math.floor(Math.random() * area.buildings.length)];
+  state.target = { name: area.name, lat: b.t[0], lon: b.t[1], poly: b.poly, h: b.h, mark: b.mark };
 }
 
 const surfaceKm = (a, b) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * DEG)) * 111.32;
@@ -293,11 +293,11 @@ function inBuilding(lat, lon, poly, margin = BUILDING_MARGIN_M) {
   }
   return inside || dmin <= margin;
 }
-// Building that contains a point (for a target picked by clicking the map), or null
+// Building whose roof is at a point of the map's photo (for a target picked by clicking the map), or null
 function buildingAt(lat, lon) {
   for (const a of AREAS) {
     if (Math.abs(a.lat - lat) > 0.02 || Math.abs(a.lon - lon) > 0.02) continue;
-    for (const b of a.buildings) if (inBuilding(lat, lon, b.poly, 0)) return b;
+    for (const b of a.buildings) if (inBuilding(lat - (b.mark ? b.mark[0] - b.t[0] : 0), lon - (b.mark ? b.mark[1] - b.t[1] : 0), b.poly, 0)) return b;
   }
   return null;
 }
@@ -818,9 +818,15 @@ async function applyMapSource(id) {
   mapLayer.bringToBack();
 }
 
+// The photo was taken from the side, so in it a roof is some metres away from its house (tools/build_world_areas.py).
+// The marks go on the roof that is seen
+const onPhoto = (lat, lon) => {
+  const { mark, lat: la, lon: lo } = state.target;
+  return mark && $('mapSource').value === 'area' ? [lat + mark[0] - la, lon + mark[1] - lo] : [lat, lon];
+};
 function updateMap() {
   const t = state.target, p = state.platformLL;
-  tgtMarker.setLatLng([t.lat, t.lon]).addTo(map);
+  tgtMarker.setLatLng(onPhoto(t.lat, t.lon)).addTo(map);
   planeMarker.setLatLng([p.lat, p.lon]).addTo(map);
   const o = state.orbit;
   if (o) {
@@ -836,10 +842,11 @@ function updateMap() {
 }
 
 function showHitOnMap(lat, lon) {
-  hitLine.setLatLngs([[lat, lon], [state.target.lat, state.target.lon]]).addTo(map);
-  hitMarker.setLatLng([lat, lon]).addTo(map);
+  const both = [onPhoto(lat, lon), onPhoto(state.target.lat, state.target.lon)];
+  hitLine.setLatLngs(both).addTo(map);
+  hitMarker.setLatLng(both[0]).addTo(map);
   tgtMarker.bringToFront();
-  map.fitBounds(L.latLngBounds([[lat, lon], [state.target.lat, state.target.lon]]).pad(0.5), { maxZoom: 18 });
+  map.fitBounds(L.latLngBounds(both).pad(0.5), { maxZoom: 18 });
 }
 
 map.on('click', (e) => {
@@ -847,7 +854,7 @@ map.on('click', (e) => {
   setPicking(false);
   // If the click is on a known building, the whole roof counts; otherwise fall back to distance (< 15 m)
   const b = buildingAt(e.latlng.lat, e.latlng.lng);
-  state.target = b ? { name: 'מטרה שנבחרה', lat: b.t[0], lon: b.t[1], poly: b.poly, h: b.h } : { name: 'מטרה שנבחרה', lat: e.latlng.lat, lon: e.latlng.lng };
+  state.target = b ? { name: 'מטרה שנבחרה', lat: b.t[0], lon: b.t[1], poly: b.poly, h: b.h, mark: b.mark } : { name: 'מטרה שנבחרה', lat: e.latlng.lat, lon: e.latlng.lng };
   if (state.areaIdx !== null) lastArea = state.areaIdx;
   state.areaIdx = null;
   presetSel.value = '';
@@ -941,7 +948,7 @@ function setGame(mode) {
     Object.assign(game, {
       day, area, region: start.regionOf(area), spent: saved.spent,
       flights: dailyFlights(day, level),
-      targets: dailyTargets(day, level, AREAS[area].buildings.length),
+      targets: dailyTargets(day, level),
       finished(results) { done = [...results]; saved.save(done, 0); },
       keep(spent) { saved.save(done, spent); },
     });

@@ -1,6 +1,10 @@
 // The 3D world (our copy of Streets GL) as a camera source. It runs in a frame inside the camera pane, gets the camera
 // every frame, and answers one question: what is under the crosshair. Served by tools/serve-world.js.
 
+// On the site the folder is named after the map data in it (tools/build-site.mjs). The browser keeps the data for a day, and
+// this way old data never meets a newer list of houses
+const WORLD = import.meta.env.VITE_WORLD || '/world';
+
 export function createWorld(container) {
   let frame = null;
   let loaded = null; // which data the frame holds
@@ -21,7 +25,7 @@ export function createWorld(container) {
   return {
     // world: {set, photo} from areas.json
     show(world, lat, lon) {
-      const url = `/world/?embed=1&roofs=1&set=${world.set}&photo=${world.photo}`;
+      const url = `${WORLD}/?embed=1&roofs=1&set=${world.set}&photo=${world.photo}`;
       if (loaded !== url) { frame?.remove(); this.start(url); }
       area = [lat, lon];
     },

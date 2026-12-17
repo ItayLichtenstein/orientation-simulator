@@ -42,6 +42,22 @@ def deep_point(r):  # the point furthest from the edges, on a grid
             if inside(x, y, r): best = max(best, (edge(x, y, r), (x, y)))
     return best
 
+def center(r): return sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r)
+
+def roof_shifts(f):
+    """The photo was taken from the side, so a roof is not above its house in it. Returns a function: outline, height ->
+    metres east and south from the house to its roof in the photo, as the 3D world knows it. And whether it is measured"""
+    d = json.loads(f.read_text()); shift = list(zip(d['shift'][::2], d['shift'][1::2])); first = len(d['height']) - len(d.get('added') or [])
+    known = [(center(r[0] if isinstance(r[0][0], list) else r), d['height'][i], shift[i]) for i, r in [*((int(i), r) for i, r in (d.get('outline') or {}).items()), *((first + j, r) for j, r in enumerate(d.get('added') or []))] if d['height'][i] >= 0]
+    def find(ring, height):
+        c = center(ring)
+        if not known: return (0, 0), False
+        near = sorted(known, key=lambda k: math.dist(c, k[0]))
+        if math.dist(c, near[0][0]) < 0.3: return near[0][2], True
+        near = sorted(near[:12], key=lambda k: abs(k[1] - height))[:5] # an unknown one leans like its neighbours
+        return tuple(sorted(k[2][a] for k in near)[len(near) // 2] for a in (0, 1)), False
+    return find
+
 def to_ll(x, y): return [round(math.degrees(math.atan(math.sinh(y / K * math.pi))), 7), round(x / K * 180, 7)]
 
 def main():
@@ -58,17 +74,20 @@ def main():
             for ty in range(int((K - cy - R) / SIZE), int((K - cy + R) / SIZE) + 1):
                 f = DATA / data / 'targets' / str(tx) / f'{ty}.json'
                 if not f.exists(): continue
+                shift_of = roof_shifts(DATA / data / '16' / str(tx) / f'{ty}.json')
                 for b in json.loads(f.read_text()):
+                    (east, south), sure = shift_of(b['ring'], b['height'])
                     r = [(x, y) for x, y in b['ring']]
                     if r[0] == r[-1]: r.pop()
                     if len(r) < 3 or min(p[0] for p in r) < 0 or min(p[1] for p in r) < 0 or max(p[0] for p in r) > SIZE or max(p[1] for p in r) > SIZE: continue
                     X, Y = tx * SIZE - K, K - ty * SIZE
                     d, p = deep_point(r)
                     if d * scale < 4 or math.hypot(X + p[0] - cx, Y - p[1] - cy) > R: continue  # too narrow or too far
-                    found.append({'t': to_ll(X + p[0], Y - p[1]), 'poly': [to_ll(X + x, Y - y) for x, y in r], 'h': b['height']})
+                    found.append({'t': to_ll(X + p[0], Y - p[1]), 'poly': [to_ll(X + x, Y - y) for x, y in r], 'h': b['height'],
+                        'mark': to_ll(X + p[0] + east, Y - p[1] - south), **({} if sure else {'guess': 1})})
         random.shuffle(found)
         print(name, len(found))
         if found: new.append({'name': name, 'region': region, 'lat': lat, 'lon': lon, 'world': {'set': data, 'photo': photo}, 'buildings': found[:300]})
     AREAS.write_text(json.dumps(new + areas, ensure_ascii=False))
 
-main()
+if __name__ == '__main__': main()

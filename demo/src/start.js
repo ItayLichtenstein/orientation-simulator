@@ -5,7 +5,7 @@ const STORE = 'simulator-start';
 // What the player chooses from, and where its name stands on the outline map (index.html, 290x300)
 const REGIONS = [
   { id: 'beirut', name: 'ביירות', starts: 'ביירות', x: 191, y: 27 },
-  { id: 'south', name: 'דרום לבנון', starts: "בינת ג'בייל", x: 163, y: 85 },
+  { id: 'south', name: 'דרום לבנון', starts: 'דרום לבנון', x: 163, y: 85 },
   { id: 'tlv', name: 'תל אביב', starts: 'תל אביב', x: 133, y: 190 },
   { id: 'gaza', name: 'עזה', region: 'עזה', within: true, x: 93, y: 253 },
 ];

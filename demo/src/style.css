@@ -118,9 +118,9 @@ body.game .training { display: none; }
 #result .buttons .primary { flex: 1; }
 #result .buttons button { min-height: 48px; }
 
-/* A red circle with a cross, dark edge under it */
-.targetIcon { display: block; width: 36px; height: 36px; fill: none; stroke: #000; stroke-width: 5; }
-.targetIcon g + g { stroke: #ff2a2a; stroke-width: 2.6; }
+/* A thin red sight on a soft dark edge. The house stays visible inside it */
+.targetIcon { display: block; width: 44px; height: 44px; fill: none; stroke: rgba(0,0,0,.6); stroke-width: 4.6; stroke-linecap: round; }
+.targetIcon g + g { stroke: #ff3b30; stroke-width: 2.2; }
 .planeIcon { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 18px solid #3fa7ff; filter: drop-shadow(0 0 1px #000); }
 .hitIcon { width: 14px; height: 14px; background: #ffd400; border: 2px solid #000; transform: rotate(45deg); }
 

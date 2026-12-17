@@ -722,7 +722,7 @@ map.attributionControl.addAttribution('Targets: Microsoft Building Footprints (O
 let mapLayer = null;
 let mapPhoto = null; // the photo the map shows now
 const NO_MAP = 'המפה לא נטענת כרגע. אפשר לבחור תצלום אחר בהגדרות';
-const tgtMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<svg class="targetIcon" viewBox="0 0 36 36"><g><circle cx="18" cy="18" r="11"/><path d="M18 1v34M1 18h34"/></g><g><circle cx="18" cy="18" r="11"/><path d="M18 1v34M1 18h34"/></g></svg>', iconSize: [36, 36], iconAnchor: [18, 18] }) });
+const tgtMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<svg class="targetIcon" viewBox="0 0 44 44"><g><circle cx="22" cy="22" r="13"/><path d="M22 2v13M22 29v13M2 22h13M29 22h13M22 19v6M19 22h6"/></g><g><circle cx="22" cy="22" r="13"/><path d="M22 2v13M22 29v13M2 22h13M29 22h13M22 19v6M19 22h6"/></g></svg>', iconSize: [44, 44], iconAnchor: [22, 22] }) });
 const planeMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="planeIcon"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) });
 const hitMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="hitIcon"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) });
 const hitLine = L.polyline([], { color: '#ffd400', weight: 2 });

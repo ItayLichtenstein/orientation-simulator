@@ -5,7 +5,7 @@ const DEFAULTS = {
   day: { resolution: 1000, contrast: 1.05, brightness: -0.03, sharpen: 0.5, blur: 0.5, soften: 0.35, noise: 0.02, vignette: 0.12, saturation: 0.8, haze: 0.06 },
   thermal: {
     resolution: 1000, contrast: 1.6, brightness: 0, sharpen: 0.6, blur: 0.4, soften: 0.35, noise: 0.03, vignette: 0.18,
-    roof: 0.6, tiles: 0.76, road: 0.7, ground: 0.5, wall: 0.42, window: 0.26, tree: 0.26, water: 0.14, sky: 0.42, detail: 1, shadow: 1,
+    roof: 0.6, tiles: 0.76, road: 0.63, ground: 0.5, wall: 0.42, window: 0.26, tree: 0.26, water: 0.14, sky: 0.42, detail: 1, shadow: 1,
   },
 };
 
@@ -33,7 +33,7 @@ export function createLook(panel, sensorButtons, polarity) {
   if (saved.day?.soften === 0.7) delete saved.day.soften;
   if (saved.thermal?.soften === 0.8) delete saved.thermal.soften;
   if (saved.thermal?.window === 0.19) delete saved.thermal.window;
-  for (const [key, old] of Object.entries({ resolution: 640, sharpen: 0.55, blur: 0.6, noise: 0.05 })) {
+  for (const [key, old] of Object.entries({ resolution: 640, sharpen: 0.55, blur: 0.6, noise: 0.05, road: 0.7 })) {
     if (saved.thermal?.[key] === old) delete saved.thermal[key];
   }
   const values = { day: { ...DEFAULTS.day, ...saved.day }, thermal: { ...DEFAULTS.thermal, ...saved.thermal } };

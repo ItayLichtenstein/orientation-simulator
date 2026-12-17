@@ -1,0 +1,23 @@
+.DS_Store
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+.wrangler/
+.git-upstream/
+
+# Working notes stay on this computer
+/docs/
+/CLAUDE.md
+/.claude/
+/previews/
+/thermal-lab/
+/demo/NOTES.md
+/demo/lab-*
+
+# Prepared map data: built by the scripts, large, and with its own licences
+/experiments/data/
+/experiments/world-data/
+/experiments/streets-gl/heights-measured.json

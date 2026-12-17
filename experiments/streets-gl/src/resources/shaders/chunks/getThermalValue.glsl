@@ -28,13 +28,12 @@ float getThermalValue(float id, vec3 place, vec3 photo, float sunlight, float sh
 		value = mix(value, thermal1.z + 0.16, place.g * 0.45);
 		value -= dark * 0.04 + shaded * 0.07;
 	} else if (id == THERMAL_ROOF) {
-		// Concrete and whitewash; red tiles are lighter and heat up more, on the side that faces the sun. Light and dark
-		// follow the photo: shade on a roof (of a taller neighbour, of a water tank) stays darker, as it is in the photo,
-		// so that a roof can be told by what is on it
-		float lit = (clamp(usual, 0.2, 0.75) - 0.42) * thermal2.y;
-		value = mix(thermal0.x + lit * 0.30 + fine * 0.55, thermal0.y + fine * 0.35, place.g);
-		value += (sunlight - 0.65) * (up < 0.98 ? 0.30 : 0.10) + random * 0.14;
-		value -= dark * 0.08 + shaded * 0.05;
+		// One even surface per roof (concrete and whitewash, or red tiles that heat up more), lighter on the side that
+		// faces the sun, with sharp spots only where something clearly stands out in the photo (getRoofMarks)
+		float mark = place.b * 2. - 1.;
+		value = mix(thermal0.x + 0.04, thermal0.y, place.g) + random * 0.14 + mark * 0.15 * thermal2.y;
+		value += (sunlight - 0.65) * (up < 0.98 ? 0.30 : 0.10);
+		value -= shaded * 0.05;
 	} else if (id == THERMAL_WALL) {
 		value = thermal1.x + (sunlight * 0.24 - 0.12) * shade + random * 0.10;
 		value = mix(value, thermal1.y - 0.03 + sunlight * 0.06, place.g);

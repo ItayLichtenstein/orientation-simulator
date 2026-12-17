@@ -173,7 +173,7 @@ void main() {
 
         #if USE_PHOTO_ROOFS == 1
             if (vIsRoof > 0.5) {
-                outGlow.gb = getThermalSurroundings(outColor.rgb).yz;
+                outGlow.gb = getRoofMarks(outColor.rgb);
             }
         #endif
     #endif

@@ -259,6 +259,7 @@ interface PreparedData {
 	trees: number[]; // east, south, height
 	added?: ([number, number][] | [number, number][][])[]; // buildings that are missing in OSM: an outline, or an outline and its holes
 	outline?: Record<number, [number, number][]>; // outlines that were fitted to the photo (scripts-refine-buildings.py)
+	roof?: Record<number, [string, number]>; // sloped roofs seen in the photo: shape (hipped, gabled) and height in meters
 	lean: number[]; // of this tile: lean east, lean south, offset east, offset south
 }
 
@@ -289,7 +290,7 @@ async function applyPreparedData(tile: VectorTile.Tile, buildings: BuildingFeatu
 		return false;
 	}
 
-	const {height, shift, rubble, trees, added, outline, roofFrom}: PreparedData = await response.json();
+	const {height, shift, rubble, trees, added, outline, roofFrom, roof}: PreparedData = await response.json();
 
 	if (added) {
 		buildings.push(...addBuildings(tile, added, tileX, tileY));
@@ -317,6 +318,10 @@ async function applyPreparedData(tile: VectorTile.Tile, buildings: BuildingFeatu
 
 		if (rubble[i]) {
 			feature.tags.rubble = rubble[i];
+		}
+
+		if (roof?.[i]) {
+			[feature.tags.roofType, feature.tags.roofHeight] = roof[i];
 		}
 
 		[feature.tags.photoShiftX, feature.tags.photoShiftY] = roofFrom?.[i] ?? [shift[i * 2], shift[i * 2 + 1]];

@@ -91,3 +91,20 @@ vec3 getThermalSurroundingsAway(vec3 photo, vec2 away) {
 vec3 getThermalSurroundings(vec3 photo) {
     return getThermalSurroundingsAway(photo, vec2(0));
 }
+
+// A roof in the thermal picture is one even surface, with only what clearly stands out of the photo on it: a water
+// tank, a solar heater, the shade of a parapet or of a taller neighbour. Each spot gets a sharp edge, so the blur of the
+// photo does not turn into stains. Returns red tiles (0 or 1) and the mark: 0.5 = plain roof, 0 = dark spot, 1 = light spot
+// Call it after sampleAerialPhoto
+vec2 getRoofMarks(vec3 photo) {
+    vec3 surroundings = getThermalSurroundings(photo);
+    vec3 roof = sampleAerialPhotoAround(10., vec2(0), photo);
+    float light = dot(photo, vec3(0.3, 0.59, 0.11));
+    float usual = dot(roof, vec3(0.3, 0.59, 0.11));
+    float difference = (light - usual) / max(usual, 0.12);
+    float edge = max(fwidth(difference), 0.01);
+    float dark = 1. - smoothstep(-0.24 - edge, -0.24 + edge, difference);
+    float bright = smoothstep(0.20 - edge, 0.20 + edge, difference);
+    float tiles = smoothstep(0.45, 0.55, surroundings.y);
+    return vec2(tiles, 0.5 + 0.5 * (bright - dark));
+}

@@ -116,7 +116,7 @@ body.game .training { display: none; }
 .nick input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid var(--outline); border-radius: var(--radius); background: var(--raised); color: var(--text); font: inherit; }
 #result .buttons { position: sticky; bottom: -18px; margin: 14px 0 -18px; padding: 10px 0 18px; background: inherit; }
 #result .buttons .primary { flex: 1; }
-#result .buttons button { min-height: 48px; }
+#result .buttons button { min-height: 48px; padding: 0 12px; white-space: nowrap; }
 
 /* A thin red sight on a soft dark edge. The house stays visible inside it */
 .targetIcon { display: block; width: 44px; height: 44px; fill: none; stroke: rgba(0,0,0,.6); stroke-width: 4.6; stroke-linecap: round; }

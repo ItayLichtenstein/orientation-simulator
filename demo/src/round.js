@@ -19,6 +19,12 @@ export function verdict({ hit, distance }) {
 // for the time: all of it in 5 seconds, a third of it after 30. A full game of 5,000 is nearly impossible
 export const points = ({ hit, time }) => (hit ? Math.round(500 + 500 * Math.min(1, Math.exp((5 - time) / 25))) : 0);
 
+// Opens WhatsApp with a ready message. The player chooses whom to send it to
+const sendToFriends = (total) => {
+  const text = `${total ? `עשיתי ${total.toLocaleString()} נקודות בסימולטור הזדהות. נראה אתכם עוברים אותי` : 'תנסו את סימולטור הזדהות'}\n${location.origin}/`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+};
+
 export function createRound(card, { label, isGame, region, next, again, home }) {
   let results = [];
   let primary = null;
@@ -57,7 +63,7 @@ export function createRound(card, { label, isGame, region, next, again, home }) 
     show(`<h2>${isBest && best ? 'שיא חדש' : 'סיימתם משחק'}</h2>
       <div class="numbers"><div><b>${total.toLocaleString()}</b><span>נקודות</span></div><div><b>${hits} מתוך ${SIZE}</b><span>בתים מזוהים</span></div><div><b>${seconds(mean)}</b><span>זמן ממוצע</span></div></div>
       <table><tr><th>מטרה</th><th>תוצאה</th><th>זמן</th><th>נקודות</th></tr>${rows}</table><p class="hint">${note}</p><div class="scores"></div>`,
-    [['משחק נוסף', next], ['למסך הראשי', home]]);
+    [['משחק נוסף', next], ['שלחו לחברים', () => sendToFriends(total)], ['למסך הראשי', home]]);
     showScores(card.querySelector('.scores'), played, region());
   }
 

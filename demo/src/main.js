@@ -288,6 +288,8 @@ const ORBIT_CENTER_MAX_M = 300; // orbit centre: random point within this distan
 let scenario = 0;
 async function newScenario() {
   const mine = ++scenario; // two quick clicks: only the last one counts
+  state.startTime = null; // the clock waits for this one, also when the one before is on the screen
+  state.preparing = true;
   const t = state.target;
   // זווית השפלה = הזווית מתחת לאופק (90° = ישר למטה). המרחק נגזר ממנה ומהגובה
   // Areas we have not prepared yet are shown with the plain aerial photo
@@ -346,7 +348,7 @@ async function newScenario() {
   state.slew = null;
 
   state.northErr = (Math.random() < 0.5 ? -1 : 1) * Math.random() * 5; // north arrow error, 0-5 degrees
-  state.startTime = null; // השעון מתחיל רק כשהתמונה נטענה ונכנסנו מעמוד הפתיחה
+  state.preparing = false; // השעון מתחיל רק כשהתמונה נטענה ונכנסנו מעמוד הפתיחה
   start.restart();
   state.stopped = false;
   round.hide();
@@ -667,12 +669,12 @@ function step() {
   }
   else if (camera) camera.setView({ destination: state.platform, orientation: { heading: state.heading, pitch: state.pitch, roll: 0 } });
   if (camera) camera.frustum.fov = state.fov;
-  if (state.startTime === null) {
+  if (state.startTime === null && !state.preparing) {
     const progress = inWorld() ? world.progress() : 0;
     const loaded = inWorld() ? progress > 0.97 : scene.globe.show ? scene.globe.tilesLoaded : !!state.tileset?.tilesLoaded;
     if (start.update({ loaded, progress, engine: !inWorld() || world.started() }, now)) { state.startTime = now; coach.start(); }
     $('timer').textContent = inWorld() ? `טוען… ${Math.round(progress * 100)}%` : 'טוען…';
-  } else if (!state.stopped) {
+  } else if (!state.stopped && state.startTime !== null) {
     const s = Math.floor((now - state.startTime) / 1000);
     $('timer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   }

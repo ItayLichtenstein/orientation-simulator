@@ -13,6 +13,7 @@ import { isCovered, onOpen } from './dialogs.js';
 import { dailyArea, dailyFlights, dailyTargets, progress, randomFrom, today } from './daily.js';
 import { showScores } from './scores.js';
 import { setReportDetails } from './report.js';
+import { track } from './track.js';
 import { ESRI_PHOTO } from './esri.js';
 
 const Cesium = window.Cesium;
@@ -428,6 +429,9 @@ function declare() {
   coach.stop();
   $('actions').hidden = true;
   round.finish({ hit: onBuilding, distance: d, time: secs });
+  const g = state.game;
+  track('target', { hit: onBuilding, time: Math.round(secs * 10) / 10, distance: Math.round(d), area: state.areaIdx, mode: g?.mode ?? 'training', level: g?.level, day: g?.day, index: g ? round.count - 1 : undefined });
+  if (g && round.count === 5) track('done', { mode: g.mode, level: g.level, area: state.areaIdx, day: g.day, hits: round.results.filter((r) => r.hit).length, score: round.results.reduce((s, r) => s + points(r), 0) });
   showHitOnMap(Cesium.Math.toDegrees(hc.latitude), Cesium.Math.toDegrees(hc.longitude));
 
   // אחרי ההכרזה מראים איפה המטרה הייתה באמת
@@ -741,6 +745,7 @@ setInterval(() => {
   console.error('[camera]', problem, world.device());
   lastProblem = [problem, world.device(), world.why()].filter(Boolean).join(', ');
   $('whyPicture').textContent = lastProblem;
+  track('camera', { problem, why: world.why(), area: state.areaIdx, restart: restarts });
   if (restarts++ === 0) {
     setStatus('תמונת המצלמה נעצרה. מפעיל אותה מחדש…');
     setTimeout(() => setStatus(''), 6000);
@@ -894,6 +899,7 @@ fillSelect($('camSource'), CAM_SOURCES);
 fillSelect($('mapSource'), MAP_SOURCES);
 
 presetSel.addEventListener('change', () => {
+  track('area', { area: Number(presetSel.value) });
   if (presetSel.value === '') return;
   state.areaIdx = Number(presetSel.value);
   if ($('mapSource').value === 'area' && areaPhoto() !== mapPhoto) applyMapSource('area');
@@ -954,6 +960,7 @@ function setGame(mode) {
     });
   }
   state.game = game;
+  track('play', { mode: mode ?? 'training', level: game ? level : undefined, area: game?.area ?? start.area });
   look.standard = !!game;
   document.body.classList.toggle('game', !!game);
   document.body.classList.toggle('daily', mode === 'daily');

@@ -276,3 +276,9 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 #blocked .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 @media (max-width: 480px) { #start .pick { grid-template-columns: 1fr; justify-items: center; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } #start .track::after { animation-duration: 6s; } }
+#page h3 { margin: 18px 0 4px; font-size: 17px; }
+#page section + section { margin-top: 24px; padding-top: 6px; border-top: 1px solid var(--line); }
+#page nav.top { margin-top: 8px; padding-top: 0; border-top: 0; }
+#phoneOffer { width: min(460px, calc(100vw - 24px)); padding: 22px 24px; }
+#phoneOffer .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+#phoneOffer .actions button { display: inline-flex; align-items: center; gap: 8px; }

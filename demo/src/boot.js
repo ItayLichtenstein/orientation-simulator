@@ -1,6 +1,7 @@
 // First code on the page: checks that the simulator can run here, and only then downloads it.
 // Whatever goes wrong on the way gets a clear screen instead of an empty one.
 import './style.css';
+import { track, setGpu, trackError } from './track.js';
 import { setupDialogs } from './dialogs.js';
 import { setupReport } from './report.js';
 
@@ -16,6 +17,7 @@ const qs = new URLSearchParams(location.search);
 if (import.meta.env.DEV || qs.has('dev')) document.body.classList.add('dev');
 
 function block(title, text, ...actions) {
+  track('blocked', { why: block.why ?? 'other', title });
   $('start').hidden = true;
   $('blocked').hidden = false;
   document.querySelector('#blocked h1').textContent = title;
@@ -61,6 +63,7 @@ async function run() {
   if (qs.has('report')) document.getElementById('report').showModal();
   const small = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 700;
   if (small && !qs.has('play')) {
+    block.why = 'phone';
     const url = location.origin;
     block('צריך מחשב בשביל זה', 'הסימולטור מציג מפה ומצלמה זו לצד זו, ולכן הוא עובד במחשב. שלחו לעצמכם את הקישור ופתחו אותו שם. הטלפון יוכל לשמש כסטיק.',
       ['שליחת הקישור למחשב', async (button) => {
@@ -73,12 +76,15 @@ async function run() {
   const test = document.createElement('canvas').getContext('webgl2');
   const enough = test && test.getParameter(test.MAX_DRAW_BUFFERS) >= 6 && test.getExtension('EXT_color_buffer_float'); // what the engine draws with
   const card = test?.getParameter(test.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? test.RENDERER) ?? '';
+  setGpu(card);
   test?.getExtension('WEBGL_lose_context')?.loseContext(); // give it back at once, the browser has only a few
   if (!enough) {
+    block.why = 'no-3d';
     block('הדפדפן לא מצליח להציג תלת־ממד', 'סגרו את הדפדפן לגמרי ופתחו אותו מחדש. אם זה לא עוזר, ודאו שהוא מעודכן ושהאצת החומרה פעילה בהגדרות שלו.', reload, report);
     return;
   }
   if (/swiftshader|llvmpipe|software|basic render/i.test(card) && !qs.has('slow')) {
+    block.why = 'no-gpu';
     block('כרטיס המסך לא בשימוש', 'הדפדפן מצייר עכשיו בלי כרטיס המסך, ולכן הסימולטור יהיה איטי מאוד. בהגדרות הדפדפן חפשו "האצת חומרה", הפעילו אותה ופתחו את הדפדפן מחדש.',
       reload, ['להמשיך בכל זאת', () => { location.search = '?slow'; }], report);
     return;
@@ -89,6 +95,8 @@ async function run() {
     await import('./main.js');
   } catch (error) {
     console.error(error);
+    trackError(`load: ${error?.message ?? error}`);
+    block.why = navigator.onLine ? 'load' : 'offline';
     if (navigator.onLine) block('הסימולטור לא נטען', 'משהו השתבש בדרך. בדרך כלל ניסיון נוסף פותר את זה.', reload, report);
     else block('אין חיבור לאינטרנט', 'התחברו לרשת ונסו שוב.', reload);
   }

@@ -7,8 +7,8 @@ export const onOpen = (id, action) => opened.set(id, action);
 // The game keys rest while a window covers the page
 export const isCovered = () => !!document.querySelector('dialog:modal');
 
-// The text pages (terms.html and the others) inside a window, without leaving the simulator
-async function openPage(href) {
+// The text page (info.html) inside a window, at the part the link asks for (#privacy), without leaving the simulator
+async function openPage(href, part) {
   const dialog = $('page');
   const article = dialog.querySelector('article');
   article.textContent = 'טוען…';
@@ -20,6 +20,7 @@ async function openPage(href) {
     main.querySelector('a[href="/"]')?.remove();
     article.replaceChildren(...main.childNodes);
     dialog.scrollTop = 0;
+    if (part) article.querySelector(`[id="${CSS.escape(part)}"]`)?.scrollIntoView();
   } catch {
     article.textContent = 'הדף לא נטען. בדקו את החיבור ונסו שוב.';
   }
@@ -36,7 +37,8 @@ export function setupDialogs() {
     const link = e.target.closest('a[href]');
     if (link && !link.target && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
       const url = new URL(link.href);
-      if (url.origin === location.origin && url.pathname.endsWith('.html')) { e.preventDefault(); openPage(url.pathname); return; }
+      if (url.origin === location.origin && url.pathname === location.pathname && url.hash && $('page').open) { e.preventDefault(); $('page').querySelector(`[id="${CSS.escape(url.hash.slice(1))}"]`)?.scrollIntoView(); return; }
+      if (url.origin === location.origin && url.pathname.endsWith('.html')) { e.preventDefault(); openPage(url.pathname, url.hash.slice(1)); return; }
       if (url.origin === location.origin && url.searchParams.has('report')) { e.preventDefault(); $('page').close(); $('report').showModal(); return; }
       if (url.origin !== location.origin) { link.target = '_blank'; link.rel = 'noopener'; }
     }

@@ -1,9 +1,11 @@
-// Saves a message from the "write to us" form
+// Saves a message from the "write to us" form, and sends the owner a mail about it (server/alert.js)
+import { alert } from '../../server/alert.js';
+
 const MAX_PER_DAY = 200; // far above real use; stops someone from filling the database
 const KINDS = ['bug', 'idea', 'access', 'other'];
 const cut = (value, length) => String(value ?? '').slice(0, length);
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   if (Number(request.headers.get('content-length')) > 10000) return new Response(null, { status: 413 });
   const raw = await request.text();
   if (raw.length > 10000) return new Response(null, { status: 413 });
@@ -20,5 +22,8 @@ export async function onRequestPost({ request, env }) {
     env.DB.prepare('INSERT INTO reports (kind, text, email, area, browser, screen) VALUES (?, ?, ?, ?, ?, ?)').bind(
       KINDS.includes(body.kind) ? body.kind : 'other', text, cut(body.email, 200), cut(info.area, 100), cut(info.browser, 600), cut(info.screen, 40)),
   ]);
+  const KIND_NAMES = { bug: 'דיווח על תקלה', idea: 'רעיון', access: 'נגישות', other: 'פנייה' };
+  const kind = KINDS.includes(body.kind) ? body.kind : 'other';
+  waitUntil(alert(env, request, `r:${Date.now()}`, `${KIND_NAMES[kind]} מהאתר`, [text, '', body.email && `מייל: ${cut(body.email, 200)}`, `אזור: ${cut(info.area, 100)}`, `דפדפן: ${cut(info.browser, 600)}`, `מסך: ${cut(info.screen, 40)}`]));
   return Response.json({ ok: true });
 }

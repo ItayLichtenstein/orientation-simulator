@@ -1,0 +1,9 @@
+# The four text pages became one (info.html)
+/terms.html /info.html#terms 301
+/terms /info.html#terms 301
+/privacy.html /info.html#privacy 301
+/privacy /info.html#privacy 301
+/accessibility.html /info.html#accessibility 301
+/accessibility /info.html#accessibility 301
+/credits.html /info.html#credits 301
+/credits /info.html#credits 301

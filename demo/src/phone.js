@@ -2,6 +2,7 @@
 // networks allow it, and through our server when they do not (relay, in link.js)
 import qrcode from 'qrcode-generator';
 import { onOpen } from './dialogs.js';
+import { track } from './track.js';
 import { ICE, describe, relay } from './link.js';
 
 const ASK_EVERY_MS = 1500;
@@ -56,6 +57,7 @@ export function createPhone(dialog, { declare, pointTo }) {
         qr.hidden = true;
         off.hidden = false;
         document.body.classList.add('phoneOn');
+        track('phone');
         say('הטלפון מחובר');
         setTimeout(() => { if (isOn()) dialog.close(); }, 1200);
       };

@@ -1,6 +1,7 @@
 // The start page. The chosen area loads behind it from the first moment, so choosing costs no waiting. If the player is
 // faster than the loading, the same page becomes a loading page and opens by itself. It also covers a later area change.
 
+import { track } from './track.js';
 const STORE = 'simulator-start';
 // What the player chooses from, and where its name stands on the outline map (index.html, 290x300)
 const REGIONS = [
@@ -13,6 +14,28 @@ const PLACES = [['', 'כל הרצועה'], ['עזה', "עזה וג'באליה"],
 const LATER_LOADING_MS = 500; // a new scenario in a loaded area is ready sooner than this, and shows nothing
 const GIVE_UP_MS = 45000; // offer a way in when something never arrives
 
+let readyOnce = false;
+
+// The first time someone starts, and the phone is not connected yet: offer it before the clock runs. Only once
+const OFFERED = 'simulator-phone-offered';
+function offerPhone() {
+  if (document.body.classList.contains('phoneOn') || matchMedia('(pointer: coarse)').matches) return false;
+  try { if (localStorage.getItem(OFFERED)) return false; localStorage.setItem(OFFERED, '1'); } catch { return false; }
+  return true;
+}
+function askPhone(go) {
+  const offer = document.getElementById('phoneOffer');
+  const phone = document.getElementById('phone');
+  let chose = '';
+  for (const b of offer.querySelectorAll('button[value]')) b.onclick = () => { chose = b.value; offer.close(); };
+  offer.addEventListener('close', () => {
+    track('phoneOffer', { chose: chose || 'closed' });
+    if (chose !== 'phone') { go(); return; }
+    phone.addEventListener('close', go, { once: true }); // connected (it closes by itself) or given up
+    document.querySelector('[data-dialog="phone"]').click();
+  }, { once: true });
+  offer.showModal();
+}
 export function createStart(root, { areas, preset, startMode, look, play, onPlay, daily }) {
   const $ = (selector) => root.querySelector(selector);
   let view = play ? 'game' : 'choose'; // choose -> loading -> game
@@ -117,10 +140,13 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     button.addEventListener('click', () => {
       save();
       if (button.dataset.play === 'daily' && daily.over(level)) return; // it shows the table instead
-      view = 'loading';
-      since = performance.now();
-      draw();
-      onPlay(button.dataset.play);
+      const go = () => {
+        view = 'loading';
+        since = performance.now();
+        draw();
+        onPlay(button.dataset.play);
+      };
+      if (offerPhone()) askPhone(go); else go();
     });
   }
   $('.done').addEventListener('click', () => $('#setup').close());
@@ -147,6 +173,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
       $('.loading').setAttribute('aria-valuenow', percent);
       $('#startStep').textContent = loaded ? 'האזור מוכן' : engine ? `טוען את ${preset.selectedOptions[0]?.textContent ?? 'האזור'}…` : 'מפעיל את התלת־ממד…';
       if (view === 'choose') return false;
+      if (loaded && !readyOnce) { readyOnce = true; track('ready', { seconds: Math.round(performance.now() / 100) / 10, area }); }
       if (loaded || force) {
         view = 'game';
         force = false;
@@ -154,7 +181,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
         return true;
       }
       if (view === 'game' && now - since > LATER_LOADING_MS) { view = 'loading'; since = now; draw(); }
-      if (view === 'loading' && now - since > GIVE_UP_MS) slow.hidden = false;
+      if (view === 'loading' && now - since > GIVE_UP_MS && slow.hidden) { slow.hidden = false; track('slow', { area }); }
       return false;
     },
     // A new scenario begins: the waiting starts over

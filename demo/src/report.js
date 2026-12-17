@@ -1,5 +1,6 @@
 // "Write to us": a short form that is saved by functions/api/report.js
 import { onOpen } from './dialogs.js';
+import { track } from './track.js';
 
 let details = () => ''; // what the simulator knows about the graphics card
 export const setReportDetails = (read) => { details = read; };
@@ -29,6 +30,7 @@ export function setupReport() {
         body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), info }),
       });
       if (!response.ok) throw new Error(response.status);
+      track('report', { kind: new FormData(form).get('kind') });
       form.reset();
       form.hidden = true;
       sent.hidden = false;

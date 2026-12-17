@@ -11,3 +11,7 @@ ul { padding-inline-start: 22px; }
 li { margin: 6px 0; }
 .date { color: var(--muted); }
 nav { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line); }
+h3 { margin: 22px 0 4px; font-size: 18px; }
+section { padding-top: 12px; scroll-margin-top: 12px; }
+section + section { margin-top: 28px; border-top: 1px solid var(--line); }
+nav.top { margin-top: 12px; padding-top: 0; border-top: 0; }

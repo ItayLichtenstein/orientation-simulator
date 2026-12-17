@@ -1,3 +1,4 @@
+import { netOf } from '../../server/net.js';
 // The tables. One row for every browser in each: its best game of the week, or its only try at the challenge of the day.
 // Two levels, a table for each. No accounts, only a nickname
 const TOP = 10;
@@ -5,6 +6,9 @@ const REGIONS = ['tlv', 'beirut', 'south', 'gaza'];
 const MAX_PLAYERS = 20000; // a week; stops someone from filling the database
 const BAD = /זונ|שרמוט|כוס ?א|מניאק|זין|נאצ|היטלר|מוות ל|fuck|shit|bitch|nazi|hitler|porn|http|www|\.com/i;
 const bad = (status) => new Response(null, { status });
+// What looks like cheating or a bad name is noted for the admin page (session '-' = from the server)
+const note = async (env, request, why, body) => env.DB.prepare("INSERT INTO events (session, kind, data) VALUES ('-', 'abuse', ?)")
+  .bind(JSON.stringify({ why, player: String(body?.player ?? '').slice(0, 40), name: String(body?.name ?? '').slice(0, 40), net: await netOf(request) })).run().catch(() => {});
 
 // The same as in src/round.js. The server counts again, so a made up total is not accepted
 const points = ({ hit, time }) => (hit ? Math.round(500 + 500 * Math.min(1, Math.exp((5 - time) / 25))) : 0);
@@ -32,7 +36,7 @@ export async function onRequestPost({ request, env }) {
   try { body = JSON.parse(raw); } catch { return bad(400); }
   if (!isPlayer(body?.player)) return bad(400);
   const name = cleanName(body.name);
-  if (name.length < 2 || BAD.test(name)) return bad(422);
+  if (name.length < 2 || BAD.test(name)) { if (BAD.test(name)) await note(env, request, 'שם פוגעני', body); return bad(422); }
   const board = boardOf(body);
   if (!boards().includes(board)) return bad(400);
   // Without results: only the table, and a new name for the rows that are already there
@@ -44,13 +48,13 @@ export async function onRequestPost({ request, env }) {
   const results = body.results;
   if (!Array.isArray(results) || results.length !== 5 || !REGIONS.includes(body.region)) return bad(400);
   // Nobody finds a house in a second and a half
-  if (results.some((r) => typeof r?.hit !== 'boolean' || !(r.time >= (r.hit ? 1.5 : 0) && r.time < 3600))) return bad(400);
+  if (results.some((r) => typeof r?.hit !== 'boolean' || !(r.time >= (r.hit ? 1.5 : 0) && r.time < 3600))) { await note(env, request, 'תוצאה בלתי אפשרית', body); return bad(400); }
   const score = results.reduce((sum, r) => sum + points(r), 0);
   const hits = results.filter((r) => r.hit).length;
   const seconds = results.reduce((sum, r) => sum + r.time, 0) / 5;
   if (score) {
     const { n } = await env.DB.prepare('SELECT count(*) AS n FROM scores WHERE week = ?').bind(board).first();
-    if (n >= MAX_PLAYERS) return bad(429);
+    if (n >= MAX_PLAYERS) { await note(env, request, 'הצפה של הטבלה', body); return bad(429); }
     await env.DB.batch([
       env.DB.prepare("DELETE FROM scores WHERE created < datetime('now', '-60 days')"),
       env.DB.prepare(`INSERT INTO scores (week, player, name, score, hits, seconds, region) VALUES (?, ?, ?, ?, ?, ?, ?)

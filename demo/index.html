@@ -104,10 +104,7 @@
         <button class="force">כניסה בלי לחכות</button>
       </div>
       <footer class="links">
-        <a href="/terms.html">תנאי שימוש</a>
-        <a href="/privacy.html">פרטיות</a>
-        <a href="/accessibility.html">נגישות</a>
-        <a href="/credits.html">קרדיטים</a>
+        <a href="/info.html">תנאים, פרטיות ונגישות</a>
         <button class="link" data-dialog="report">דיווח על תקלה</button>
       </footer>
     </div>
@@ -120,9 +117,7 @@
       <p></p>
       <div class="actions"></div>
       <footer class="links">
-        <a href="/terms.html">תנאי שימוש</a>
-        <a href="/privacy.html">פרטיות</a>
-        <a href="/accessibility.html">נגישות</a>
+        <a href="/info.html">תנאים, פרטיות ונגישות</a>
       </footer>
     </div>
   </div>
@@ -334,7 +329,7 @@
         <input name="email" type="email" maxlength="200" dir="ltr" autocomplete="email" />
       </label>
       <label class="trap" aria-hidden="true">אתר<input name="site" tabindex="-1" autocomplete="off" /></label>
-      <p class="hint">יישלחו גם האזור שתרגלתם, סוג הדפדפן, כרטיס המסך וגודל המסך. <a href="/privacy.html" target="_blank">מדיניות הפרטיות</a></p>
+      <p class="hint">יישלחו גם האזור שתרגלתם, סוג הדפדפן, כרטיס המסך וגודל המסך. <a href="/info.html#privacy" target="_blank">מדיניות הפרטיות</a></p>
       <p class="formError" role="alert" hidden></p>
       <button class="primary">שליחה</button>
     </form>
@@ -357,6 +352,16 @@
     <div class="buttons"><button id="retryPicture" class="primary">ניסיון נוסף</button><button data-dialog="report">דיווח על התקלה</button></div>
   </dialog>
 
+  <!-- Before the first start: an offer to connect the phone, before the clock runs (src/start.js) -->
+  <dialog id="phoneOffer" aria-labelledby="phoneOfferTitle">
+    <header><h2 id="phoneOfferTitle">לשחק עם הטלפון כסטיק?</h2></header>
+    <p>מטים את הטלפון, והמצלמה זזה איתו. החיבור לוקח חצי דקה, ועדיף לעשות אותו עכשיו, לפני שהשעון מתחיל.</p>
+    <div class="actions">
+      <button class="primary" value="phone"><svg class="icon"><use href="#i-phone"/></svg>חיבור הטלפון</button>
+      <button value="skip">להתחיל בלי טלפון</button>
+    </div>
+    <p class="hint">אפשר לחבר טלפון גם אחר כך, מהכפתור למעלה.</p>
+  </dialog>
   <dialog id="phone" aria-labelledby="phoneTitle">
     <header><h2 id="phoneTitle">חיבור טלפון כסטיק</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
     <p class="hint heldText">השעון והמטוס עצורים עד שתסגרו את החלון.</p>

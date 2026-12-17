@@ -1,4 +1,5 @@
 // The card after every target. A game is five targets with points, a summary and the best game in this browser.
+import { track } from './track.js';
 // Training goes on without an end and without points
 
 import { LEVELS, showScores } from './scores.js';
@@ -21,6 +22,7 @@ export const points = ({ hit, time }) => (hit ? Math.round(500 + 500 * Math.min(
 
 // Opens WhatsApp with a ready message. The player chooses whom to send it to
 export const sendToFriends = (total, { mode, level }) => {
+  track('share', { mode, level, score: total });
   const where = `${mode === 'daily' ? 'באתגר היומי של סימולטור הזדהות' : 'בסימולטור הזדהות'}${level === 'pro' ? ', ברמה המקצועית' : ''}`;
   const text = `${total ? `עשיתי ${total.toLocaleString()} נקודות ${where}. נראה אתכם עוברים אותי` : 'תנסו את סימולטור הזדהות'}\n${location.origin}/`;
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
@@ -79,6 +81,7 @@ export function createRound(card, { label, game, next, again, home }) {
     get action() { return primary?.[0] ?? null; },
     press() { if (primary && performance.now() - shownAt > WAIT_MS) primary[1](); },
     get count() { return results.length; },
+    get results() { return results; },
     reset(from = []) { results = [...from]; hide(); counter(); },
     hide() { hide(); counter(); },
     finish(result) {

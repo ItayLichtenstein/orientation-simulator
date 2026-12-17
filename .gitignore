@@ -23,3 +23,6 @@ build/
 /experiments/streets-gl/heights-measured.json
 /experiments/streets-gl/variants/
 experiments/lab-*
+
+# Local secrets of the functions
+.dev.vars

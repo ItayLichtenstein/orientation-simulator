@@ -4,5 +4,5 @@ import serveWorld from './tools/serve-world.js';
 export default defineConfig({
   plugins: [serveWorld()],
   server: { port: 5173, strictPort: true, allowedHosts: ['.trycloudflare.com'], watch: { ignored: ['**/experiments/**'] } },
-  build: { target: 'esnext', rollupOptions: { input: ['index', 'stick', 'terms', 'privacy', 'accessibility', 'credits', '404'].map((f) => `${f}.html`) } },
+  build: { target: 'esnext', rollupOptions: { input: ['index', 'stick', 'info', 'admin', '404'].map((f) => `${f}.html`) } },
 });

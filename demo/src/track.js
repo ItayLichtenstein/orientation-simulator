@@ -22,7 +22,7 @@ function flush() {
 }
 export function track(kind, data) {
   queue.push(data === undefined ? { kind } : { kind, data });
-  if (queue.length >= 20) flush();
+  if (queue.length >= 40) flush(); // each batch is one row in the database (functions/api/t.js), so they go seldom
 }
 
 // Where the player came from: a campaign tag, another site, or nothing (typed or a saved link)
@@ -44,7 +44,7 @@ setTimeout(() => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { seconds = active(); shownAt = null; flush(); } else shownAt = performance.now();
 });
-setInterval(() => { if (shownAt !== null) flush(); }, 120000); // the time on the site keeps counting during a long visit
+setInterval(() => { if (shownAt !== null && queue.length) flush(); }, 300000); // the time on the site keeps counting during a long visit
 
 // Errors in the code, once each per visit. Not from browser add-ons
 const seen = new Set();

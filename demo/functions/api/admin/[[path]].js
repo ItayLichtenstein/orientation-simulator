@@ -38,13 +38,12 @@ async function stats(db, days) {
     all(db, "SELECT week AS board, player, name, score, hits, round(seconds, 1) AS seconds, created FROM scores WHERE created > datetime('now', '-8 days') ORDER BY score DESC LIMIT 100"),
     all(db, 'SELECT id, created, kind, text, email, area, browser, screen FROM reports ORDER BY id DESC LIMIT 50'),
     all(db, `SELECT v.session, v.first, v.seconds, v.back, v.source, v.country, v.browser, v.os, v.device,
-      (SELECT count(*) FROM events e WHERE e.session = v.session) AS events,
-      (SELECT count(*) FROM events e WHERE e.session = v.session AND e.kind IN ('error', 'camera', 'blocked')) AS problems
+      v.n AS events, v.problems
       FROM visits v ORDER BY v.first DESC LIMIT 100`),
     // The photo comes without our key (src/esri.js); only visits that had to move to the key count in the quota
     db.prepare(`SELECT count(*) AS n FROM events WHERE kind IN ('ready', 'area') AND created > ? AND session IN
       (SELECT session FROM events WHERE kind = 'error' AND json_extract(data, '$.source') = 'esri.js')`).bind(billing.toISOString().slice(0, 10)).first(),
-    db.prepare('SELECT (SELECT count(*) FROM visits) AS visits, (SELECT count(*) FROM events) AS events, (SELECT count(*) FROM scores) AS scores, (SELECT count(*) FROM reports) AS reports').first(),
+    db.prepare('SELECT (SELECT count(*) FROM visits) AS visits, (SELECT coalesce(sum(n), 0) FROM visits) AS events, (SELECT count(*) FROM scores) AS scores, (SELECT count(*) FROM reports) AS reports').first(),
     all(db, `SELECT CASE kind WHEN 'phone' THEN 'connected' ELSE json_extract(data, '$.chose') END AS what, count(*) AS n
       FROM events WHERE kind IN ('phone', 'phoneOffer') AND created > datetime('now', ?) GROUP BY 1`, since),
   ]);
@@ -69,7 +68,8 @@ export async function onRequest({ request, env, params, waitUntil }) {
   if (request.method === 'GET' && what === 'stats') return json(await stats(db, Math.min(90, Math.max(1, Number(url.searchParams.get('days')) || 30))));
   if (request.method === 'GET' && what === 'session') {
     const id = url.searchParams.get('id') ?? '';
-    return json({ visit: await db.prepare('SELECT * FROM visits WHERE session = ?').bind(id).first(), events: await all(db, 'SELECT created, kind, data FROM events WHERE session = ? ORDER BY id', id) });
+    return json({ visit: await db.prepare('SELECT * FROM visits WHERE session = ?').bind(id).first(), events: await all(db, `SELECT created, kind, data FROM events WHERE session = ?1 AND created >= (SELECT first FROM visits WHERE session = ?1)
+      AND created <= (SELECT datetime(last, '+1 minute') FROM visits WHERE session = ?1) ORDER BY id`, id) });
   }
   if (request.method === 'POST' && what === 'delete-score') {
     const { board, player } = await request.json();

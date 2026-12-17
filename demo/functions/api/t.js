@@ -38,16 +38,19 @@ export async function onRequestPost({ request, env, waitUntil }) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(session, visitor, d.returning ? 1 : 0, cut(d.source, 80), cut(request.cf?.country, 4),
       browser, os, kind, cut(d.screen, 30), cut(d.gpu, 120), await netOf(request)));
   }
-  const known = visit || (await db.prepare('SELECT 1 FROM visits WHERE session = ?').bind(session).first());
+  const known = visit ? { n: 0 } : await db.prepare('SELECT n FROM visits WHERE session = ?').bind(session).first();
   if (!known) return new Response(null, { status: 204 }); // events without a visit are not kept
-  const { n } = await db.prepare('SELECT count(*) AS n FROM events WHERE session = ?').bind(session).first();
-  const room = Math.max(0, MAX_PER_SESSION - n);
-  for (const e of events.slice(0, room)) {
-    statements.push(db.prepare('INSERT INTO events (session, kind, data) VALUES (?, ?, ?)').bind(session, e.kind, e.data == null ? null : cut(JSON.stringify(e.data), 2000)));
-  }
-  statements.push(db.prepare("UPDATE visits SET last = datetime('now'), seconds = max(seconds, ?) WHERE session = ?").bind(seconds, session));
+  // All the events of this batch in one row (migrations/0004_batches.sql): the free quota counts rows written
+  const items = events.slice(0, Math.max(0, MAX_PER_SESSION - known.n)).map((e) => {
+    const data = e.data == null ? null : JSON.stringify(e.data);
+    return { kind: e.kind, data: data == null ? null : data.length > 2000 ? { cut: data.length } : e.data };
+  });
+  const problems = items.filter((e) => ['error', 'camera', 'blocked'].includes(e.kind)).length;
+  if (items.length) statements.push(db.prepare('INSERT INTO batches (session, items) VALUES (?, ?)').bind(session, JSON.stringify(items)));
+  statements.push(db.prepare("UPDATE visits SET last = datetime('now'), seconds = max(seconds, ?), n = n + ?, problems = problems + ? WHERE session = ?")
+    .bind(seconds, items.length, problems, session));
   if (Math.random() < 0.01) {
-    statements.push(db.prepare("DELETE FROM events WHERE created < datetime('now', '-90 days')"));
+    statements.push(db.prepare("DELETE FROM batches WHERE created < datetime('now', '-90 days')"));
     statements.push(db.prepare("DELETE FROM visits WHERE last < datetime('now', '-90 days')"));
     statements.push(db.prepare("DELETE FROM mails WHERE sent < datetime('now', '-7 days')"));
   }
@@ -57,7 +60,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const where = visit ? null : await db.prepare('SELECT browser, os, device, gpu, country FROM visits WHERE session = ?').bind(session).first();
   const who = (w) => w && `${w.browser} ב־${w.os}, ${w.device}, ${w.country ?? ''}${w.gpu ? `, כרטיס מסך: ${w.gpu}` : ''}`;
   const machine = who(where) ?? who({ ...device(request.headers.get('User-Agent') ?? ''), country: request.cf?.country, gpu: visit?.data?.gpu });
-  for (const e of events.slice(0, room)) {
+  for (const e of items) {
     const d = e.data ?? {};
     if (e.kind === 'error') waitUntil(alert(env, request, `e:${cut(d.message, 200)}:${cut(d.source, 80)}`, 'שגיאה באתר', [`שגיאה: ${cut(d.message, 300)}`, d.source && `איפה: ${cut(d.source, 200)}`, d.stack && `\n${cut(d.stack, 1200)}`, `\nמחשב: ${machine}`]));
     if (e.kind === 'camera') waitUntil(alert(env, request, `c:${cut(d.problem, 40)}`, 'תמונת המצלמה נפלה', [`מה קרה: ${cut(d.problem, 100)}`, d.why && `סיבה: ${cut(d.why, 300)}`, `אזור: ${cut(d.area, 80) ?? ''}`, `מחשב: ${machine}`]));

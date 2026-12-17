@@ -7,8 +7,8 @@ const MAX_PLAYERS = 20000; // a week; stops someone from filling the database
 const BAD = /זונ|שרמוט|כוס ?א|מניאק|זין|נאצ|היטלר|מוות ל|fuck|shit|bitch|nazi|hitler|porn|http|www|\.com/i;
 const bad = (status) => new Response(null, { status });
 // What looks like cheating or a bad name is noted for the admin page (session '-' = from the server)
-const note = async (env, request, why, body) => env.DB.prepare("INSERT INTO events (session, kind, data) VALUES ('-', 'abuse', ?)")
-  .bind(JSON.stringify({ why, player: String(body?.player ?? '').slice(0, 40), name: String(body?.name ?? '').slice(0, 40), net: await netOf(request) })).run().catch(() => {});
+const note = async (env, request, why, body) => env.DB.prepare("INSERT INTO batches (session, items) VALUES ('-', ?)")
+  .bind(JSON.stringify([{ kind: 'abuse', data: { why, player: String(body?.player ?? '').slice(0, 40), name: String(body?.name ?? '').slice(0, 40), net: await netOf(request) } }])).run().catch(() => {});
 
 // The same as in src/round.js. The server counts again, so a made up total is not accepted
 const points = ({ hit, time }) => (hit ? Math.round(500 + 500 * Math.min(1, Math.exp((5 - time) / 25))) : 0);

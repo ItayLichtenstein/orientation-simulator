@@ -200,7 +200,7 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 .demo { padding: 6px 10px; border-radius: 12px; background: #fff; }
 .demo svg { display: block; width: 100%; height: auto; max-height: 210px; }
 /* The phone leans right and left, and the picture follows it */
-.tilting { transform-origin: 140px 200px; animation: tilting 5s ease-in-out infinite; }
+.tilting { transform-origin: 70px 190px; animation: tilting 5s ease-in-out infinite; }
 .ground { animation: ground 5s ease-in-out infinite; }
 @keyframes tilting { 0%, 45%, 55%, 100% { transform: none; } 12%, 30% { transform: rotate(13deg); } 67%, 85% { transform: rotate(-13deg); } }
 @keyframes ground { 0%, 5% { transform: none; } 30%, 55% { transform: translateX(-60px); } 85%, 100% { transform: none; } }

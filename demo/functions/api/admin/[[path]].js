@@ -1,5 +1,6 @@
 // The data of the admin page (admin.html). Only for the owner (server/access.js)
 import { isOwner } from '../../../server/access.js';
+import { alert } from '../../../server/alert.js';
 
 const ESRI_TILES_PER_OPENING = 770; // measured: one area opened with its photo
 const ESRI_FREE = 2000000; // a month, from the 16th
@@ -40,7 +41,9 @@ async function stats(db, days) {
       (SELECT count(*) FROM events e WHERE e.session = v.session) AS events,
       (SELECT count(*) FROM events e WHERE e.session = v.session AND e.kind IN ('error', 'camera', 'blocked')) AS problems
       FROM visits v ORDER BY v.first DESC LIMIT 100`),
-    db.prepare("SELECT count(*) AS n FROM events WHERE kind IN ('ready', 'area') AND created > ?").bind(billing.toISOString().slice(0, 10)).first(),
+    // The photo comes without our key (src/esri.js); only visits that had to move to the key count in the quota
+    db.prepare(`SELECT count(*) AS n FROM events WHERE kind IN ('ready', 'area') AND created > ? AND session IN
+      (SELECT session FROM events WHERE kind = 'error' AND json_extract(data, '$.source') = 'esri.js')`).bind(billing.toISOString().slice(0, 10)).first(),
     db.prepare('SELECT (SELECT count(*) FROM visits) AS visits, (SELECT count(*) FROM events) AS events, (SELECT count(*) FROM scores) AS scores, (SELECT count(*) FROM reports) AS reports').first(),
     all(db, `SELECT CASE kind WHEN 'phone' THEN 'connected' ELSE json_extract(data, '$.chose') END AS what, count(*) AS n
       FROM events WHERE kind IN ('phone', 'phoneOffer') AND created > datetime('now', ?) GROUP BY 1`, since),
@@ -49,8 +52,15 @@ async function stats(db, days) {
   return { days, totals, byDay, sources, countries, browsers, systems, devices, gpus, funnel, modes, areas, daily, errors, cameras, blocked, slow, abuse, busy, scores, reports, recent, esri, sizes, phones };
 }
 
-export async function onRequest({ request, env, params }) {
-  if (!(await isOwner(request, env))) return new Response('סגור', { status: 403 });
+export async function onRequest({ request, env, params, waitUntil }) {
+  if (!(await isOwner(request, env))) {
+    // A wrong password: a pause, so that guessing takes years, and a mail to the owner once a day
+    if (request.headers.get('Authorization')) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      waitUntil(alert(env, request, 'admin-password', 'ניסיון כניסה לעמוד הניהול עם סיסמה שגויה', [`רשת: ${request.cf?.country ?? ''}`]));
+    }
+    return new Response('סגור', { status: 401, headers: { 'WWW-Authenticate': 'Basic realm="admin", charset="UTF-8"' } });
+  }
   // A change needs a header that another site cannot add, so a page elsewhere cannot use the owner's open session
   if (request.method !== 'GET' && request.headers.get('X-Admin') !== '1') return new Response(null, { status: 403 });
   const what = (params.path ?? []).join('/');

@@ -74,7 +74,7 @@ function draw(s) {
   <section id="costs"><h2>מכסות</h2>
     <h3>תצלומי Esri, הערכה מ־${s.esri.since}</h3>
     <div class="meter"><i style="width:${Math.min(100, (100 * s.esri.tiles) / s.esri.free)}%"></i></div>
-    <p>${num(s.esri.openings)} פתיחות של אזור אצל שחקנים, בערך ${num(s.esri.tiles)} אריחים מתוך ${num(s.esri.free)} (${pct(s.esri.tiles, s.esri.free)}). בלי הבדיקות שלנו. המספר המדויק בלוח של Esri.</p>
+    <p>התצלום נטען בלי המפתח שלנו. נספרות רק פתיחות אצל שחקנים שבהם Esri חסמו את זה והאתר עבר למפתח: ${num(s.esri.openings)}, בערך ${num(s.esri.tiles)} אריחים מתוך ${num(s.esri.free)} (${pct(s.esri.tiles, s.esri.free)}). בלי הבדיקות שלנו. המספר המדויק בלוח של Esri.</p>
     <h3>מסד הנתונים</h3><p>${num(s.sizes.visits)} ביקורים, ${num(s.sizes.events)} פעולות, ${num(s.sizes.scores)} שורות בטבלאות, ${num(s.sizes.reports)} פניות. הביקורים נמחקים אחרי 90 יום.</p>
   </section>`;
 }

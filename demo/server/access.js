@@ -5,8 +5,22 @@
 let keys = null;
 const decode = (part) => Uint8Array.from(atob(part.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
+// Or, without Cloudflare Access: a password (ADMIN_PASSWORD, a secret of the Cloudflare project that only the owner typed).
+// The browser asks for it in its own window; any user name goes
+const digest = async (text) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+async function rightPassword(request, env) {
+  const password = env.ADMIN_PASSWORD ?? '';
+  const auth = request.headers.get('Authorization') ?? '';
+  if (password.length < 12 || !auth.startsWith('Basic ')) return false;
+  let given = '';
+  try { given = new TextDecoder().decode(Uint8Array.from(atob(auth.slice(6)), (c) => c.charCodeAt(0))).replace(/^[^:]*:/, ''); } catch { return false; }
+  const [a, b] = await Promise.all([digest(given), digest(password)]);
+  return a.every((x, i) => x === b[i]); // the same time for any wrong password
+}
+
 export async function isOwner(request, env) {
   if (env.ADMIN_LOCAL === '1' && new URL(request.url).hostname === 'localhost') return true;
+  if (await rightPassword(request, env)) return true;
   if (!env.ACCESS_TEAM || !env.ACCESS_AUD) return false;
   const token = request.headers.get('Cf-Access-Jwt-Assertion');
   if (!token) return false;

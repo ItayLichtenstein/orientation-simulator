@@ -66,7 +66,7 @@ const state = {
 
 const look = createLook($('look'), document.querySelectorAll('[data-sensor]'), $('polarity'));
 const qs = new URLSearchParams(location.search);
-const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onPlay: (mode) => { world.startPhoto(); setGame(mode === 'training' ? null : mode); }, daily: { label: dailyLabel, over: showToday } });
+const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onPlay: (mode) => { world.startPhoto(); setGame(mode === 'training' ? null : mode); }, daily: { status: dailyStatus, over: showToday } });
 const setStatus = (msg) => { $('status').textContent = msg || ''; };
 const coach = createCoach($('coach'));
 const round = createRound($('result'), { label: $('roundNow'), game: () => state.game, next: () => nextExercise(), again: () => newScenario(), home: () => goHome() });
@@ -253,10 +253,11 @@ function surfaceDistance(a, b) {
 
 // ---------- The daily challenge (daily.js) ----------
 function totalOf(results) { return results.reduce((sum, r) => sum + points(r), 0); }
-function dailyLabel(level) {
+// Today's state for the start page: a line for its box (empty before the first try) and whether it is over
+function dailyStatus(level) {
   const { results, spent, done } = progress(today(), level);
-  if (done) return `שיחקתם היום: ${totalOf(results).toLocaleString()} נקודות. לטבלה`;
-  return results.length || spent ? `ממשיכים ממטרה ${results.length + 1} מתוך 5` : 'אותן 5 מטרות לכולם, פעם ביום';
+  if (done) return { done, text: `שיחקתם היום: ${totalOf(results).toLocaleString()} נקודות. האתגר הבא נפתח בחצות.` };
+  return { done, text: results.length || spent ? `ממשיכים ממטרה ${results.length + 1} מתוך 5. השעון ממשיך מאיפה שעצרתם.` : '' };
 }
 // After today's try there is only the table. False = there is still something to play
 function showToday(level) {

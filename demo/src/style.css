@@ -224,12 +224,18 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 
 /* ---------- Start page, and the same page while an area loads ---------- */
 #start, #blocked { position: fixed; inset: 0; z-index: 3000; overflow-y: auto; display: flex; padding: 24px 16px; background: var(--bg); font-size: 16px; }
-#start .card, #blocked .card { margin: auto; width: min(640px, 100%); }
-#start h1, #blocked h1 { font-size: 34px; line-height: 1.2; font-weight: 700; }
-#start .lead, #blocked p { margin: 8px 0 18px; color: var(--muted); font-size: 18px; text-wrap: pretty; }
-#start .hero { display: block; width: 100%; height: auto; max-height: 29vh; object-fit: cover; margin-bottom: 16px; border-radius: 14px; border: 1px solid var(--line); }
+#start .card, #blocked .card { margin: auto; width: min(560px, 100%); }
+/* Held near the top, not centred: a tab with fewer rows must not move the tabs under the pointer */
+#start .card { margin: min(8vh, 72px) auto auto; }
+#blocked .card { width: min(640px, 100%); }
+#start h1, #blocked h1 { font-size: 32px; line-height: 1.2; font-weight: 700; }
+#start .lead, #blocked p { margin: 6px 0 16px; color: var(--muted); font-size: 17px; text-wrap: pretty; }
+#start .lead b { color: var(--text); }
+#start .hero { display: block; width: 100%; height: auto; max-height: 24vh; object-fit: cover; margin-bottom: 18px; border-radius: 14px; border: 1px solid var(--line); }
+/* A returning player already knows: no picture and no second line */
+#start[data-returning] .hero, #start[data-returning] .lead .second { display: none; }
 #start h2 { margin: 16px 0 8px; font-size: 16px; font-weight: 600; }
-#start .pick { display: grid; grid-template-columns: 250px 1fr; gap: 28px; }
+
 .areas { position: relative; width: 250px; aspect-ratio: 290 / 300; }
 .areas svg { display: block; width: 100%; height: 100%; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 8% 90%, transparent); mask: linear-gradient(transparent, #000 8% 90%, transparent); }
 .areas path { fill: var(--surface); stroke: var(--outline); stroke-width: 1; stroke-linejoin: round; }
@@ -243,19 +249,49 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 .areas button.active { font-weight: 700; }
 .within { display: flex; gap: 8px; margin-top: 8px; }
 .within select { min-height: 34px; border-color: var(--line); background: none; color: var(--muted); font-size: 14px; font-weight: 400; }
-#start .more { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; font-size: 14px; }
+/* Step 1: what to play. Three tabs, a big touch target each */
+#start .tabs { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+#start .tabs button { min-height: 48px; border: 0; border-radius: 10px; font-size: 17px; font-weight: 600; color: var(--muted); }
+#start .tabs button:hover { background: var(--raised); color: var(--text); }
+#start .tabs button[aria-selected=true] { background: var(--raised); color: var(--text); box-shadow: inset 0 -3px 0 var(--accent); }
+#start .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
+/* Step 2: that mode only */
+#start .panel { margin-top: 12px; padding: 18px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+#start .what { color: var(--muted); font-size: 15px; margin-bottom: 12px; }
+#start .what b { color: var(--text); font-weight: 600; }
+#start .rows { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px 16px; }
+#start .rows > .label { color: var(--muted); font-size: 15px; }
+#start .rows > .value { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+#start .rows .modes button { min-height: 36px; font-size: 15px; }
+#start .hint { color: var(--muted); font-size: 13px; }
+#start .fixed { font-size: 15px; }
+#start .fixed small { color: var(--muted); font-size: 13px; }
+#start .place { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 600; }
+#start button.change { min-height: 32px; padding: 0 12px; border-color: var(--line); border-radius: 8px; background: var(--raised); color: var(--accent); font-size: 14px; font-weight: 600; }
+#start button.change:hover { border-color: var(--accent); }
+#start details { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 8px; }
+#start summary { cursor: pointer; color: var(--muted); font-size: 15px; min-height: 32px; display: flex; align-items: center; gap: 6px; list-style: none; }
+#start summary::-webkit-details-marker { display: none; }
+#start summary::before { content: '‹'; display: inline-block; width: 14px; transition: transform .15s; }
+#start details[open] summary::before { transform: rotate(-90deg); }
+#start .more { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; margin-top: 8px; font-size: 15px; }
 #start .more button { min-height: 34px; padding: 0 10px; font-size: 14px; }
 #start .more label { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; min-height: 36px; cursor: pointer; }
-#start .choices { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
-#setup { width: min(640px, calc(100vw - 24px)); }
+#start .status { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--chosen); border: 1px solid #6b5514; font-size: 15px; }
+#start .go { width: 100%; min-height: 52px; margin-top: 16px; font-size: 18px; }
+#start .extras { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+#start .extras button { color: var(--muted); }
+#start .extras button:hover { color: var(--text); }
+/* The area window: the outline map alone */
+#setup { width: min(420px, calc(100vw - 24px)); }
 #start #setupTitle { margin: 0; font-size: 20px; }
-#setup .done { width: 100%; margin-top: 18px; }
-#start .options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#start .options button { flex-direction: column; gap: 6px; padding: 6px 6px 8px; }
-#start .options img { display: block; width: 100%; height: auto; border-radius: 6px; }
-#start .tips { display: none; margin: 0 0 20px; padding: 0; list-style: none; line-height: 2; }
-#start .loading { margin-top: 14px; }
-#start .track { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; position: relative; }
+#setup .areas { margin: 0 auto; }
+#setup .within { justify-content: center; }
+#setup .note { margin-top: 6px; text-align: center; color: var(--muted); font-size: 13px; }
+#setup .done { width: 100%; margin-top: 14px; }
+#start .tips { display: none; margin: 14px 0 0; padding: 0; list-style: none; line-height: 2; }
+#start .loading { margin-top: 10px; }
+#start .track { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; position: relative; }
 #start .fill { height: 100%; background: var(--accent); transform: scaleX(0.02); transform-origin: right; transition: transform 0.4s ease-out; }
 /* A light that keeps moving even while the computer is busy, so it never looks stuck */
 #start .track::after { content: ""; position: absolute; inset: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent); animation: start-shine 1.6s linear infinite; }
@@ -263,23 +299,24 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 #start[data-ready] .track { visibility: hidden; }
 #start[data-ready] .step { justify-content: center; }
 @keyframes start-shine { from { transform: translateX(110%); } to { transform: translateX(-450%); } }
-#start .step { display: flex; justify-content: space-between; margin-top: 4px; color: var(--muted); font-size: 14px; }
-#start .level { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 10px; }
-#start .level .hint { flex: 1; min-width: 220px; }
-#start .play .today { border-color: var(--accent); }
-#start .play { display: grid; grid-template-columns: 1.2fr 1.2fr 1fr; gap: 10px; margin-top: 12px; }
-#start .play button { flex-direction: column; gap: 0; min-height: 68px; padding: 8px; white-space: normal; }
-#start .play b { font-size: 20px; line-height: 1.3; }
-#start .play span { font-size: 14px; font-weight: 400; line-height: 1.3; }
-#start .play button:not(.primary) span { color: var(--muted); }
-#start .before { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+#start .step { display: flex; justify-content: space-between; margin-top: 4px; color: var(--muted); font-size: 13px; }
+/* The challenge loads its own area only when it starts, and after today's try there is only the table */
+#start[data-tab="daily"][data-view="choose"] .loading, #start[data-over] .loading { display: none; }
 #start .slow { margin-top: 16px; }
 #start .slow p { margin-bottom: 10px; color: var(--muted); }
-#start[data-view="loading"] :is(.choices, .play, .level) { display: none; }
+#start[data-view="loading"] :is(.tabs, .what, .rows, .status, .go) { display: none; }
 #start[data-view="loading"] .tips { display: block; }
 .links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 14px; margin-top: 22px; font-size: 14px; }
 #blocked .actions { display: flex; flex-wrap: wrap; gap: 10px; }
-@media (max-width: 480px) { #start .pick { grid-template-columns: 1fr; justify-items: center; } }
+@media (max-width: 420px) {
+  #start { padding: 20px 14px; }
+  #start h1 { font-size: 27px; }
+  #start .lead { font-size: 16px; }
+  #start .hero { max-height: 15vh; margin-bottom: 14px; }
+  #start .panel { padding: 14px; }
+  #start .rows > .value .hint { flex-basis: 100%; }
+  #start .tabs button { font-size: 15px; }
+}
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } #start .track::after { animation-duration: 6s; } }
 #page h3 { margin: 18px 0 4px; font-size: 17px; }
 #page section + section { margin-top: 24px; padding-top: 6px; border-top: 1px solid var(--line); }

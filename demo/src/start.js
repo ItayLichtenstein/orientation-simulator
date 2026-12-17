@@ -10,6 +10,12 @@ const REGIONS = [
   { id: 'tlv', name: 'תל אביב', starts: 'תל אביב', x: 133, y: 190 },
   { id: 'gaza', name: 'עזה', region: 'עזה', within: true, x: 93, y: 253 },
 ];
+// The three tabs: what the mode is, and what its one primary button says
+const MODES = {
+  game: { what: '<b>5 מטרות, ניקוד ושיא.</b> ההגדרות קבועות לכל המשחק.', go: 'התחל משחק' },
+  daily: { what: '<b>אותן 5 מטרות לכולם, פעם ביום.</b> האזור משתנה כל יום.', go: 'לאתגר של היום', over: 'לטבלה של היום' },
+  training: { what: '<b>בלי סוף ובלי ניקוד.</b> אפשר להחליף אזור ומצלמה גם באמצע.', go: 'התחל אימון' },
+};
 const PLACES = [['', 'כל הרצועה'], ['עזה', "עזה וג'באליה"], ["ח'אן יונס", "ח'אן יונס"]];
 const LATER_LOADING_MS = 500; // a new scenario in a loaded area is ready sooner than this, and shows nothing
 const GIVE_UP_MS = 45000; // offer a way in when something never arrives
@@ -58,6 +64,12 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
   const next = (last) => (fitting().find((a) => a.i > last) ?? fitting()[0]).i;
   let area = next(saved.area ?? -1);
   let level = saved.level === 'pro' ? 'pro' : 'regular';
+  // A returning player opens on the mode played last, or on today's challenge while it is still open
+  const returning = Object.keys(saved).length > 0;
+  let tab = MODES[saved.tab] ? saved.tab : 'game';
+  if (returning && !daily.status(level).done) tab = 'daily';
+  root.toggleAttribute('data-returning', returning);
+  const tabs = [...root.querySelectorAll('[role=tab]')];
   const within = $('.within');
   const picker = $('.where'), pickerHome = picker.parentElement;
   const go = $('.go');
@@ -71,16 +83,32 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     within.hidden = !region.within;
     for (const b of root.querySelectorAll('[data-start]')) mark(b, b.dataset.start === startMode.value);
     slow.hidden = true;
-    const sensor = look.mode ? 'מצלמה תרמית' : 'מצלמת יום';
     for (const b of root.querySelectorAll('[data-level]')) mark(b, b.dataset.level === level);
     $('.levelNote').textContent = level === 'pro' ? 'מתחילים במבט קדימה ומחפשים את האזור לבד, בלי עקבה' : 'המצלמה מתחילה באזור המטרה ויש עקבה';
-    $('[data-play=daily] span').textContent = daily.label(level);
-    $('.chosen').textContent = [region.within && time.value === 'before' ? `${region.name} לפני המלחמה` : region.name, sensor].join(' · ');
+    $('.chosen').textContent = region.within && time.value === 'before' ? `${region.name} לפני המלחמה` : region.name;
+    // The tab and only its rows
+    root.dataset.tab = tab;
+    for (const t of tabs) {
+      const on = t.dataset.tab === tab;
+      t.setAttribute('aria-selected', on);
+      t.tabIndex = on ? 0 : -1;
+    }
+    $('[role=tabpanel]').setAttribute('aria-labelledby', `tab-${tab}`);
+    for (const part of root.querySelectorAll('[data-for]')) part.hidden = !part.dataset.for.split(' ').includes(tab);
+    const today = daily.status(level);
+    $('.dot').hidden = today.done;
+    $('.what').innerHTML = MODES[tab].what;
+    const status = $('.status');
+    status.textContent = tab === 'daily' ? today.text : '';
+    status.hidden = !status.textContent;
+    go.dataset.play = tab;
+    go.textContent = tab === 'daily' && today.done ? MODES.daily.over : MODES[tab].go;
+    root.toggleAttribute('data-over', tab === 'daily' && today.done);
   }
   const mark = (button, on) => { button.classList.toggle('active', on); button.setAttribute('aria-pressed', on); };
   const restart = () => { shown = 0; since = performance.now(); };
   const save = () => localStorage.setItem(STORE, JSON.stringify({
-    region: region.id, area, place: place.value, time: time.value, mode: look.mode, start: startMode.value, level,
+    region: region.id, area, tab, place: place.value, time: time.value, mode: look.mode, start: startMode.value, level,
     northOn: document.getElementById('northOn').checked, footprintOn: document.getElementById('footprintOn').checked,
   }));
 
@@ -135,6 +163,19 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     });
   }
   for (const b of root.querySelectorAll('[data-level]')) b.addEventListener('click', () => { level = b.dataset.level; save(); draw(); });
+  // Tabs only change what is shown: the area that loads behind the page stays (the challenge loads its own on play)
+  const choose = (t) => { tab = t.dataset.tab; draw(); };
+  for (const t of tabs) {
+    t.addEventListener('click', () => choose(t));
+    t.addEventListener('keydown', (e) => { // arrows move between tabs, right to left like the page
+      const step = { ArrowLeft: 1, ArrowRight: -1, Home: -9, End: 9 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const next = tabs[Math.max(0, Math.min(tabs.length - 1, tabs.indexOf(t) + step))];
+      next.focus();
+      choose(next);
+    });
+  }
   for (const button of root.querySelectorAll('[data-play]')) {
     button.disabled = false;
     button.addEventListener('click', () => {

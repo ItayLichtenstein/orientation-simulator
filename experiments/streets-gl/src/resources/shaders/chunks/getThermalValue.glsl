@@ -28,10 +28,9 @@ float getThermalValue(float id, vec3 place, vec3 photo, float sunlight, float sh
 		value = mix(value, thermal1.z + 0.16, place.g * 0.45);
 		value -= dark * 0.04 + shaded * 0.07;
 	} else if (id == THERMAL_ROOF) {
-		// One even surface per roof (concrete and whitewash, or red tiles that heat up more), lighter on the side that
-		// faces the sun, with sharp spots only where something clearly stands out in the photo (getRoofMarks)
-		float mark = place.b * 2. - 1.;
-		value = mix(thermal0.x + 0.04, thermal0.y, place.g) + random * 0.14 + mark * 0.15 * thermal2.y;
+		// One even tone per roof (concrete and whitewash, or red tiles that heat up more), a little different from roof
+		// to roof, lighter on the side that faces the sun. The sharp parapet line is drawn in shading.frag
+		value = mix(thermal0.x + 0.04, thermal0.y, place.g * 0.3) + random * 0.07;
 		value += (sunlight - 0.65) * (up < 0.98 ? 0.30 : 0.10);
 		value -= shaded * 0.05;
 	} else if (id == THERMAL_WALL) {

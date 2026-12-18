@@ -456,8 +456,9 @@ function declare() {
 // Space, the button on the phone and the button on a game controller: declare, and after the result go on
 // Pause: a window over everything. Like any window it stops the clock and the aircraft and hides the camera and the map
 // behind a solid background (body.held), and the keys, the phone and the controller wait. Esc or "Continue" goes on
-const playing = () => state.startTime !== null && !state.stopped && !start.open && !isCovered();
-function pause() { if (playing()) $('pause').showModal(); }
+// Any time in the game view: also while the next target loads (the clock waits then) and on the result card, so the
+// button never seems dead. Not on the start page or the game's summary, and not over another window
+function pause() { if (state.platform && !start.open && !round.summary && !isCovered()) $('pause').showModal(); }
 $('resume').addEventListener('click', () => $('pause').close());
 $('pauseBtn').addEventListener('click', pause);
 // A hidden tab pauses too, so the clock does not run while the player is elsewhere
@@ -536,7 +537,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Enter') { if (!e.repeat && round.waiting) round.press(); return; }
   if (e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !(e.target.type === 'range' && !e.code.startsWith('Arrow')))) return;
   // Left-hand buttons (WASD area): W/S hold = continuous zoom, E/Q = field jump, A = Point to, D = stabilization mode
-  if (e.code === 'KeyP' || e.code === 'KeyA') { if (!e.repeat) pointTo(); return; }
+  if (e.code === 'KeyP') { if (!e.repeat) pause(); return; } // P, as players expect; A points to the area
+  if (e.code === 'KeyA') { if (!e.repeat) pointTo(); return; }
   if (e.code === 'KeyL' || e.code === 'KeyD') { if (!e.repeat && !state.game) nextStabMode(); return; }
   // זום במקלדת: כל לחיצה (וגם חזרה אוטומטית כשמחזיקים) = צעד אחד
   if (['Equal', 'NumpadAdd'].includes(e.code)) { cancelZoomAnim(); state.fov = clampFov(state.fov * 0.9); return; }

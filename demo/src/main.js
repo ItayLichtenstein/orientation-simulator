@@ -820,7 +820,18 @@ function createMark(draw, size, looks) {
 }
 const drawSight = (x, y) => `M${x - 13} ${y}a13 13 0 1 0 26 0a13 13 0 1 0 -26 0M${x} ${y - 20}v13M${x} ${y + 7}v13M${x - 20} ${y}h13M${x + 7} ${y}h13M${x} ${y - 3}v6M${x - 3} ${y}h6`;
 const tgtMarker = createMark(drawSight, 22, [{ color: '#000', opacity: 0.6, weight: 4.6 }, { color: '#ff3b30', weight: 2.2 }]);
-const planeMarker = createMark((x, y) => `M${x} ${y - 10}l9 18h-18z`, 12, [{ color: '#000', weight: 1.5, fill: true, fillColor: '#3fa7ff', fillOpacity: 1 }]);
+// The aircraft from above in three lines (the user's sketch): fuselage, wing near the nose, short tailplane near the
+// tail. The nose points along the orbit (tangent, in the direction of flight); the map is north-up.
+let planeTrack = 0; // bearing of flight, radians from north, clockwise
+function drawPlane(x, y) {
+  const o = state.orbit;
+  if (o) planeTrack = o.angle + o.dir * Math.PI / 2;
+  const fx = Math.sin(planeTrack), fy = -Math.cos(planeTrack), sx = -fy, sy = fx; // forward and side, screen px
+  const seg = (f, s1, s2) => `M${(x + f * fx + s1 * sx).toFixed(1)} ${(y + f * fy + s1 * sy).toFixed(1)}L${(x + f * fx + s2 * sx).toFixed(1)} ${(y + f * fy + s2 * sy).toFixed(1)}`;
+  const line = (f1, f2) => `M${(x + f1 * fx).toFixed(1)} ${(y + f1 * fy).toFixed(1)}L${(x + f2 * fx).toFixed(1)} ${(y + f2 * fy).toFixed(1)}`;
+  return line(-15, 15) + seg(5, -15, 15) + seg(-11, -6, 6);
+}
+const planeMarker = createMark(drawPlane, 17, [{ color: '#000', opacity: 0.6, weight: 4.6, lineCap: 'round' }, { color: '#3fa7ff', weight: 2.2, lineCap: 'round' }]);
 const hitMarker = createMark((x, y) => `M${x} ${y - 9}l9 9l-9 9l-9 -9z`, 10, [{ color: '#000', weight: 2, fill: true, fillColor: '#ffd400', fillOpacity: 1 }]);
 const hitLine = L.polyline([], { color: '#ffd400', weight: 2 });
 // The aircraft's orbit: thin yellow circle plus a yellow dot at its centre

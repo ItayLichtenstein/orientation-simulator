@@ -81,6 +81,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     for (const b of picker.querySelectorAll('[data-region]')) mark(b, b.dataset.region === region.id);
     for (const z of picker.querySelectorAll('[data-zone]')) z.classList.toggle('active', z.dataset.zone === region.id);
     within.hidden = !region.within;
+    $('#setup .note').hidden = !region.within; // the city and period choice is only in Gaza
     for (const b of root.querySelectorAll('[data-start]')) mark(b, b.dataset.start === startMode.value);
     slow.hidden = true;
     for (const b of root.querySelectorAll('[data-level]')) mark(b, b.dataset.level === level);

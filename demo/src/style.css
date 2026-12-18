@@ -84,7 +84,9 @@ body.game #pointTo, body.pro #footprint, body.daily #bar .modes { display: none;
 #north .n { font: bold 12px/1.2 ui-monospace, Menlo, monospace; text-shadow: 0 0 2px #000, 0 0 2px #000; }
 #zoomBar { position: absolute; top: 50%; inset-inline-end: 12px; transform: translateY(-50%); z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #zoomBar button { width: 40px; padding: 0; font-size: 22px; background: rgba(0,0,0,.65); }
-#zoomTrack { position: relative; width: 4px; height: 150px; background: rgba(255,255,255,.4); border-radius: 2px; box-shadow: 0 0 2px #000; }
+#zoomTrack { position: relative; width: 4px; height: 150px; background: rgba(255,255,255,.4); border-radius: 2px; box-shadow: 0 0 2px #000; cursor: ns-resize; touch-action: none; }
+/* A wider invisible strip, so the thin bar is easy to catch with the mouse or a finger */
+#zoomTrack::before { content: ''; position: absolute; inset: -6px -14px; }
 #zoomTrack .tick { position: absolute; left: -6px; width: 16px; height: 2px; margin-bottom: -1px; background: #fff; box-shadow: 0 0 2px #000; }
 #zoomMarker { position: absolute; left: -7px; width: 18px; height: 6px; margin-bottom: -3px; background: var(--accent); border-radius: 3px; box-shadow: 0 0 2px #000; }
 
@@ -322,8 +324,12 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 #page section + section { margin-top: 24px; padding-top: 6px; border-top: 1px solid var(--line); }
 #page nav.top { margin-top: 8px; padding-top: 0; border-top: 0; }
 #phoneOffer { width: min(460px, calc(100vw - 24px)); padding: 22px 24px; }
-#phoneOffer .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-#phoneOffer .actions button { display: inline-flex; align-items: center; gap: 8px; }
+#phoneOffer p { line-height: 1.6; }
+/* Two buttons of the same size side by side, the note under them at the same distance as the text above */
+#phoneOffer .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0; }
+#phoneOffer .actions button { min-height: 60px; padding: 6px 12px; white-space: normal; text-align: center; line-height: 1.3; }
+#phoneOffer .hint { text-align: center; }
+@media (max-width: 400px) { #phoneOffer .actions { grid-template-columns: 1fr; } }
 /* The summary of a game: in the middle of the screen, the page behind it dark and still (src/round.js) */
 body.summaryOpen::after { content: ''; position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.72); }
 #result.summary { position: fixed; z-index: 2001; top: 50%; bottom: auto; left: 50%; transform: translate(-50%, -50%); width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 24px 28px; }
@@ -336,7 +342,7 @@ body.summaryOpen::after { content: ''; position: fixed; inset: 0; z-index: 2000;
 #result.summary .buttons { display: flex; gap: 10px; justify-content: center; }
 #result.summary .buttons button { flex: 0 1 220px; }
 @media (max-width: 760px) { #result.summary .cols { grid-template-columns: 1fr; } }
-#phoneOffer .actions button small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+#phoneOffer .actions button small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--muted); }
 #phoneOffer .actions button:has(small) { flex-direction: column; gap: 0; }
 #share { width: min(460px, calc(100vw - 24px)); padding: 22px 24px; }
 #share .message { white-space: pre-line; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); direction: rtl; overflow-wrap: anywhere; }

@@ -499,12 +499,17 @@ const MIN_PITCH = -89.5 * DEG; // the sensor never passes straight down (no half
 const cesiumEl = $('cesium');
 // The wheel and the touchpad: each notch adds to where the zoom is going, and the picture glides there (step())
 let wheelZoom = 0; // log of the zoom still to go
+let glideRate = 14; // how fast it gets there: the wheel in about 0.15 s, a click on + or − slower and softer
+function glideZoom(by, rate) {
+  cancelZoomAnim();
+  glideRate = rate;
+  wheelZoom = Math.max(Math.log(MIN_FOV / state.fov), Math.min(Math.log(MAX_FOV / state.fov), wheelZoom + by));
+  coach.did('zoomed', by);
+}
 cesiumEl.addEventListener('wheel', (e) => {
   e.preventDefault();
-  cancelZoomAnim();
   const lines = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
-  wheelZoom = Math.max(Math.log(MIN_FOV / state.fov), Math.min(Math.log(MAX_FOV / state.fov), wheelZoom + e.deltaY * lines * 0.00075));
-  coach.did('zoomed', e.deltaY * lines * 0.00075);
+  glideZoom(e.deltaY * lines * 0.00075, 14);
 }, { passive: false });
 
 const keys = new Set();
@@ -655,6 +660,17 @@ for (const f of FIELDS) {
 function updateZoomBar() {
   $('zoomMarker').style.bottom = `${zoomPos(state.fov) * 100}%`;
 }
+// The bar is a slider: press or drag on it, and the picture glides to that zoom
+const zoomTrack = $('zoomTrack');
+zoomTrack.addEventListener('pointerdown', (e) => { zoomTrack.setPointerCapture(e.pointerId); slideZoom(e); });
+zoomTrack.addEventListener('pointermove', (e) => { if (zoomTrack.hasPointerCapture(e.pointerId)) slideZoom(e); });
+function slideZoom(e) {
+  const r = $('zoomTrack').getBoundingClientRect();
+  const pos = Math.min(1, Math.max(0, (r.bottom - e.clientY) / r.height));
+  const target = Math.exp(Math.log(MAX_FOV) - pos * (Math.log(MAX_FOV) - Math.log(MIN_FOV)));
+  wheelZoom = 0;
+  glideZoom(Math.log(target / state.fov), 8);
+}
 
 let lastProblem = '';
 setReportDetails(() => [inWorld() ? world.device() : state.camSource, lastProblem].filter(Boolean).join(' | '));
@@ -688,7 +704,7 @@ function step() {
   }
   phone.show(round.action ?? 'אני מזוהה', !state.game);
   if (wheelZoom) { // about 0.15 s to arrive
-    const part = Math.abs(wheelZoom) < 0.002 ? wheelZoom : wheelZoom * (1 - Math.exp(-dt * 14));
+    const part = Math.abs(wheelZoom) < 0.002 ? wheelZoom : wheelZoom * (1 - Math.exp(-dt * glideRate));
     state.fov = clampFov(state.fov * Math.exp(part));
     wheelZoom -= part;
   }
@@ -1072,10 +1088,10 @@ for (const [id, dir] of [['zoomIn', -1], ['zoomOut', 1]]) {
   const up = () => {
     if (!zoomHeld) return;
     zoomHeld = 0;
-    if (performance.now() - downAt < 200) zoomTo(clampFov(state.fov * Math.exp(dir * 0.35)));
+    if (performance.now() - downAt < 200) glideZoom(dir * 0.35, 5); // a click: the same step as before, but gliding
   };
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, up);
-  button.addEventListener('keydown', (e) => { if (e.code === 'Enter') { e.preventDefault(); zoomTo(clampFov(state.fov * Math.exp(dir * 0.35))); } });
+  button.addEventListener('keydown', (e) => { if (e.code === 'Enter') { e.preventDefault(); glideZoom(dir * 0.35, 5); } });
 }
 function setStabMode(m) {
   stabMode = m;

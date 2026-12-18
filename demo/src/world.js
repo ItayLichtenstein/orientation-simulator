@@ -6,6 +6,8 @@
 const WORLD = import.meta.env.VITE_WORLD || '/world';
 
 const NO_PHOTO = new URLSearchParams(location.search).has('nophoto');
+// texfix=0: the old texture binding, under which squares of the photo could keep a picture of another place (to compare)
+const TEX_FIX = new URLSearchParams(location.search).get('texfix') === '0' ? '&texfix=0' : '';
 export function createWorld(container) {
   let frame = null;
   let loaded = null; // which data the frame holds
@@ -29,7 +31,7 @@ export function createWorld(container) {
     show(world, lat, lon) {
       // photolater: the sharp photo waits for startPhoto() (the player starts), so a visitor who only looks costs little of
       // the monthly quota. nophoto: tests, no photo at all
-      const url = `${WORLD}/?embed=1&roofs=1&set=${world.set}&photo=${world.photo}&photolater=1${NO_PHOTO ? '&nophoto=1' : ''}`;
+      const url = `${WORLD}/?embed=1&roofs=1&set=${world.set}&photo=${world.photo}&photolater=1${NO_PHOTO ? '&nophoto=1' : ''}${TEX_FIX}`;
       if (loaded !== url) { frame?.remove(); this.start(url); }
       area = [lat, lon];
     },

@@ -23,6 +23,8 @@ import WebGL2Texture3D from "~/lib/renderer/webgl2-renderer/WebGL2Texture3D";
 import {AbstractAttributeBufferParams} from "~/lib/renderer/abstract-renderer/AbstractAttributeBuffer";
 import WebGL2AttributeBuffer from "~/lib/renderer/webgl2-renderer/WebGL2AttributeBuffer";
 
+
+const AlwaysBind = typeof location === 'undefined' || new URLSearchParams(location.search).get('texfix') !== '0';
 export default class WebGL2Renderer implements AbstractRenderer {
 	public gl: WebGL2RenderingContext;
 	public extensions: WebGL2Extensions;
@@ -84,7 +86,10 @@ export default class WebGL2Renderer implements AbstractRenderer {
 	}
 
 	public bindTexture(texture: WebGL2Texture): void {
-		if (this.boundTexture !== texture) {
+		// The materials bind their textures straight to the context, so the remembered texture may not be the bound one any more:
+		// then an update went into another texture, and a square of the aerial photo kept the picture of a place 12 tiles away
+		// (docs/research/imagery-draping.md, round 2). &texfix=0 shows the old behaviour, to compare
+		if (this.boundTexture !== texture || AlwaysBind) {
 			texture.bind();
 
 			this.boundTexture = texture;

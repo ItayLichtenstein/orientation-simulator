@@ -64,7 +64,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     const d = e.data ?? {};
     if (e.kind === 'error') waitUntil(alert(env, request, `e:${cut(d.message, 200)}:${cut(d.source, 80)}`, 'שגיאה באתר', [`שגיאה: ${cut(d.message, 300)}`, d.source && `איפה: ${cut(d.source, 200)}`, d.stack && `\n${cut(d.stack, 1200)}`, `\nמחשב: ${machine}`]));
     if (e.kind === 'camera') waitUntil(alert(env, request, `c:${cut(d.problem, 40)}`, 'תמונת המצלמה נפלה', [`מה קרה: ${cut(d.problem, 100)}`, d.why && `סיבה: ${cut(d.why, 300)}`, `אזור: ${cut(d.area, 80) ?? ''}`, `מחשב: ${machine}`]));
-    if (e.kind === 'blocked') waitUntil(alert(env, request, `b:${cut(d.why, 40)}`, 'משתמש לא הצליח להיכנס', [`מה ראה: ${cut(d.title, 100)}`, `מחשב: ${machine}`]));
+    if (e.kind === 'blocked' && !['phone', 'offline'].includes(d.why)) waitUntil( // a phone is told to come back on a computer: not a faultalert(env, request, `b:${cut(d.why, 40)}`, 'משתמש לא הצליח להיכנס', [`מה ראה: ${cut(d.title, 100)}`, `מחשב: ${machine}`]));
   }
   return new Response(null, { status: 204 });
 }

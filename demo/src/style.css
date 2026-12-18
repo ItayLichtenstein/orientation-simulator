@@ -98,9 +98,8 @@ body.game #pointTo, body.pro #footprint, body.daily #bar .modes { display: none;
 #north .n { font: bold 12px/1.2 ui-monospace, Menlo, monospace; text-shadow: 0 0 2px #000, 0 0 2px #000; }
 #zoomBar { position: absolute; top: 50%; inset-inline-end: 12px; transform: translateY(-50%); z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #zoomBar button { width: 40px; padding: 0; font-size: 22px; background: rgba(0,0,0,.65); }
-#zoomTrack { position: relative; width: 4px; height: 150px; background: rgba(255,255,255,.4); border-radius: 2px; box-shadow: 0 0 2px #000; cursor: ns-resize; touch-action: none; }
+#zoomTrack { position: relative; width: 4px; height: 150px; background: rgba(255,255,255,.4); border-radius: 2px; box-shadow: 0 0 2px #000; }
 /* A wider invisible strip, so the thin bar is easy to catch with the mouse or a finger */
-#zoomTrack::before { content: ''; position: absolute; inset: -6px -14px; }
 #zoomTrack .tick { position: absolute; left: -6px; width: 16px; height: 2px; margin-bottom: -1px; background: #fff; box-shadow: 0 0 2px #000; }
 #zoomMarker { position: absolute; left: -7px; width: 18px; height: 6px; margin-bottom: -3px; background: var(--accent); border-radius: 3px; box-shadow: 0 0 2px #000; }
 

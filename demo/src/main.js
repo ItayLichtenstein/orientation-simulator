@@ -479,7 +479,6 @@ const FIELD_ANIM_MS = 300;
 // Animated jump to a field: interpolated in log(fov) with easing
 function zoomTo(fov) {
   coach.did('zoomed', Math.log(fov / state.fov));
-  wheelZoom = 0;
   state.slew = null;
   state.zoomAnim = { t0: performance.now(), l0: Math.log(state.fov), l1: Math.log(fov) };
 }
@@ -497,22 +496,11 @@ const STEER_RATE = 0.3; // arrow keys / stick: on-screen speed, in fields of vie
 const MIN_PITCH = -89.5 * DEG; // the sensor never passes straight down (no half-turn flip)
 // The camera moves only with the arrows, the phone or a game controller, as in a real one. The mouse does not drag it
 const cesiumEl = $('cesium');
-// The wheel and the touchpad: each notch adds to where the zoom is going, and the picture glides there (step())
-let wheelZoom = 0; // log of the zoom still to go
-let glideRate = 7; // how fast it gets there: slow enough that the notches of a wheel run into one smooth movement
-function glideZoom(by, rate) {
-  cancelZoomAnim();
-  glideRate = rate;
-  wheelZoom = Math.max(Math.log(MIN_FOV / state.fov), Math.min(Math.log(MAX_FOV / state.fov), wheelZoom + by));
-  coach.did('zoomed', by);
-}
-// On the whole camera view, also over its buttons, the zoom bar and the numbers on it. Not over a card that scrolls
-$('camPane').addEventListener('wheel', (e) => {
-  if (e.target.closest('#result, dialog')) return;
-  e.preventDefault();
-  const lines = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
-  glideZoom(e.deltaY * lines * 0.00075, 7);
-}, { passive: false });
+// The camera zooms only from the stick and the + and - buttons, as on the real sensor (decision of 2026-12-18).
+// The wheel, a touchpad pinch (ctrl + wheel) and Safari's pinch do nothing on the camera view: not the picture,
+// not the page. A card that scrolls (the summary, a window) keeps its wheel
+$('camPane').addEventListener('wheel', (e) => { if (!e.target.closest('#result, dialog')) e.preventDefault(); }, { passive: false });
+for (const type of ['gesturestart', 'gesturechange']) $('camPane').addEventListener(type, (e) => e.preventDefault());
 
 const keys = new Set();
 let zoomHeld = 0; // -1 = in, +1 = out, while a zoom button on the screen is pressed
@@ -662,17 +650,6 @@ for (const f of FIELDS) {
 function updateZoomBar() {
   $('zoomMarker').style.bottom = `${zoomPos(state.fov) * 100}%`;
 }
-// The bar is a slider: press or drag on it, and the picture glides to that zoom
-const zoomTrack = $('zoomTrack');
-zoomTrack.addEventListener('pointerdown', (e) => { zoomTrack.setPointerCapture(e.pointerId); slideZoom(e); });
-zoomTrack.addEventListener('pointermove', (e) => { if (zoomTrack.hasPointerCapture(e.pointerId)) slideZoom(e); });
-function slideZoom(e) {
-  const r = $('zoomTrack').getBoundingClientRect();
-  const pos = Math.min(1, Math.max(0, (r.bottom - e.clientY) / r.height));
-  const target = Math.exp(Math.log(MAX_FOV) - pos * (Math.log(MAX_FOV) - Math.log(MIN_FOV)));
-  wheelZoom = 0;
-  glideZoom(Math.log(target / state.fov), 8);
-}
 
 let lastProblem = '';
 setReportDetails(() => [inWorld() ? world.device() : state.camSource, lastProblem].filter(Boolean).join(' | '));
@@ -705,11 +682,6 @@ function step() {
     if (k >= 1) state.zoomAnim = null;
   }
   phone.show(round.action ?? 'אני מזוהה', !state.game);
-  if (wheelZoom) { // glides at glideRate (the wheel: most of the way in about 0.3 s)
-    const part = Math.abs(wheelZoom) < 0.002 ? wheelZoom : wheelZoom * (1 - Math.exp(-dt * glideRate));
-    state.fov = clampFov(state.fov * Math.exp(part));
-    wheelZoom -= part;
-  }
   if (!start.open && !isCovered()) readInputs(dt);
   if ($('orbitOn').checked && !held && !round.summary && state.startTime !== null) orbitStep(dt); // everyone starts from the same place, however long it loads
   updateZoomBar();
@@ -776,7 +748,30 @@ $('retryPicture').addEventListener('click', () => location.reload());
 
 // ============================== מפה (Leaflet) ==============================
 // keyboard: false – the map moves only with the mouse, so the arrow keys always steer the sensor
-const map = L.map('map', { zoomControl: true, attributionControl: true, maxZoom: 20, keyboard: false });
+// zoomSnap 0 and our own wheel (below): the wheel zooms the map smoothly, not in whole steps
+const map = L.map('map', { zoomControl: true, attributionControl: true, maxZoom: 20, keyboard: false, zoomSnap: 0, zoomDelta: 1, scrollWheelZoom: false });
+// The wheel (and a touchpad pinch) adds to where the zoom is going; the map glides there, around the mouse
+let mapZoomGoal = null;
+let mapZoomAround = null;
+let mapGlideAt = 0;
+map.getContainer().addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const lines = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
+  const from = mapZoomGoal ?? map.getZoom();
+  mapZoomGoal = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), from - e.deltaY * lines * (e.ctrlKey ? 0.02 : 0.005)));
+  mapZoomAround = map.mouseEventToContainerPoint(e);
+  if (!mapGlideAt) mapGlideAt = requestAnimationFrame(glideMap);
+}, { passive: false });
+let mapGlideLast = 0;
+function glideMap(now) {
+  const dt = mapGlideLast ? Math.min(0.1, (now - mapGlideLast) / 1000) : 1 / 60;
+  mapGlideLast = now;
+  const zoom = map.getZoom();
+  const done = Math.abs(mapZoomGoal - zoom) < 0.005;
+  map.setZoomAround(mapZoomAround, done ? mapZoomGoal : zoom + (mapZoomGoal - zoom) * (1 - Math.exp(-dt * 12)), { animate: false });
+  if (done) { mapZoomGoal = null; mapGlideAt = 0; mapGlideLast = 0; return; }
+  mapGlideAt = requestAnimationFrame(glideMap);
+}
 L.control.scale({ metric: true, imperial: false }).addTo(map);
 map.attributionControl.addAttribution('Targets: Microsoft Building Footprints (ODbL)');
 let mapLayer = null;

@@ -8,6 +8,9 @@ const PixelSize = WorldSize / (1 << PhotoZoom) / TilePixels;
 const MinRadius = 4; // pixels
 const MaxRadius = 9;
 const MaxSolidRadius = 22;
+// Inside a wide green patch: lumpier than this (crowns and the dark gaps between them) is a grove, smoother is a lawn
+const CanopyLumps = 6;
+const CrownSpacing = 4; // meters between crown tops in a grove
 
 type Ring = [number, number][];
 
@@ -50,7 +53,22 @@ function isInside(x: number, y: number, ring: Ring): boolean {
 }
 
 // Returns [east, south, height] in meters from the corner of the map tile. The roofs are where the photo shows them
-export default async function findTrees(photo: string, tileX: number, tileY: number, zoom: number, roofs: Ring[]): Promise<[number, number, number][]> {
+// A grove has no gaps, so every pixel in it is far from the edge, as on a lawn. Lawns are smooth and groves are lumpy
+function lumps(pixels: Uint8ClampedArray, size: number): Float32Array {
+	const grey = new Float32Array(size * size);
+
+	for (let i = 0; i < grey.length; i++) {
+		grey[i] = (pixels[i * 4] + pixels[i * 4 + 1] + pixels[i * 4 + 2]) / 3;
+	}
+
+	const smooth = blur(blur(blur(grey, size), size), size);
+	const difference = grey.map((value, i) => Math.abs(value - smooth[i]));
+
+	return blur(blur(blur(difference, size), size), size);
+}
+
+// canopy = false keeps the old rule (every wide green patch is a lawn), for photos where fields look like groves (Gaza 2025)
+export default async function findTrees(photo: string, tileX: number, tileY: number, zoom: number, roofs: Ring[], canopy = true): Promise<[number, number, number][]> {
 	const count = 1 << (PhotoZoom - zoom);
 	const size = count * TilePixels;
 	const context = <OffscreenCanvasRenderingContext2D>new OffscreenCanvas(size, size).getContext('2d', {willReadFrequently: true});
@@ -106,6 +124,7 @@ export default async function findTrees(photo: string, tileX: number, tileY: num
 	const candidates: number[] = [];
 	// Lawns and the sea: green without a break
 	const solid: Set<string> = new Set();
+	const wide: Set<string> = new Set();
 	const isCenter = (i: number): boolean => {
 		for (let dx = -2; dx <= 2; dx++) {
 			for (let dy = -2; dy <= 2; dy++) {
@@ -124,8 +143,29 @@ export default async function findTrees(photo: string, tileX: number, tileY: num
 		}
 
 		if (distance[i] > MaxSolidRadius) {
-			solid.add(`${Math.floor(i % size / 20)},${Math.floor(i / size / 20)}`);
+			wide.add(`${Math.floor(i % size / 20)},${Math.floor(i / size / 20)}`);
 		}
+	}
+
+	// Each wide cell is a lawn (no trees in or near it) or part of a grove (trees on the bright crown tops)
+	const lump = canopy && wide.size ? lumps(pixels, size) : null;
+	const grove: Set<string> = new Set();
+
+	for (const key of wide) {
+		const [cellX, cellY] = key.split(',').map(Number);
+		let sum = 0;
+		let count = 0;
+
+		for (let y = cellY * 20; y < Math.min(size, cellY * 20 + 20); y++) {
+			for (let x = cellX * 20; x < Math.min(size, cellX * 20 + 20); x++) {
+				if (distance[y * size + x] > 0) {
+					sum += lump ? lump[y * size + x] : 0;
+					count++;
+				}
+			}
+		}
+
+		(lump && count && sum / count > CanopyLumps ? grove : solid).add(key);
 	}
 
 	candidates.sort((a, b) => distance[b] - distance[a]);
@@ -167,6 +207,40 @@ export default async function findTrees(photo: string, tileX: number, tileY: num
 		// The crown is wider than its solid green middle. City trees are about as tall as they are wide, and a bit more
 		const crown = (radius + 1.5) * 2 * PixelSize * scale;
 		trees.push([east, south, Math.min(3 + crown * 0.75, 13)]);
+	}
+
+	// Crown tops in the groves: the brightest point within a crown's width, on green, not on a roof, not next to a tree found above
+	if (grove.size) {
+		const bright = blur(blur(red.map((value, i) => (value + green[i] + blue[i]) / 3), size), size);
+		const reach = Math.max(2, Math.round(CrownSpacing / 2 / (PixelSize * scale)));
+
+		for (const key of grove) {
+			const [cellX, cellY] = key.split(',').map(Number);
+
+			for (let y = Math.max(reach, cellY * 20 - 10); y < Math.min(size - reach, cellY * 20 + 30); y++) {
+				for (let x = Math.max(reach, cellX * 20 - 10); x < Math.min(size - reach, cellX * 20 + 30); x++) {
+					const i = y * size + x;
+					let top = distance[i] > 0;
+
+					for (let dy = -reach; dy <= reach && top; dy++) {
+						for (let dx = -reach; dx <= reach && top; dx++) {
+							top = bright[i + dx + dy * size] <= bright[i];
+						}
+					}
+
+					const east = x * PixelSize;
+					const south = y * PixelSize;
+					const near = (taken.get(`${Math.floor(x / 20)},${Math.floor(y / 20)}`) ?? []).some(([otherX, otherY]) => Math.hypot(otherX - x, otherY - y) < 2 * reach);
+
+					if (!top || near || trees.some(([e, s]) => Math.hypot(e - east, s - south) < 0.5) ||
+						roofs.some((ring, k) => east > boxes[k][0] && south > boxes[k][1] && east < boxes[k][2] && south < boxes[k][3] && isInside(east, south, ring))) {
+						continue;
+					}
+
+					trees.push([east, south, 7]);
+				}
+			}
+		}
 	}
 
 	return trees;

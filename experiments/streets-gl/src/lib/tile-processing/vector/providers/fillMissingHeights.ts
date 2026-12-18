@@ -383,7 +383,8 @@ async function savePreparedData(
 		const roofs = buildings.filter(feature => left.has(feature)).map(feature => (<VectorTile.PolygonGeometry>feature.geometry)[0].map(([x, y]) =>
 			[x + (Number(feature.tags.photoShiftX) || 0), y + (Number(feature.tags.photoShiftY) || 0)] as [number, number]
 		));
-		const trees = await findTrees(photo, tileX, tileY, zoom, roofs).catch((): null => null);
+		// Gaza 2025: green fields and weeds on cleared ground look like groves (5 of 6 checked places), so no groves there
+		const trees = await findTrees(photo, tileX, tileY, zoom, roofs, DataSet !== 'gaza-after').catch((): null => null);
 		data.trees = trees && trees.flat().map(round);
 	}
 

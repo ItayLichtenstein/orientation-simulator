@@ -499,17 +499,19 @@ const MIN_PITCH = -89.5 * DEG; // the sensor never passes straight down (no half
 const cesiumEl = $('cesium');
 // The wheel and the touchpad: each notch adds to where the zoom is going, and the picture glides there (step())
 let wheelZoom = 0; // log of the zoom still to go
-let glideRate = 14; // how fast it gets there: the wheel in about 0.15 s, a click on + or − slower and softer
+let glideRate = 7; // how fast it gets there: slow enough that the notches of a wheel run into one smooth movement
 function glideZoom(by, rate) {
   cancelZoomAnim();
   glideRate = rate;
   wheelZoom = Math.max(Math.log(MIN_FOV / state.fov), Math.min(Math.log(MAX_FOV / state.fov), wheelZoom + by));
   coach.did('zoomed', by);
 }
-cesiumEl.addEventListener('wheel', (e) => {
+// On the whole camera view, also over its buttons, the zoom bar and the numbers on it. Not over a card that scrolls
+$('camPane').addEventListener('wheel', (e) => {
+  if (e.target.closest('#result, dialog')) return;
   e.preventDefault();
   const lines = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
-  glideZoom(e.deltaY * lines * 0.00075, 14);
+  glideZoom(e.deltaY * lines * 0.00075, 7);
 }, { passive: false });
 
 const keys = new Set();
@@ -703,7 +705,7 @@ function step() {
     if (k >= 1) state.zoomAnim = null;
   }
   phone.show(round.action ?? 'אני מזוהה', !state.game);
-  if (wheelZoom) { // about 0.15 s to arrive
+  if (wheelZoom) { // glides at glideRate (the wheel: most of the way in about 0.3 s)
     const part = Math.abs(wheelZoom) < 0.002 ? wheelZoom : wheelZoom * (1 - Math.exp(-dt * glideRate));
     state.fov = clampFov(state.fov * Math.exp(part));
     wheelZoom -= part;
@@ -1080,7 +1082,7 @@ divider.addEventListener('pointermove', (e) => {
   setCameraShare((cameraOnRight ? app.right - e.clientX : e.clientX - app.left) / app.width);
 });
 divider.addEventListener('dblclick', () => setCameraShare(0.5));
-// + and -: zoom goes on smoothly while the button is pressed. A short click still moves a little
+// + and -: zoom goes on smoothly while the button is pressed. A short click jumps one step
 for (const [id, dir] of [['zoomIn', -1], ['zoomOut', 1]]) {
   const button = $(id);
   let downAt = 0;
@@ -1088,10 +1090,10 @@ for (const [id, dir] of [['zoomIn', -1], ['zoomOut', 1]]) {
   const up = () => {
     if (!zoomHeld) return;
     zoomHeld = 0;
-    if (performance.now() - downAt < 200) glideZoom(dir * 0.35, 5); // a click: the same step as before, but gliding
+    if (performance.now() - downAt < 200) zoomTo(clampFov(state.fov * Math.exp(dir * 0.35))); // a click: one step
   };
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, up);
-  button.addEventListener('keydown', (e) => { if (e.code === 'Enter') { e.preventDefault(); glideZoom(dir * 0.35, 5); } });
+  button.addEventListener('keydown', (e) => { if (e.code === 'Enter') { e.preventDefault(); zoomTo(clampFov(state.fov * Math.exp(dir * 0.35))); } });
 }
 function setStabMode(m) {
   stabMode = m;

@@ -25,6 +25,7 @@
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.8v.1"/></symbol>
     <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 5h12l-2.5 4L17 13H5"/></symbol>
     <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-aim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></symbol>
@@ -140,6 +141,7 @@
       </span>
       <button class="quiet" data-dialog="phone"><svg class="icon"><use href="#i-phone"/></svg><span class="phoneOffText">חיבור טלפון כסטיק</span><span class="phoneOnText">הטלפון מחובר</span></button>
       <button class="quiet training" data-dialog="settings"><svg class="icon"><use href="#i-gear"/></svg><span>הגדרות</span></button>
+      <button class="quiet" id="pauseBtn" title="השהיה (Esc)"><svg class="icon"><use href="#i-pause"/></svg><span>השהיה</span></button>
       <button class="quiet" data-dialog="help"><svg class="icon"><use href="#i-help"/></svg><span>עזרה</span></button>
       <button class="quiet" data-dialog="report"><svg class="icon"><use href="#i-flag"/></svg><span>דיווח</span></button>
     </div>
@@ -300,6 +302,7 @@
         <tr><th>קפיצת זום</th><td></td><td><kbd>E</kbd> <kbd>Q</kbd></td><td>RB, LB</td></tr>
         <tr><th>כיוון לאזור (באימון)</th><td>כפתור</td><td><kbd>A</kbd></td><td></td></tr>
         <tr><th>אני מזוהה</th><td>כפתור</td><td><kbd>רווח</kbd></td><td>A</td></tr>
+        <tr><th>השהיה</th><td>כפתור למעלה</td><td><kbd>Esc</kbd></td><td></td></tr>
       </tbody>
     </table>
     <div class="buttons">
@@ -360,6 +363,11 @@
     <article></article>
   </dialog>
 
+  <dialog id="pause" aria-labelledby="pauseTitle">
+    <h2 id="pauseTitle">מושהה</h2>
+    <p>השעון עצר. המצלמה והמפה מוסתרות עד שממשיכים.</p>
+    <div class="buttons"><button id="resume" class="primary" autofocus>המשך</button></div>
+  </dialog>
   <dialog id="noPicture" aria-labelledby="noPictureTitle">
     <header><h2 id="noPictureTitle">תמונת המצלמה לא עולה</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
     <p>בדרך כלל זה קורה כשלכרטיס המסך נגמר הזיכרון. סגרו לשוניות ותוכנות כבדות ונסו שוב. אם זה חוזר, סגרו את הדפדפן לגמרי ופתחו מחדש, או נסו דפדפן אחר.</p>

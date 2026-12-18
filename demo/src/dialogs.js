@@ -58,7 +58,7 @@ export function setupDialogs() {
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.target.close();
     }
     // After a mouse click the keys go back to the game, and Space does not press the same button again
-    if (e.detail && !isCovered()) e.target.closest('button')?.blur();
+    if (e.detail && !isCovered()) e.target.closest('button, a')?.blur(); // a: the map's + and -
   });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') $('settings').close(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').open) { $('settings').close(); e.preventDefault(); } });
 }

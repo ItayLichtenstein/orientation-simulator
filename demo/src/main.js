@@ -72,7 +72,7 @@ const coach = createCoach($('coach'));
 const round = createRound($('result'), { label: $('roundNow'), game: () => state.game, next: () => nextExercise(), again: () => newScenario(), home: () => goHome() });
 // A hand on a start button: the sharp photo starts loading, a moment before the click
 for (const b of document.querySelectorAll('[data-play]')) for (const type of ['pointerenter', 'focus']) b.addEventListener(type, () => world.startPhoto(), { once: true });
-const phone = createPhone($('phone'), { declare: () => mainAction(), pointTo: () => { if (!start.open) pointTo(); } });
+const phone = createPhone($('phone'), { declare: () => mainAction(), pointTo: () => { if (!start.open && !isCovered()) pointTo(); } });
 
 // ============================== CESIUM ==============================
 // Cesium draws only the sources that are not our own world. It takes a second share of the graphics card, so it starts
@@ -454,8 +454,17 @@ function declare() {
 }
 
 // Space, the button on the phone and the button on a game controller: declare, and after the result go on
+// Pause: a window over everything. Like any window it stops the clock and the aircraft and hides the camera and the map
+// behind a solid background (body.held), and the keys, the phone and the controller wait. Esc or "Continue" goes on
+const playing = () => state.startTime !== null && !state.stopped && !start.open && !isCovered();
+function pause() { if (playing()) $('pause').showModal(); }
+$('resume').addEventListener('click', () => $('pause').close());
+$('pauseBtn').addEventListener('click', pause);
+// A hidden tab pauses too, so the clock does not run while the player is elsewhere
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
 function mainAction() {
-  if (start.open) return;
+  if (start.open || isCovered()) return; // also not while paused: the phone and the controller wait too
   if (round.waiting) round.press();
   else declare();
 }
@@ -504,13 +513,28 @@ for (const type of ['gesturestart', 'gesturechange']) $('camPane').addEventListe
 
 const keys = new Set();
 let zoomHeld = 0; // -1 = in, +1 = out, while a zoom button on the screen is pressed
+// A text field takes its keys. Everything else (a button, a link, a list, the map) leaves Space to the game
+const typing = (el) => el.isContentEditable || el.tagName === 'TEXTAREA'
+  || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'button', 'submit', 'reset'].includes(el.type));
+// Space is "I'm identified" during play, wherever the focus is: after a click on the map's + (a link), in the settings
+// (a list) or on a button. Caught first, and its keyup too, so the focused element does not also press itself
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || start.open || isCovered() || typing(e.target)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (!e.repeat) mainAction();
+}, true);
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space' && !start.open && !isCovered() && !typing(e.target)) e.preventDefault();
+}, true);
 window.addEventListener('keydown', (e) => {
   if (start.open || isCovered()) return; // the start page and the windows have their own buttons
+  // Esc pauses; Esc again, or "Continue", goes on. preventDefault: the same press would also close the new window at once
+  if (e.code === 'Escape') { if (!e.defaultPrevented && !$('settings').open && !state.picking && !e.repeat) { e.preventDefault(); pause(); } return; }
   // A button chosen with Tab is pressed as usual
-  if (['Space', 'Enter'].includes(e.code) && e.target.matches('button:focus-visible, a, summary')) return;
+  if (e.code === 'Enter' && e.target.matches('button:focus-visible, a, summary')) return;
   if (e.code === 'Enter') { if (!e.repeat && round.waiting) round.press(); return; }
   if (e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !(e.target.type === 'range' && !e.code.startsWith('Arrow')))) return;
-  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) mainAction(); return; }
   // Left-hand buttons (WASD area): W/S hold = continuous zoom, E/Q = field jump, A = Point to, D = stabilization mode
   if (e.code === 'KeyP' || e.code === 'KeyA') { if (!e.repeat) pointTo(); return; }
   if (e.code === 'KeyL' || e.code === 'KeyD') { if (!e.repeat && !state.game) nextStabMode(); return; }

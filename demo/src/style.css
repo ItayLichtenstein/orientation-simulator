@@ -181,6 +181,10 @@ kbd { padding: 1px 7px; border: 1px solid var(--outline); border-radius: 5px; fo
 #look output { font-size: 13px; direction: ltr; text-align: right; }
 body:not(.dev) .dev { display: none !important; }
 
+/* Pause: small and in the middle, over a solid background (body.held) */
+#pause { width: min(360px, calc(100vw - 24px)); text-align: center; }
+#pause h2 { font-size: 26px; }
+#pause p { color: var(--muted); }
 #noPicture p { margin-bottom: 16px; }
 #whyPicture { max-height: 120px; overflow-y: auto; overflow-wrap: anywhere; font-size: 13px; color: var(--muted); }
 #page { width: min(720px, calc(100vw - 24px)); }

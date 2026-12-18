@@ -183,6 +183,8 @@ body:not(.dev) .dev { display: none !important; }
 
 /* Pause: small and in the middle, over a solid background (body.held) */
 #pause { width: min(360px, calc(100vw - 24px)); text-align: center; }
+/* Behind it the game stays faintly there, but too dark and blurred to read a street or a house */
+body.held #pause::backdrop { background: rgb(17 18 20 / .88); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
 #pause h2 { font-size: 26px; }
 #pause p { color: var(--muted); }
 #noPicture p { margin-bottom: 16px; }

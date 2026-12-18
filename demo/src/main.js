@@ -735,7 +735,7 @@ function step() {
   }
   // זום מוצג כשדה ראייה אופקי, כמו בתצוגה של חוזי
   // North arrow: screen "up" is the camera heading, so north is rotated by -heading (plus a small built-in error)
-  $('north').style.transform = `rotate(${-(state.heading / DEG) + state.northErr}deg)`;
+  $('north').style.setProperty('--rot', `${-(state.heading / DEG) + state.northErr}deg`);
   // Sensor depression: -90 = straight down, 0 = horizon
   $('depNow').textContent = `השפלה \u2066${Math.round(state.pitch / DEG)}°\u2069`; // LTR isolate keeps the minus sign in place
 }

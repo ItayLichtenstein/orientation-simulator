@@ -31,6 +31,10 @@ float getThermalValue(float id, vec3 place, vec3 photo, float sunlight, float sh
 		// One even tone per roof (concrete and whitewash, or red tiles that heat up more), a little different from roof
 		// to roof, lighter on the side that faces the sun. The sharp parapet line is drawn in shading.frag
 		value = mix(thermal0.x + 0.04, thermal0.y, place.g * 0.3) + random * 0.07;
+		// Things on the roof: only clear ones, each with a sharp edge. Small differences of the photo are left out
+		float thing = brightness - usual;
+		// Bright ones a little less: whitewash patches are bright too, and should not turn into stains
+		value += thing < 0. ? -smoothstep(0.07, 0.22, -thing) * 0.17 : smoothstep(0.10, 0.26, thing) * 0.11;
 		value += (sunlight - 0.65) * (up < 0.98 ? 0.30 : 0.10);
 		value -= shaded * 0.05;
 	} else if (id == THERMAL_WALL) {

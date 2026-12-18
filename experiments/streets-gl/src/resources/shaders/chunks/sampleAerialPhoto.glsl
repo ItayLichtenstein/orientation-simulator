@@ -12,11 +12,40 @@ vec2 getPhotoPlace(sampler2D photo, vec2 uv, float start) {
     return (uv * (tiles - PHOTO_SPARE_TILES) + vec2(mod(start, 64.), floor(start / 64.))) / tiles;
 }
 
+// Close up, one dot of the photo covers several dots of the screen. Plain mixing of the four nearest dots then smears
+// small things (a water heater is two or three dots of the photo), so a sharper curve through sixteen dots is used
+vec4 samplePhotoSharp(sampler2D photo, vec2 place, vec2 size) {
+    vec2 at = place * size;
+    vec2 first = floor(at - 0.5) + 0.5;
+    vec2 f = at - first;
+    vec2 w0 = f * (-0.5 + f * (1. - 0.5 * f));
+    vec2 w1 = 1. + f * f * (-2.5 + 1.5 * f);
+    vec2 w2 = f * (0.5 + f * (2. - 1.5 * f));
+    vec2 w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2;
+    vec2 p0 = (first - 1.) / size;
+    vec2 p3 = (first + 2.) / size;
+    vec2 p12 = (first + w2 / w12) / size;
+    vec4 color = textureLod(photo, vec2(p0.x, p0.y), 0.) * w0.x * w0.y
+        + textureLod(photo, vec2(p12.x, p0.y), 0.) * w12.x * w0.y
+        + textureLod(photo, vec2(p3.x, p0.y), 0.) * w3.x * w0.y
+        + textureLod(photo, vec2(p0.x, p12.y), 0.) * w0.x * w12.y
+        + textureLod(photo, vec2(p12.x, p12.y), 0.) * w12.x * w12.y
+        + textureLod(photo, vec2(p3.x, p12.y), 0.) * w3.x * w12.y
+        + textureLod(photo, vec2(p0.x, p3.y), 0.) * w0.x * w3.y
+        + textureLod(photo, vec2(p12.x, p3.y), 0.) * w12.x * w3.y
+        + textureLod(photo, vec2(p3.x, p3.y), 0.) * w3.x * w3.y;
+    return clamp(color, 0., 1.);
+}
+
 // One square: its color, and in w how much of it to use
 vec4 getPhoto(sampler2D photo, vec2 uv, vec4 transform, vec2 dx, vec2 dy) {
-    float tiles = float(textureSize(photo, 0).x) / PHOTO_TILE_PIXELS;
+    vec2 size = vec2(textureSize(photo, 0));
+    float tiles = size.x / PHOTO_TILE_PIXELS;
     float scale = (tiles - PHOTO_SPARE_TILES) / tiles;
-    vec4 color = textureGrad(photo, getPhotoPlace(photo, uv, transform.w), dx * scale, dy * scale);
+    vec2 place = getPhotoPlace(photo, uv, transform.w);
+    float dots = max(length(dx), length(dy)) * scale * size.x; // photo dots per screen dot
+    vec4 color = dots < 0.6 ? samplePhotoSharp(photo, place, size) : textureGrad(photo, place, dx * scale, dy * scale);
     return vec4(color.rgb, color.a * getPhotoMask(uv, transform.z));
 }
 
@@ -92,8 +121,10 @@ vec3 getThermalSurroundings(vec3 photo) {
     return getThermalSurroundingsAway(photo, vec2(0));
 }
 
-// A roof in the thermal picture is one even surface, as in a real thermal camera: what lies on it in the photo is
-// not drawn. Returns red tiles (0 or 1), which heat up more than concrete. Call it after sampleAerialPhoto
+// A roof in the thermal picture is one even surface, as in a real thermal camera, with only the things that stand on it
+// (water heaters, tanks, air conditioners): x = red tiles (0 or 1), which heat up more than concrete; y = the usual
+// brightness of the roof right around, so that a thing on it is told by how much it differs. Call it after sampleAerialPhoto
 vec2 getRoofMarks(vec3 photo) {
-    return vec2(smoothstep(0.45, 0.55, getThermalSurroundings(photo).y), 0.5);
+    vec3 around = sampleAerialPhotoAround(3., vec2(0), photo);
+    return vec2(smoothstep(0.45, 0.55, getThermalSurroundings(photo).y), dot(around, vec3(0.3, 0.59, 0.11)));
 }

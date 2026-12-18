@@ -124,7 +124,12 @@ vec3 getThermalSurroundings(vec3 photo) {
 // A roof in the thermal picture is one even surface, as in a real thermal camera, with only the things that stand on it
 // (water heaters, tanks, air conditioners): x = red tiles (0 or 1), which heat up more than concrete; y = the usual
 // brightness of the roof right around, so that a thing on it is told by how much it differs. Call it after sampleAerialPhoto
+// Shadow in the photo is not a thing on the roof: it is either a neighbour's shadow, which the engine draws itself, or
+// ground beside the building where the outline and the photo do not quite agree (often the building's own shadow, which
+// has its shape). A dark dot in dark surroundings counts as shadow and is left out; a dark thing on a bright roof stays
 vec2 getRoofMarks(vec3 photo) {
-    vec3 around = sampleAerialPhotoAround(3., vec2(0), photo);
-    return vec2(smoothstep(0.45, 0.55, getThermalSurroundings(photo).y), dot(around, vec3(0.3, 0.59, 0.11)));
+    float usual = dot(sampleAerialPhotoAround(3., vec2(0), photo), vec3(0.3, 0.59, 0.11));
+    float brightness = dot(photo, vec3(0.3, 0.59, 0.11));
+    float shadow = smoothstep(0.22, 0.12, brightness) * smoothstep(0.34, 0.22, usual);
+    return vec2(smoothstep(0.45, 0.55, getThermalSurroundings(photo).y), mix(usual, brightness, shadow));
 }

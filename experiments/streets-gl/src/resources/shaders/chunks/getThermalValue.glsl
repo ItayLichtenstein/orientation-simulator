@@ -34,7 +34,7 @@ float getThermalValue(float id, vec3 place, vec3 photo, float sunlight, float sh
 		// Things on the roof: only clear ones, each with a sharp edge. Small differences of the photo are left out
 		float thing = brightness - usual;
 		// Bright ones a little less: whitewash patches are bright too, and should not turn into stains
-		value += thing < 0. ? -smoothstep(0.07, 0.22, -thing) * 0.17 : smoothstep(0.10, 0.26, thing) * 0.11;
+		value += thing < 0. ? -smoothstep(0.20, 0.32, -thing) * 0.14 : smoothstep(0.24, 0.36, thing) * 0.10;
 		value += (sunlight - 0.65) * (up < 0.98 ? 0.30 : 0.10);
 		value -= shaded * 0.05;
 	} else if (id == THERMAL_WALL) {

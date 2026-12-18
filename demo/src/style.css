@@ -264,9 +264,17 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 .areas button.active { font-weight: 700; }
 .within { display: flex; gap: 8px; margin-top: 8px; }
 .within select { min-height: 34px; border-color: var(--line); background: none; color: var(--muted); font-size: 14px; font-weight: 400; }
-/* Step 1: what to play. Three tabs, a big touch target each */
-#start .tabs { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
-#start .tabs button { min-height: 48px; border: 0; border-radius: 10px; font-size: 17px; font-weight: 600; color: var(--muted); }
+/* Step 1: competitive or not. Two tabs, a big touch target each, with what is inside them under the name */
+#start .tabs { display: grid; grid-template-columns: repeat(2, 1fr); padding: 4px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+#start .tabs button { min-height: 60px; border: 0; border-radius: 10px; font-size: 18px; font-weight: 700; color: var(--muted); flex-direction: column; gap: 2px; }
+#start .tabs small { font-size: 13px; font-weight: 400; color: var(--muted); }
+/* Competitive: its two games side by side, each with one line on what it is */
+#start .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+#start .kinds button { min-height: 64px; padding: 8px 12px; flex-direction: column; gap: 2px; border-color: var(--line); }
+#start .kinds button b { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; }
+#start .kinds button small { font-size: 13px; font-weight: 400; color: var(--muted); }
+#start .kinds button.active { border-color: var(--accent); background: var(--chosen); }
+#start .kinds button.active small { color: var(--text); }
 #start .tabs button:hover { background: var(--raised); color: var(--text); }
 #start .tabs button[aria-selected=true] { background: var(--raised); color: var(--text); box-shadow: inset 0 -3px 0 var(--accent); }
 #start .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }

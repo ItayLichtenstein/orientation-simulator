@@ -10,10 +10,10 @@ const REGIONS = [
   { id: 'tlv', name: 'תל אביב', starts: 'תל אביב', x: 133, y: 190 },
   { id: 'gaza', name: 'עזה', region: 'עזה', within: true, x: 93, y: 253 },
 ];
-// The three tabs: what the mode is, and what its one primary button says
+// The modes: competitive (game, daily) and not (training). What its one primary button says, and for training what it is
 const MODES = {
-  game: { what: '<b>5 מטרות, ניקוד ושיא.</b> ההגדרות קבועות לכל המשחק.', go: 'התחל משחק' },
-  daily: { what: '<b>אותן 5 מטרות לכולם, פעם ביום.</b> האזור משתנה כל יום.', go: 'לאתגר של היום', over: 'לטבלה של היום' },
+  game: { go: 'התחל משחק' },
+  daily: { go: 'לאתגר של היום', over: 'לטבלה של היום' },
   training: { what: '<b>בלי סוף ובלי ניקוד.</b> אפשר להחליף אזור ומצלמה גם באמצע.', go: 'התחל אימון' },
 };
 const PLACES = [['', 'כל הרצועה'], ['עזה', "עזה וג'באליה"], ["ח'אן יונס", "ח'אן יונס"]];
@@ -64,12 +64,14 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
   const next = (last) => (fitting().find((a) => a.i > last) ?? fitting()[0]).i;
   let area = next(saved.area ?? -1);
   let level = saved.level === 'pro' ? 'pro' : 'regular';
-  // A returning player opens on the mode played last, or on today's challenge while it is still open
+  // The page always opens on competitive: on the game played last there, or on today's challenge while it is open
   const returning = Object.keys(saved).length > 0;
-  let tab = MODES[saved.tab] ? saved.tab : 'game';
-  if (returning && !daily.status(level).done) tab = 'daily';
+  let kind = saved.kind === 'daily' ? 'daily' : 'game';
+  if (returning && !daily.status(level).done) kind = 'daily';
+  let tab = kind; // game, daily or training
   root.toggleAttribute('data-returning', returning);
   const tabs = [...root.querySelectorAll('[role=tab]')];
+  const groupOf = (t) => (t === 'training' ? 'practice' : 'compete');
   const within = $('.within');
   const picker = $('.where'), pickerHome = picker.parentElement;
   const go = $('.go');
@@ -87,18 +89,19 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     for (const b of root.querySelectorAll('[data-level]')) mark(b, b.dataset.level === level);
     $('.levelNote').textContent = level === 'pro' ? 'מתחילים במבט קדימה ומחפשים את האזור לבד, בלי עקבה' : 'המצלמה מתחילה באזור המטרה ויש עקבה';
     $('.chosen').textContent = region.within && time.value === 'before' ? `${region.name} לפני המלחמה` : region.name;
-    // The tab and only its rows
+    // The tab, the game inside it, and only their rows
     root.dataset.tab = tab;
     for (const t of tabs) {
-      const on = t.dataset.tab === tab;
+      const on = t.dataset.group === groupOf(tab);
       t.setAttribute('aria-selected', on);
       t.tabIndex = on ? 0 : -1;
     }
-    $('[role=tabpanel]').setAttribute('aria-labelledby', `tab-${tab}`);
+    for (const b of root.querySelectorAll('[data-kind]')) mark(b, b.dataset.kind === tab);
+    $('[role=tabpanel]').setAttribute('aria-labelledby', `tab-${groupOf(tab)}`);
     for (const part of root.querySelectorAll('[data-for]')) part.hidden = !part.dataset.for.split(' ').includes(tab);
     const today = daily.status(level);
     $('.dot').hidden = today.done;
-    $('.what').innerHTML = MODES[tab].what;
+    if (tab === 'training') $('.what').innerHTML = MODES.training.what;
     const status = $('.status');
     status.textContent = tab === 'daily' ? today.text : '';
     status.hidden = !status.textContent;
@@ -109,7 +112,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
   const mark = (button, on) => { button.classList.toggle('active', on); button.setAttribute('aria-pressed', on); };
   const restart = () => { shown = 0; since = performance.now(); };
   const save = () => localStorage.setItem(STORE, JSON.stringify({
-    region: region.id, area, tab, place: place.value, time: time.value, mode: look.mode, start: startMode.value, level,
+    region: region.id, area, kind, place: place.value, time: time.value, mode: look.mode, start: startMode.value, level,
     northOn: document.getElementById('northOn').checked, footprintOn: document.getElementById('footprintOn').checked,
   }));
 
@@ -165,7 +168,8 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
   }
   for (const b of root.querySelectorAll('[data-level]')) b.addEventListener('click', () => { level = b.dataset.level; save(); draw(); });
   // Tabs only change what is shown: the area that loads behind the page stays (the challenge loads its own on play)
-  const choose = (t) => { tab = t.dataset.tab; draw(); };
+  const choose = (t) => { tab = t.dataset.group === 'practice' ? 'training' : kind; draw(); };
+  for (const b of root.querySelectorAll('[data-kind]')) b.addEventListener('click', () => { kind = tab = b.dataset.kind; save(); draw(); });
   for (const t of tabs) {
     t.addEventListener('click', () => choose(t));
     t.addEventListener('keydown', (e) => { // arrows move between tabs, right to left like the page

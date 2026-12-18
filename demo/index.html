@@ -37,14 +37,17 @@
       <h1>סימולטור הזדהות</h1>
       <p class="lead"><b>בואו להיות מפעילי כטמ״ם. תמצאו את המטרה כמה שיותר מהר.</b><span class="second"><br />מצאו בתמונת המצלמה את הבית שמסומן במפה, והביאו אליו את הצלב.</span></p>
       <img class="hero" src="/hero.jpg" width="1200" height="600" alt="משמאל מפה עם בית מסומן בעיגול אדום, מימין אותו בית בתמונה תרמית, מהצד ומכיוון אחר" />
-      <!-- Step 1: what to play. Step 2: only that mode's settings, then one primary button -->
-      <div class="tabs" role="tablist" aria-label="מה משחקים">
-        <button role="tab" id="tab-game" data-tab="game" aria-controls="startPanel">משחק</button>
-        <button role="tab" id="tab-daily" data-tab="daily" aria-controls="startPanel">האתגר היומי<span class="dot" title="עוד לא שיחקתם היום" hidden></span></button>
-        <button role="tab" id="tab-training" data-tab="training" aria-controls="startPanel">אימון</button>
+      <!-- Step 1: competitive or not. Competitive shows its two games at once. Step 2: that mode's settings, one primary button -->
+      <div class="tabs" role="tablist" aria-label="איך משחקים">
+        <button role="tab" id="tab-compete" data-group="compete" aria-controls="startPanel">תחרותי<small>משחק · האתגר היומי</small></button>
+        <button role="tab" id="tab-practice" data-group="practice" aria-controls="startPanel">לא תחרותי<small>אימון חופשי</small></button>
       </div>
       <div class="panel" role="tabpanel" id="startPanel">
-        <p class="what"></p>
+        <div class="kinds" data-for="game daily" role="group" aria-label="מה משחקים">
+          <button data-kind="game"><b>משחק</b><small>5 מטרות, ניקוד ושיא</small></button>
+          <button data-kind="daily"><b>האתגר היומי<span class="dot" title="עוד לא שיחקתם היום" hidden></span></b><small>אותן מטרות לכולם, פעם ביום</small></button>
+        </div>
+        <p class="what" data-for="training"></p>
         <div class="rows">
           <span class="label" data-for="game training">אזור</span>
           <span class="value" data-for="game training"><span class="place"><svg class="icon"><use href="#i-pin"/></svg><span class="chosen"></span></span><button class="change" data-dialog="setup" aria-label="שינוי אזור">שינוי</button></span>

@@ -829,9 +829,9 @@ function drawPlane(x, y) {
   const fx = Math.sin(planeTrack), fy = -Math.cos(planeTrack), sx = -fy, sy = fx; // forward and side, screen px
   const seg = (f, s1, s2) => `M${(x + f * fx + s1 * sx).toFixed(1)} ${(y + f * fy + s1 * sy).toFixed(1)}L${(x + f * fx + s2 * sx).toFixed(1)} ${(y + f * fy + s2 * sy).toFixed(1)}`;
   const line = (f1, f2) => `M${(x + f1 * fx).toFixed(1)} ${(y + f1 * fy).toFixed(1)}L${(x + f2 * fx).toFixed(1)} ${(y + f2 * fy).toFixed(1)}`;
-  return line(-15, 15) + seg(5, -15, 15) + seg(-11, -6, 6);
+  return line(-30, 30) + seg(10, -30, 30) + seg(-22, -12, 12);
 }
-const planeMarker = createMark(drawPlane, 17, [{ color: '#000', opacity: 0.6, weight: 4.6, lineCap: 'round' }, { color: '#3fa7ff', weight: 2.2, lineCap: 'round' }]);
+const planeMarker = createMark(drawPlane, 34, [{ color: '#000', opacity: 0.6, weight: 5.4, lineCap: 'round' }, { color: '#3fa7ff', weight: 2.8, lineCap: 'round' }]);
 const hitMarker = createMark((x, y) => `M${x} ${y - 9}l9 9l-9 9l-9 -9z`, 10, [{ color: '#000', weight: 2, fill: true, fillColor: '#ffd400', fillOpacity: 1 }]);
 const hitLine = L.polyline([], { color: '#ffd400', weight: 2 });
 // The aircraft's orbit: thin yellow circle plus a yellow dot at its centre

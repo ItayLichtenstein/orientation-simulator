@@ -93,11 +93,10 @@ body.game #pointTo, body.pro #footprint, body.daily #bar .modes { display: none;
 #hud span { background: rgba(0,0,0,.65); padding: 3px 9px; border-radius: 6px; }
 #hud span:empty { display: none; }
 #timer { font-size: 17px; line-height: 23px; }
-/* North arrow: orbits the crosshair just outside its lines. The whole ring turns by -heading, so the arrow sits on
-   the north side of the crosshair and points north; the N turns back to stay upright. */
-#north { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 10; pointer-events: none; --rot: 0deg; transform: rotate(var(--rot)); }
-#north .arrow { position: absolute; left: -6px; top: -54px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 15px solid rgba(255,255,255,.95); filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
-#north .n { position: absolute; left: -8px; top: -73px; width: 16px; text-align: center; transform: rotate(calc(-1 * var(--rot))); font: bold 11px/16px ui-monospace, Menlo, monospace; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+/* North arrow: an open chevron that orbits the crosshair on a hidden ring well outside its lines. The ring turns by
+   -heading, so the chevron sits on the north side of the crosshair and points north. */
+#north { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 10; pointer-events: none; transform: rotate(var(--rot, 0deg)); }
+#north .arrow { position: absolute; left: -8px; top: -100px; width: 16px; height: 16px; transform: rotate(45deg); border-style: solid; border-color: #39ff5a; border-width: 3px 0 0 3px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1.5px #000); }
 #zoomBar { position: absolute; top: 50%; inset-inline-end: 12px; transform: translateY(-50%); z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #zoomBar button { width: 40px; padding: 0; font-size: 22px; background: rgba(0,0,0,.65); }
 #zoomTrack { position: relative; width: 4px; height: 150px; background: rgba(255,255,255,.4); border-radius: 2px; box-shadow: 0 0 2px #000; }
@@ -105,11 +104,12 @@ body.game #pointTo, body.pro #footprint, body.daily #bar .modes { display: none;
 #zoomTrack .tick { position: absolute; left: -6px; width: 16px; height: 2px; margin-bottom: -1px; background: #fff; box-shadow: 0 0 2px #000; }
 #zoomMarker { position: absolute; left: -7px; width: 18px; height: 6px; margin-bottom: -3px; background: var(--accent); border-radius: 3px; box-shadow: 0 0 2px #000; }
 
-#actions { position: absolute; bottom: 28px; inset-inline: 12px; z-index: 10; display: flex; justify-content: center; align-items: center; gap: 10px; pointer-events: none; }
+/* "I'm identified" centred; in training the smaller "point to" sits right below it */
+#actions { position: absolute; bottom: 20px; inset-inline: 12px; z-index: 10; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; pointer-events: none; }
 #actions button { pointer-events: auto; }
-#pointTo { min-height: 48px; background: rgba(17,18,20,.8); }
-#declare { min-width: 150px; box-shadow: 0 2px 12px rgba(0,0,0,.5); }
-@container (max-width: 400px) { #actions { flex-direction: column; } }
+#declare { order: 1; min-width: 150px; box-shadow: 0 2px 12px rgba(0,0,0,.5); }
+#pointTo { order: 2; min-height: 32px; padding: 4px 12px; font-size: 13px; gap: 6px; background: rgba(17,18,20,.8); }
+#pointTo .icon { width: 15px; height: 15px; }
 #status { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); z-index: 10; background: rgba(17,18,20,.88); padding: 6px 14px; border-radius: var(--radius); max-width: 90%; }
 #status:empty { display: none; }
 

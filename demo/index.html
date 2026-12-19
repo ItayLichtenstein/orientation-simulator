@@ -34,11 +34,10 @@
 
   <!-- Start page (src/start.js): the area loads behind it while the player chooses. Then the same page is the loading page -->
   <div id="start" data-view="choose">
-    <!-- Ops-room look: a status strip and the photo's caption (decoration only; credits also in info.html) -->
+    <!-- Ops-room look: a status strip (decoration only). Photo credits are in info.html -->
     <div class="ops" aria-hidden="true"><span><i></i>LINK</span><span><i></i>GPS</span><span><i></i>EO/IR</span><span>SIM · <span class="simDate"></span></span></div>
-    <div class="photoCap" aria-hidden="true">MQ-9 · FLIGHTLINE<small>Photo: USAF / Lance Cheung, public domain</small></div>
     <div class="card">
-      <div class="shot" aria-hidden="true"><span>Hermes 450 · Photo: U.S. CBP / Gerald L. Nino, public domain</span></div>
+      <div class="shot" aria-hidden="true"></div>
       <div class="kicker" aria-hidden="true">GCS // UAV OPERATOR TRAINER</div>
       <h1>סימולטור הזדהות</h1>
       <p class="lead"><b>בואו להיות מפעילי כטמ״ם. תמצאו את המטרה כמה שיותר מהר.</b><span class="second"><br />מצאו בתמונת המצלמה את הבית שמסומן במפה, והביאו אליו את הצלב.</span></p>
@@ -123,7 +122,6 @@
 
   <!-- Shown instead of the simulator when it cannot run here (src/boot.js) -->
   <div id="blocked" hidden>
-    <div class="photoCap" aria-hidden="true">MQ-9 · IN FLIGHT<small>Photo: USAF, public domain</small></div>
     <div class="card">
       <div class="kicker" aria-hidden="true">GCS // UAV OPERATOR TRAINER</div>
       <h1></h1>

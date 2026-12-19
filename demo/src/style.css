@@ -104,7 +104,7 @@ body.game #pointTo, body.pro #footprint, body.daily #bar .modes { display: none;
 /* North arrow: an open chevron that orbits the crosshair on a hidden ring well outside its lines. The ring turns by
    -heading, so the chevron sits on the north side of the crosshair and points north. */
 #north { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 10; pointer-events: none; transform: rotate(var(--rot, 0deg)); }
-#north .arrow { position: absolute; left: -8px; top: -100px; width: 16px; height: 16px; transform: rotate(45deg); border-style: solid; border-color: #39ff5a; border-width: 3px 0 0 3px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1.5px #000); }
+#north .arrow { position: absolute; left: -8px; top: -126px; width: 16px; height: 16px; transform: rotate(45deg); border-style: solid; border-color: #39ff5a; border-width: 3px 0 0 3px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1.5px #000); }
 #zoomBar { position: absolute; top: 50%; inset-inline-end: 12px; transform: translateY(-50%); z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #zoomBar button { width: 40px; padding: 0; font-size: 22px; background: rgba(0,0,0,.65); }
 #zoomTrack { position: relative; width: 4px; height: 150px; background: rgba(255,255,255,.4); border-radius: 2px; box-shadow: 0 0 2px #000; }
@@ -431,3 +431,37 @@ dialog { border-color: #3c4a3f; border-radius: var(--radius-card); background: v
 /* With the "needs a computer" page up, the game screen behind it is not laid out: its top bar was wider than a phone and
    widened the page, which cut the card on the left */
 body:has(> #blocked:not([hidden])) > :is(#bar, #app) { display: none; }
+/* A computer screen of ordinary height (1280x720 to 1920x1080, browser bars included): the whole start page fits
+   without scrolling. The redesign's strip, frame and padding had made it taller than the window */
+@media (min-width: 900px) and (max-height: 900px) {
+  #start { padding: 34px 16px 8px; }
+  #start .card { margin-top: clamp(8px, 4vh - 8px, 40px); padding: 16px 22px 12px; }
+  #start .shot { margin: -16px -22px 12px; height: 120px; }
+  #start h1 { font-size: 28px; }
+  #start .lead { margin: 2px 0 10px; font-size: 16px; }
+  #start .tabs button { min-height: 50px; }
+  #start .panel { margin-top: 10px; padding: 14px 16px; }
+  #start .kinds { margin-bottom: 12px; }
+  #start .kinds button { min-height: 54px; padding: 6px 12px; }
+  #start .rows { gap: 8px 16px; }
+  #start .go { min-height: 46px; margin-top: 12px; }
+  #start .extras { margin-top: 6px; }
+  #start .extras button { min-height: 36px; }
+  #start .links { margin-top: 2px; }
+}
+/* Shorter still (a laptop with the browser's bars): the second line of the welcome goes */
+@media (min-width: 900px) and (max-height: 700px) {
+  #start .lead .second { display: none; }
+  #start .card { margin-top: 4px; }
+  #start .tabs button { min-height: 44px; }
+  #start h1 { font-size: 26px; }
+  #start .panel { padding: 12px 16px; }
+  #start .kinds { margin-bottom: 10px; }
+  #start .kinds button { min-height: 48px; }
+  #start .go { margin-top: 10px; }
+  #start .loading { margin-top: 6px; }
+  #start .rows .modes button { min-height: 32px; }
+  #start button.change { min-height: 28px; }
+  #start .extras button { min-height: 32px; }
+  #start .links :is(a, button) { min-height: 28px; }
+}

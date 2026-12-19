@@ -64,7 +64,7 @@ export function createRound(card, { label, game, next, again, home }) {
 
   function show(html, buttons, summary = false) {
     setSummary(summary);
-    card.innerHTML = `${html}<div class="buttons"></div>`;
+    card.innerHTML = `<div class="scroll">${html}</div><div class="buttons"></div>`;
     card.lastChild.append(...buttons.map(([text, action], i) => {
       const button = document.createElement('button');
       button.textContent = text;

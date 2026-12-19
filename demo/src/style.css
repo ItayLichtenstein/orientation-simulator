@@ -58,7 +58,7 @@ dialog:not(#settings) :is(.buttons, .actions) { display: flex; flex-wrap: wrap; 
 dialog:not(#settings) :is(.buttons, .actions) > button { flex: 1 1 160px; min-height: 48px; }
 /* Open-and-close parts inside windows: the same arrow at the end of the line everywhere */
 /* One rhythm between the parts of a window; a part with its own margin keeps it */
-dialog > :where(* + *) { margin-top: 12px; }
+.scroll > :where(* + *) { margin-top: 12px; }
 dialog summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500; list-style: none; }
 dialog summary::-webkit-details-marker { display: none; }
 dialog summary::after { content: ""; margin-inline-start: auto; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
@@ -146,7 +146,7 @@ body.game #pointTo, body.pro #footprint, body.daily #bar .modes { display: none;
 .scores li.me { background: var(--chosen); }
 .scores .nick { flex-direction: row; display: flex; gap: 6px; margin: 6px 0; }
 .nick input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid var(--outline); border-radius: var(--radius); background: var(--raised); color: var(--text); font: inherit; }
-#result .buttons { position: sticky; bottom: -18px; margin: 14px 0 -18px; padding: 10px 0 18px; background: inherit; }
+#result .buttons { display: flex; gap: 10px; padding: 4px var(--px) var(--pb); }
 #result .buttons .primary { flex: 1; }
 #result .buttons button { min-height: 48px; padding: 0 12px; white-space: nowrap; }
 
@@ -170,7 +170,7 @@ body:not(.phoneOn) .phoneOnText, body.phoneOn .phoneOffText { display: none; }
 #help ol { margin-bottom: 14px; }
 #help h3 { color: var(--accent); font-size: 15px; font-weight: 600; }
 #start:not([hidden]) ~ #help #replayCoach { display: none; }
-dialog > header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+dialog > header { display: flex; justify-content: space-between; align-items: center; }
 dialog h2 { font-size: 20px; }
 dialog h3 { margin-bottom: 4px; font-size: 14px; font-weight: 500; color: var(--muted); }
 dialog .x { width: 44px; min-height: 44px; margin: -6px; padding: 0; border-color: transparent; }
@@ -202,7 +202,6 @@ body.held #pause::backdrop { background: rgb(17 18 20 / .88); -webkit-backdrop-f
 #noPicture p { margin-bottom: 16px; }
 #whyPicture { max-height: 120px; overflow-y: auto; overflow-wrap: anywhere; font-size: 13px; color: var(--muted); }
 #page { width: min(720px, calc(100vw - 24px)); }
-#page header { position: sticky; top: -20px; z-index: 1; margin: -20px -22px 0; padding: 10px 22px; background: var(--surface); }
 /* A link to a part of the page lands with its heading under the sticky bar, not behind it */
 #page [id] { scroll-margin-top: 64px; }
 #page article { font-size: 16px; line-height: 1.6; }
@@ -286,6 +285,8 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 #start .tabs { display: grid; grid-template-columns: repeat(2, 1fr); padding: 4px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
 #start .tabs button { min-height: 60px; border: 0; border-radius: 10px; font-size: 18px; font-weight: 700; color: var(--muted); flex-direction: column; gap: 2px; }
 #start .tabs small { font-size: 13px; font-weight: 400; color: var(--muted); }
+/* Room between the second line and the yellow bar under the chosen tab */
+#start .tabs button { padding-bottom: 7px; line-height: 1.25; }
 /* Competitive: its two games side by side, each with one line on what it is */
 #start .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
 #start .kinds button { min-height: 64px; padding: 8px 12px; flex-direction: column; gap: 2px; border-color: var(--line); }
@@ -371,7 +372,7 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 /* The summary of a game: in the middle of the screen, the page behind it dark and still (src/round.js) */
 body.summaryOpen::after { content: ''; position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.72); }
 #result.summary { position: fixed; z-index: 2001; top: 50%; bottom: auto; left: 50%; transform: translate(-50%, -50%); width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 24px 28px; }
-#result.summary { --pt: 24px; --px: 28px; }
+#result.summary { --pt: 24px; --px: 28px; --pb: 24px; padding: 0; }
 #result.summary h2 { font-size: 26px; }
 #result.summary .numbers { gap: 40px; margin: 12px 0 16px; }
 #result.summary .numbers b { font-size: 30px; }
@@ -422,18 +423,22 @@ body.summaryOpen::after { content: ''; position: fixed; inset: 0; z-index: 2000;
 @media (max-width: 420px) { #start .card { padding: 18px 16px; } #start .shot { margin: -18px -16px 14px; } }
 /* Game screen and windows: the same square, bracketed frame */
 #bar { background: linear-gradient(180deg, #0d1210, #080a09); box-shadow: inset 0 -1px 0 rgba(232,185,49,.25); }
-dialog { --pt: 20px; --px: 22px; --pb: 22px; padding: var(--pt) var(--px) var(--pb); border-color: #3c4a3f; border-radius: var(--radius-card); background: var(--surface); }
-/* A window that scrolls: its top and bottom padding stay put as bands that hold the corner brackets, and the text
-   fades out under them instead of running under a bracket or being cut by the rounded corner. Sticky, so at rest
-   they sit in the padding and cover nothing */
-dialog::before, dialog::after, #result::before { content: ''; display: block; position: sticky; z-index: 3; margin-inline: calc(-1 * var(--px)); pointer-events: none; }
-dialog::before, #result::before { top: calc(-1 * var(--pt)); height: var(--pt); margin-top: calc(-1 * var(--pt)); background: var(--bracket-tr), linear-gradient(var(--surface) 50%, var(--surface-0)); }
-dialog::after { bottom: calc(-1 * var(--pb)); height: var(--pb); margin-bottom: calc(-1 * var(--pb)); background: var(--bracket-bl), linear-gradient(var(--surface-0), var(--surface) 50%); }
-/* The info window has its own sticky title bar: the bracket goes on it, and the text fades under it */
-#page::before { display: none; }
-#page header { z-index: 3; background: var(--bracket-tr), var(--surface); box-shadow: 0 6px 10px var(--surface); }
-#result { --pt: 18px; --px: 20px; border-color: #3c4a3f; border-radius: var(--radius-card); background: var(--bracket-bl), rgba(18,22,20,.97); }
-#result .buttons { background: rgba(18,22,20,.97); }
+dialog { --pt: 20px; --px: 22px; --pb: 22px; padding: 0; overflow: hidden; border-color: #3c4a3f; border-radius: var(--radius-card); background: var(--brackets), var(--surface); }
+/* A window does not scroll itself: its title stays put, and only the part under it (.scroll, made in dialogs.js and
+   round.js) scrolls, inside fixed margins. The corner brackets are on the window, so nothing ever runs under them,
+   and the text fades out at the top and bottom edge of the scrolling part instead of being cut. No sticky: older
+   Safari loses sticky parts inside a window that scrolls */
+dialog[open], #result:not([hidden]) { display: flex; flex-direction: column; }
+dialog > header { flex: none; padding: var(--pt) var(--px) 0; }
+.scroll { --ft: 20px; --fb: 30px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ft) var(--px) var(--fb);
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--ft), #000 calc(100% - var(--fb)), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--ft), #000 calc(100% - var(--fb)), transparent); }
+.scroll:first-child { --ft: var(--pt); }
+.scroll:empty { display: none; }
+.scroll { scrollbar-width: thin; scrollbar-color: var(--outline) transparent; }
+#result { --pt: 18px; --px: 20px; --pb: 18px; padding: 0; border-color: #3c4a3f; border-radius: var(--radius-card); background: var(--brackets), rgba(18,22,20,.97); }
+#result > .buttons { flex: none; }
+#result:has(> .buttons:not(:empty)) > .scroll { --fb: 10px; padding-bottom: 10px; }
 #coach { border-radius: var(--radius); background: rgba(10,13,12,.94); }
 #status { border-radius: var(--radius); }
 .demo, .qr, .scores li, #share .message { border-radius: var(--radius); }

@@ -19,7 +19,7 @@ async function openPage(href, part) {
     const main = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('main');
     main.querySelector('a[href="/"]')?.remove();
     article.replaceChildren(...main.childNodes);
-    dialog.scrollTop = 0;
+    dialog.querySelector('.scroll').scrollTop = 0;
     if (part) article.querySelector(`[id="${CSS.escape(part)}"]`)?.scrollIntoView();
   } catch {
     article.textContent = 'הדף לא נטען. בדקו את החיבור ונסו שוב.';
@@ -30,6 +30,11 @@ export function setupDialogs() {
   // A window opens without a frame around its first button. The frame comes with the Tab key, for whoever uses the keyboard
   for (const dialog of document.querySelectorAll('dialog')) {
     dialog.tabIndex = -1;
+    // Everything under the title goes into one part that scrolls (style.css, .scroll)
+    const scroll = document.createElement('div');
+    scroll.className = 'scroll';
+    scroll.append(...[...dialog.childNodes].filter((node) => !(node.nodeName === 'HEADER' && node.parentNode === dialog)));
+    dialog.append(scroll);
     const show = dialog.showModal;
     dialog.showModal = () => { show.call(dialog); dialog.focus({ preventScroll: true }); };
   }

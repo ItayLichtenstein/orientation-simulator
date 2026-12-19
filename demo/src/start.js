@@ -14,7 +14,7 @@ const REGIONS = [
 const MODES = {
   game: { go: 'התחל משחק' },
   daily: { go: 'לאתגר של היום', over: 'לטבלה של היום' },
-  training: { what: '<b>בלי סוף ובלי ניקוד.</b> אפשר להחליף אזור ומצלמה גם באמצע.', go: 'התחל אימון' },
+  training: { what: 'מתאמנים בלי הגבלה, ואפשר להחליף אזור ומצלמה גם באמצע.', go: 'התחל אימון' },
 };
 const PLACES = [['', 'כל הרצועה'], ['עזה', "עזה וג'באליה"], ["ח'אן יונס", "ח'אן יונס"]];
 const LATER_LOADING_MS = 500; // a new scenario in a loaded area is ready sooner than this, and shows nothing

@@ -1,5 +1,5 @@
 @import '@fontsource-variable/heebo';
-:root { --bg: #111214; --card: #1a1c20; --text: #f3f4f6; --muted: #a9afb8; --line: #2e3238; --accent: #e8b931; --bad: #f87171; --good: #4ade80; color-scheme: dark; }
+:root { --bg: #0a0c0b; --card: #1a1c20; --text: #f3f4f6; --muted: #a9afb8; --line: #2e3238; --accent: #e8b931; --bad: #f87171; --good: #4ade80; color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 'Heebo Variable', system-ui, sans-serif; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 14px 20px; border-bottom: 1px solid var(--line); }

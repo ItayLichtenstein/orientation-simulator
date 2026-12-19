@@ -15,6 +15,7 @@ const HASHES = {
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 if (import.meta.env.DEV || qs.has('dev')) document.body.classList.add('dev');
+for (const el of document.querySelectorAll('.simDate')) el.textContent = new Date().toISOString().slice(0, 10);
 
 function block(title, text, ...actions) {
   track('blocked', { why: block.why ?? 'other', title });

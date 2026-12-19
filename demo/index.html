@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>סימולטור הזדהות: מצאו את המטרה</title>
   <meta name="description" content="בואו להיות מפעילי כטמ״ם. תמצאו את המטרה כמה שיותר מהר." />
-  <meta name="theme-color" content="#111214" />
+  <meta name="theme-color" content="#0a0c0b" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icon-180.png" />
   <meta property="og:type" content="website" />
@@ -34,7 +34,12 @@
 
   <!-- Start page (src/start.js): the area loads behind it while the player chooses. Then the same page is the loading page -->
   <div id="start" data-view="choose">
+    <!-- Ops-room look: a status strip and the photo's caption (decoration only; credits also in info.html) -->
+    <div class="ops" aria-hidden="true"><span><i></i>LINK</span><span><i></i>GPS</span><span><i></i>EO/IR</span><span>SIM · <span class="simDate"></span></span></div>
+    <div class="photoCap" aria-hidden="true">MQ-9 · FLIGHTLINE<small>Photo: USAF / Lance Cheung, public domain</small></div>
     <div class="card">
+      <div class="shot" aria-hidden="true"><span>Hermes 450 · Photo: U.S. CBP / Gerald L. Nino, public domain</span></div>
+      <div class="kicker" aria-hidden="true">GCS // UAV OPERATOR TRAINER</div>
       <h1>סימולטור הזדהות</h1>
       <p class="lead"><b>בואו להיות מפעילי כטמ״ם. תמצאו את המטרה כמה שיותר מהר.</b><span class="second"><br />מצאו בתמונת המצלמה את הבית שמסומן במפה, והביאו אליו את הצלב.</span></p>
       <img class="hero" src="/hero.jpg" width="1200" height="600" alt="משמאל מפה עם בית מסומן בעיגול אדום, מימין אותו בית בתמונה תרמית, מהצד ומכיוון אחר" />
@@ -118,7 +123,9 @@
 
   <!-- Shown instead of the simulator when it cannot run here (src/boot.js) -->
   <div id="blocked" hidden>
+    <div class="photoCap" aria-hidden="true">MQ-9 · IN FLIGHT<small>Photo: USAF, public domain</small></div>
     <div class="card">
+      <div class="kicker" aria-hidden="true">GCS // UAV OPERATOR TRAINER</div>
       <h1></h1>
       <p></p>
       <div class="actions"></div>
@@ -279,7 +286,7 @@
     <p>אתם מפעילים את המצלמה של כטמ״ם. הוא טס לבד במעגל, והגובה שלו ברגל כתוב מעל התמונה. לכן רואים את הבתים מהצד, והתמונה מסתובבת לאט. אתם שולטים רק במצלמה.</p>
     <h3>מה עושים</h3>
     <ol>
-      <li>במפה, <b class="red">עיגול אדום עם צלב</b> מסמן את הבית שצריך למצוא. <b class="blue">המשולש הכחול</b> הוא הכטמ״ם, והעיגול הצהוב הוא המסלול שלו.</li>
+      <li>במפה, <b class="red">עיגול אדום עם צלב</b> מסמן את הבית שצריך למצוא. <b class="blue">המטוס הכחול</b> הוא הכטמ״ם, והעיגול הצהוב הוא המסלול שלו.</li>
       <li>מזיזים את המצלמה ומתקרבים, עד שמוצאים את אותו בית בתמונה.</li>
       <li>מביאים את הצלב שבמרכז התמונה אל הבית, ולוחצים <kbd>רווח</kbd> או <b>"אני מזוהה"</b>.</li>
     </ol>

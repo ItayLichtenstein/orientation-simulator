@@ -26,7 +26,7 @@ float getThermalValue(float id, vec3 place, vec3 photo, float sunlight, float sh
 		if (id == THERMAL_RUBBLE) {
 			// A pile of rubble is a little warmer than the ground around it (broken concrete holds the heat), with a soft
 			// hint of its slopes: toward the sun a little warmer still
-			value += 0.05 + (sunlight - shadow * max(-CSMLightDirectionAndIntensity.y, 0.)) * 0.16;
+			value += 0.08 + (sunlight - shadow * max(-CSMLightDirectionAndIntensity.y, 0.)) * 0.16;
 		}
 	} else if (id == THERMAL_ROAD) {
 		// Asphalt is one even warm band. The marks and the cars are only a little different

@@ -399,9 +399,13 @@ body.summaryOpen::after { content: ''; position: fixed; inset: 0; z-index: 2000;
 /* Status strip along the top of the start page: decoration */
 .ops { position: fixed; top: 0; left: 0; right: 0; z-index: 1; display: flex; gap: 18px; justify-content: center; padding: 7px 12px; font: 600 11px/1 var(--mono); letter-spacing: .18em; color: #9fb3a3; background: rgba(0,0,0,.6); border-bottom: 1px solid var(--line); direction: ltr; pointer-events: none; }
 .ops i { display: inline-block; width: 7px; height: 7px; margin-inline-end: 6px; border-radius: 50%; background: var(--good); box-shadow: 0 0 6px var(--good); }
+/* A system label on the photo, in the corner (the photo credits are in info.html) */
+.photoCap { position: fixed; left: 16px; bottom: 12px; z-index: 1; font: 600 11px/1.4 var(--mono); letter-spacing: .15em; color: #c9d6cc; direction: ltr; text-align: left; text-shadow: 0 1px 2px #000; pointer-events: none; }
 /* While the area loads, a photo of an aircraft on its way heads the card */
 #start .shot { display: none; position: relative; border-radius: var(--radius-card) var(--radius-card) 0 0; height: 150px; margin: -22px -24px 16px; background: url(/uav/hermes-flight.jpg) 50% 62% / cover no-repeat; border-bottom: 1px solid #3c4a3f; }
+#start .shot span { position: absolute; left: 10px; bottom: 7px; font: 600 11px/1.4 var(--mono); letter-spacing: .15em; color: #c9d6cc; direction: ltr; text-shadow: 0 1px 2px #000; }
 #start[data-view="loading"] .shot { display: block; }
+#start[data-view="loading"] .photoCap { display: none; }
 #blocked { background: linear-gradient(180deg, rgba(6,8,7,.55), rgba(6,8,7,.94) 70%), url(/uav/mq9-flight.jpg) 35% 40% / cover no-repeat fixed, var(--bg); }
 #blocked .card { padding: 22px 24px; border: 1px solid #3c4a3f; border-radius: var(--radius-card); background: var(--brackets), rgba(10,13,12,.85); }
 @media (max-width: 899px) {
@@ -409,7 +413,7 @@ body.summaryOpen::after { content: ''; position: fixed; inset: 0; z-index: 2000;
   #start { background: linear-gradient(180deg, transparent 30vw, var(--bg) 66vw), url(/uav/creech-night.jpg) 50% 0 / 100% auto no-repeat, var(--bg); }
   #start .card { margin: min(38vw, 340px) auto auto; }
   #blocked { background: linear-gradient(180deg, transparent 25vw, var(--bg) 58vw), url(/uav/mq9-flight.jpg) 50% 0 / 100% auto no-repeat, var(--bg); }
-  .ops span:last-child { display: none; }
+  .photoCap, .ops span:last-child { display: none; }
 }
 @media (max-width: 420px) { #start .card { padding: 18px 16px; } #start .shot { margin: -18px -16px 14px; } }
 /* Game screen and windows: the same square, bracketed frame */

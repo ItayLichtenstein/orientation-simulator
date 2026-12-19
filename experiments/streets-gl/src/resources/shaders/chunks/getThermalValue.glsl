@@ -18,10 +18,15 @@ float getThermalValue(float id, vec3 place, vec3 photo, float sunlight, float sh
 	float dark = smoothstep(0.16, 0.05, usual) * shade; // shade that is part of the photo itself
 	float value = 0.5;
 
-	if (id == THERMAL_GROUND || id == THERMAL_PAVING) {
+	if (id == THERMAL_GROUND || id == THERMAL_PAVING || id == THERMAL_RUBBLE) {
 		value = (id == THERMAL_PAVING ? thermal0.w + 0.04 : thermal0.w) + broad * 0.20 - fine * 0.42;
 		value = mix(value, thermal1.z + 0.11 + fine * 0.30, place.g);
 		value -= dark * 0.05 + shaded * 0.05;
+
+		if (id == THERMAL_RUBBLE) {
+			// A pile of rubble has the tone of the ground, with a soft hint of its slopes: toward the sun a little warmer
+			value += (sunlight - shadow * max(-CSMLightDirectionAndIntensity.y, 0.)) * 0.16;
+		}
 	} else if (id == THERMAL_ROAD) {
 		// Asphalt is one even warm band. The marks and the cars are only a little different
 		value = thermal0.z + broad * 0.08 - fine * 0.26;

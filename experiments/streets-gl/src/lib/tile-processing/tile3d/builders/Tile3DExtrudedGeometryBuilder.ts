@@ -52,6 +52,9 @@ function smoothstep(from: number, to: number, value: number): number {
 	return t * t * (3 - 2 * t);
 }
 
+// The uv of rubble, which has no use for a real one. The shaders read anything under -1000 as rubble
+const RubbleMark = -4096;
+
 // Distance from the edge of the ring, positive inside and negative outside
 function getDistanceInside(x: number, y: number, ring: Vec2[]): number {
 	let inside = false;
@@ -255,55 +258,88 @@ export default class Tile3DExtrudedGeometryBuilder {
 		}
 	}
 
-	// An uneven pile over the outline of a destroyed building. The aerial photo is draped over it (a roof with no photo shift)
+	// A soft mound over the outline of a destroyed building. The aerial photo is draped over it (a roof with no photo shift)
 	public addRubble({terrainHeight, height, seed}: {terrainHeight: number; height: number; seed: number}): void {
 		const ring = this.multipolygon.rings[0].nodes;
 		const xs = ring.map(node => node.x);
 		const ys = ring.map(node => node.y);
-		const spill = 2;
-		const minX = Math.min(...xs) - spill;
-		const minY = Math.min(...ys) - spill;
-		const sizeX = Math.max(...xs) + spill - minX;
-		const sizeY = Math.max(...ys) + spill - minY;
-		const step = Math.max(2.2, Math.max(sizeX, sizeY) / 20);
+		const spill = 2.5;
+		const margin = spill + 1.5;
+		const minX = Math.min(...xs) - margin;
+		const minY = Math.min(...ys) - margin;
+		const sizeX = Math.max(...xs) + margin - minX;
+		const sizeY = Math.max(...ys) + margin - minY;
+		const step = Math.max(2.4, Math.max(sizeX, sizeY) / 20);
 		const countX = Math.ceil(sizeX / step);
 		const countY = Math.ceil(sizeY / step);
-		const points: Vec3[][] = [];
+		const clampX = (i: number): number => Math.min(countX, Math.max(0, i));
+		const clampY = (j: number): number => Math.min(countY, Math.max(0, j));
+
+		// Distance from the edge of the pile, positive inside. Blurring it rounds the corners of the outline
+		let edge: number[][] = [];
 
 		for (let i = 0; i <= countX; i++) {
-			points.push([]);
+			edge.push([]);
 
 			for (let j = 0; j <= countY; j++) {
-				const x = minX + i * step;
-				const y = minY + j * step;
-				const edge = getDistanceInside(x, y, ring) + spill;
-				// A low broken slab: rises quickly at the edge, sinks unevenly, with rough chunks everywhere
-				const slope = smoothstep(0, 3.5, edge);
-				const slabs = getSmoothNoise(x / 9, y / 9, seed);
-				const chunks = getSmoothNoise(x / 1.3, y / 1.3, seed + 1) - 0.5;
-				const h = edge <= 0 ? -1 : slope * (height * (0.45 + 0.8 * slabs) + chunks * Math.min(1.6, 0.6 + height * 0.4)) - (1 - slope) * 0.4;
-
-				points[i].push(new Vec3(x, h, y));
+				edge[i].push(getDistanceInside(minX + i * step, minY + j * step, ring) + spill);
 			}
 		}
 
+		for (let pass = 0; pass < 2; pass++) {
+			edge = edge.map((column, i) => column.map((_, j) => {
+				let sum = 0;
+
+				for (let di = -1; di <= 1; di++) {
+					for (let dj = -1; dj <= 1; dj++) {
+						sum += edge[clampX(i + di)][clampY(j + dj)];
+					}
+				}
+
+				return sum / 9;
+			}));
+		}
+
+		// The sides fall gradually to the ground: over the whole pile for a small house, over 7 m for a large one
+		const deepest = Math.max(...edge.map(column => Math.max(...column)));
+		const skirt = Math.min(7, Math.max(3, deepest * 0.85));
+		const lumpSize = Math.max(5, step * 2.5);
+		const lumpHeight = Math.min(0.9, 0.3 + height * 0.2);
+		const heights: number[][] = edge.map((column, i) => column.map((distance, j) => {
+			const x = minX + i * step;
+			const y = minY + j * step;
+			const rise = smoothstep(0, skirt, distance);
+			// Broad mounds with gentle lumps, no sharp folds
+			const mounds = getSmoothNoise(x / 11, y / 11, seed);
+			const lumps = getSmoothNoise(x / lumpSize, y / lumpSize, seed + 1) - 0.5;
+
+			return rise * (height * (0.5 + 0.6 * mounds) + lumps * lumpHeight) + Math.max(-2, Math.min(0, distance) * 0.8) - 0.12;
+		}));
+
+		// Smooth shading: one normal per grid point, from the slope of the pile there
+		const normals: number[][][] = heights.map((column, i) => column.map((_, j) => {
+			const dx = (heights[clampX(i + 1)][j] - heights[clampX(i - 1)][j]) / ((clampX(i + 1) - clampX(i - 1)) * step);
+			const dy = (heights[i][clampY(j + 1)] - heights[i][clampY(j - 1)]) / ((clampY(j + 1) - clampY(j - 1)) * step);
+			const length = Math.hypot(dx, 1, dy);
+
+			return [-dx / length, 1 / length, -dy / length];
+		}));
+
 		const position: number[] = [];
 		const normal: number[] = [];
+
 		for (let i = 0; i < countX; i++) {
 			for (let j = 0; j < countY; j++) {
 				const corners = [[i, j], [i, j + 1], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i + 1, j]];
 
-				if (corners.every(([a, b]) => points[a][b].y <= -0.4)) {
+				// Squares that are entirely under the ground
+				if (corners.every(([a, b]) => heights[a][b] <= -0.8)) {
 					continue;
 				}
 
-				// Every triangle gets its own normal, so that the rubble looks like broken concrete and not like sand
-				for (let k = 0; k < 6; k += 3) {
-					const [a, b, c] = corners.slice(k, k + 3).map(([m, n]) => points[m][n]);
-					const facing = Vec3.toArray(Vec3.normalize(MathUtils.calculateNormal(a, b, c)));
-
-					position.push(...Vec3.toArray(a), ...Vec3.toArray(b), ...Vec3.toArray(c));
-					normal.push(...facing, ...facing, ...facing);
+				for (const [a, b] of corners) {
+					position.push(minX + a * step, heights[a][b], minY + b * step);
+					normal.push(...normals[a][b]);
 				}
 			}
 		}
@@ -311,7 +347,7 @@ export default class Tile3DExtrudedGeometryBuilder {
 		this.addAndPaintGeometry({
 			position,
 			normal,
-			uv: new Array(position.length / 3 * 2).fill(0),
+			uv: new Array(position.length / 3 * 2).fill(RubbleMark), // tells the shaders that this is rubble
 			color: 0xffffff,
 			textureId: ExtrudedTextures.RoofConcrete,
 			heightOffset: terrainHeight

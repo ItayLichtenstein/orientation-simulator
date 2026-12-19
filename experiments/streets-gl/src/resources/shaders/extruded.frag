@@ -158,7 +158,7 @@ void main() {
     #endif
 
     #if DRONE_MODE == 1
-        float thermalClass = vIsRoof > 0.5 ? THERMAL_ROOF : THERMAL_WALL;
+        float thermalClass = vIsRoof > 1.5 ? THERMAL_RUBBLE : vIsRoof > 0.5 ? THERMAL_ROOF : THERMAL_WALL;
 
         if (vTextureId == 5) {
             thermalClass = THERMAL_METAL;
@@ -172,7 +172,10 @@ void main() {
         outGlow = vec3(hash(vec2(float(vObjectId % 4096u), 3.)), max(facadeDark, 0.), 0); // for the thermal picture: a random number per building, and how much of a window is here
 
         #if USE_PHOTO_ROOFS == 1
-            if (vIsRoof > 0.5) {
+            if (vIsRoof > 1.5) {
+                vec3 surroundings = getThermalSurroundings(outColor.rgb);
+                outGlow = vec3(0.5, surroundings.x, surroundings.z); // the same as the ground around the pile
+            } else if (vIsRoof > 0.5) {
                 outGlow.gb = getRoofMarks(outColor.rgb);
             }
         #endif

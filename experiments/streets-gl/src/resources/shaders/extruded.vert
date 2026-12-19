@@ -42,8 +42,10 @@ void main() {
     }
 
     // Roof textures come first in the list. With a photo, a roof's uv is its shift in the photo, in meters
-    vIsRoof = textureId < 12u && normal.y > 0.01 ? 1. : 0.;
-    vec2 photoShift = uv * vIsRoof;
+    // A pile of rubble is marked by a far uv: a roof with no shift (2), which the thermal picture treats as ground
+    bool isRubble = uv.x < -1000.;
+    vIsRoof = textureId < 12u && normal.y > 0.01 ? (isRubble ? 2. : 1.) : 0.;
+    vec2 photoShift = isRubble ? vec2(0) : uv * vIsRoof;
 
     vPhotoUV0 = photoTransform0.xy + vec2(position.z, -position.x) * photoTransform0.z + photoShift * photoTransform0.z;
     vPhotoUV1 = photoTransform1.xy + vec2(position.z, -position.x) * photoTransform1.z + photoShift * photoTransform1.z;

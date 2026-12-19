@@ -66,7 +66,7 @@ async function run() {
   if (small && !qs.has('play')) {
     block.why = 'phone';
     const url = location.origin;
-    block('צריך מחשב בשביל זה', 'הסימולטור מציג מפה ומצלמה זו לצד זו, ולכן הוא עובד במחשב. שלחו לעצמכם את הקישור ופתחו אותו שם. הטלפון יוכל לשמש כסטיק.',
+    block('צריך מחשב בשביל זה', 'המפה והמצלמה צריכות מסך גדול, זו לצד זו. שלחו לעצמכם את הקישור ופתחו אותו במחשב. את הטלפון אפשר לחבר אחר כך כסטיק.',
       ['שליחת הקישור למחשב', async (button) => {
         if (navigator.share) return navigator.share({ title: 'סימולטור הזדהות', url }).catch(() => {});
         await navigator.clipboard.writeText(url);

@@ -282,36 +282,43 @@
   <dialog id="help" aria-labelledby="helpTitle">
     <header><h2 id="helpTitle">איך משחקים</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
     <p class="hint heldText">השעון והמטוס עצורים עד שתסגרו את החלון.</p>
-    <h3>מה זה מדמה</h3>
-    <p>אתם מפעילים את המצלמה של כטמ״ם. הוא טס לבד במעגל, והגובה שלו ברגל כתוב מעל התמונה. לכן רואים את הבתים מהצד, והתמונה מסתובבת לאט. אתם שולטים רק במצלמה.</p>
-    <h3>מה עושים</h3>
-    <ol>
-      <li>במפה, <b class="red">עיגול אדום עם צלב</b> מסמן את הבית שצריך למצוא. <b class="blue">המטוס הכחול</b> הוא הכטמ״ם, והעיגול הצהוב הוא המסלול שלו.</li>
-      <li>מזיזים את המצלמה ומתקרבים, עד שמוצאים את אותו בית בתמונה.</li>
-      <li>מביאים את הצלב שבמרכז התמונה אל הבית, ולוחצים <kbd>רווח</kbd> או <b>"אני מזוהה"</b>.</li>
-    </ol>
-    <h3>מתי זה נחשב</h3>
-    <p>כשהצלב נמצא על הגג של הבית הנכון. לא חייבים לפגוע באמצע, כל מקום על הגג טוב. יש ניסיון אחד לכל מטרה.</p>
-    <h3>ניקוד במשחק</h3>
-    <p>במשחק ובאתגר היומי יש 5 מטרות. על כל בית נכון מקבלים 500 נקודות, ועוד עד 500 על מהירות. על טעות לא מקבלים נקודות. באימון אין ניקוד ואין סוף.</p>
-    <h3>רמות</h3>
-    <p><b>רגילה:</b> המצלמה מתחילה ליד המטרה, ואפשר להיעזר בעקבה. <b>מקצועית:</b> מתחילים במבט קדימה מהכטמ״ם ומוצאים את האזור לבד, בלי עקבה. לכל רמה יש טבלה משלה.</p>
-    <h3>האתגר היומי</h3>
-    <p>כל יום 5 מטרות חדשות, זהות לכולם: אותם בתים, אותו מיקום של הכטמ״ם ואותה מצלמה תרמית. הגובה משתנה ממטרה למטרה, וחלק מהמטרות בהיסט: הבית נמצא מחוץ למעגל הטיסה ורואים אותו מהצד. יש ניסיון אחד ביום בכל רמה.</p>
-    <h3>הלכתם לאיבוד?</h3>
-    <p><b>"כיוון לאזור המטרה"</b> מסובב את המצלמה לסביבה של הבית, ויש אותו רק באימון. <b>"עקבה"</b> מראה על המפה בירוק בערך מה המצלמה רואה עכשיו. יש לה סטייה של כמה עשרות מטרים, אז אל תסמכו רק עליה.</p>
-    <h3>שליטה במצלמה</h3>
-    <table>
-      <thead><tr><th></th><th>עכבר</th><th>מקלדת</th><th>בקר משחק</th></tr></thead>
-      <tbody>
-        <tr><th>הזזה</th><td>–</td><td>חצים, Shift למהירות</td><td>סטיק שמאלי</td></tr>
-        <tr><th>זום</th><td>+ / − בצד (לחיצה ארוכה: זום רציף)</td><td><kbd>W</kbd> <kbd>S</kbd></td><td>סטיק ימני או הדקים</td></tr>
-        <tr><th>קפיצת זום</th><td></td><td><kbd>E</kbd> <kbd>Q</kbd></td><td>RB, LB</td></tr>
-        <tr><th>כיוון לאזור (באימון)</th><td>כפתור</td><td><kbd>A</kbd></td><td></td></tr>
-        <tr><th>אני מזוהה</th><td>כפתור</td><td><kbd>רווח</kbd></td><td>A</td></tr>
-        <tr><th>השהיה</th><td>כפתור למעלה</td><td><kbd>Esc</kbd> <kbd>P</kbd></td><td></td></tr>
-      </tbody>
-    </table>
+    <div class="modes guideTabs" role="tablist" aria-label="המדריך"><button role="tab" class="active" aria-selected="true" data-guide="identify">איך מזדהים</button><button role="tab" aria-selected="false" data-guide="app">איך משתמשים באפליקציה</button></div>
+    <section class="guide" data-guide="identify">
+      <p class="hint">זו המלצה, לא חובה. כל אחד עובד בדרך שלו.</p>
+      <ol>
+        <li><b>מורידים את המצלמה.</b> אם מתחילים בחלון טייס, מורידים את המצלמה למטה ומסתכלים על האזור שמתחת למטוס.</li>
+        <li><b>מוצאים עוגן גדול.</b> עוגן הוא משהו בולט שקל לזהות גם בחוזי וגם בתצ״א: בריכה גדולה, אצטדיון, כבישים שיוצרים צורה מיוחדת, שדה.</li>
+        <li><b>עוברים מעוגן לעוגן קטן יותר.</b> כל פעם עוגן קטן יותר וקרוב יותר למטרה, ונכנסים בזום גם בחוזי וגם בתצ״א. לפני הזום, כדאי שהעוגן הנוכחי והעוגן הבא יהיו שניהם בתמונה.</li>
+        <li><b>מבינים את הכיוון.</b> בלי חץ צפון ובלי עקבה: לפי המיקום של המטוס ביחס לעוגן, או לפי ההבדל בין הכיוון של העוגן בחוזי לכיוון שלו בתצ״א. ככה יודעים מאיזו זווית מסתכלים ולאן להתקדם.</li>
+        <li><b>מוצאים את הבית המדויק.</b> כשקרובים ובזום: לפי הצורה של הבית או של מבנה מיוחד לידו, לפי משהו ייחודי כמו גג רעפים, או סופרים בתים מעוגן קרוב.</li>
+        <li><b>מצליבים לפני שמזדהים.</b> מוצאים לפחות שני דברים שמתאימים, בבית עצמו או סביבו. הדיוק חשוב לא פחות מהמהירות.</li>
+      </ol>
+      <figure class="anchors"><svg viewBox="0 0 420 172" role="img" aria-label="אותו אזור במפה ובמצלמה: אצטדיון, צומת, ובית המטרה ליד הצומת. במצלמה הכול מסובב"><defs><clipPath id="cam"><rect x="0" y="0" width="200" height="160" rx="6"/></clipPath><clipPath id="map"><rect x="0" y="0" width="200" height="160" rx="6"/></clipPath></defs><g transform="translate(0 12)" clip-path="url(#map)"><rect x="0" y="0" width="200" height="160" class="ground"/><path class="road" d="M0 104H200M128 0V160M0 30L90 95"/><ellipse class="anchor" cx="55" cy="55" rx="30" ry="18"/><ellipse class="field" cx="55" cy="55" rx="20" ry="10"/><g class="houses"><rect x="112" y="118" width="9" height="7"/><rect x="124" y="118" width="9" height="7"/><rect x="136" y="118" width="9" height="7"/><rect x="112" y="131" width="9" height="7"/><rect x="148" y="131" width="9" height="7"/><rect x="160" y="118" width="9" height="7"/><rect x="160" y="131" width="9" height="7"/><rect class="target" x="136" y="131" width="9" height="7"/></g><circle class="ring" cx="140.5" cy="134.5" r="11"/><g class="num"><circle cx="55" cy="25" r="8"/><text x="55" y="29">1</text><circle cx="116" cy="92" r="8"/><text x="116" y="96">2</text><circle cx="162" cy="150" r="8"/><text x="162" y="154">3</text></g></g><g transform="translate(220 12)" clip-path="url(#cam)" class="thermal"><g transform="translate(100 80) rotate(-38) scale(1.05) translate(-112 -92)"><rect x="0" y="0" width="200" height="160" class="ground"/><path class="road" d="M0 104H200M128 0V160M0 30L90 95"/><ellipse class="anchor" cx="55" cy="55" rx="30" ry="18"/><ellipse class="field" cx="55" cy="55" rx="20" ry="10"/><g class="houses"><rect x="112" y="118" width="9" height="7"/><rect x="124" y="118" width="9" height="7"/><rect x="136" y="118" width="9" height="7"/><rect x="112" y="131" width="9" height="7"/><rect x="148" y="131" width="9" height="7"/><rect x="160" y="118" width="9" height="7"/><rect x="160" y="131" width="9" height="7"/><rect class="target" x="136" y="131" width="9" height="7"/></g><g class="num"><circle cx="55" cy="25" r="8"/><text x="55" y="29">1</text><circle cx="116" cy="92" r="8"/><text x="116" y="96">2</text><circle cx="162" cy="150" r="8"/><text x="162" y="154">3</text></g></g><path class="cross" d="M100 70V90M90 80H110"/></g><text class="cap" x="100" y="8">תצ״א (מפה)</text><text class="cap" x="320" y="8">חוזי (מצלמה)</text></svg><figcaption><b>1</b> עוגן גדול · <b>2</b> עוגן קטן ליד המטרה · <b>3</b> המטרה. בחוזי הכול מסובב, כי מסתכלים מכיוון אחר.</figcaption></figure>
+    </section>
+    <section class="guide" data-guide="app" hidden>
+      <ol>
+        <li><b>המסך.</b> מימין החוזי, התמונה מהמצלמה. משמאל התצ״א, המפה. <b class="red">עיגול אדום עם צלב</b> במפה מסמן את המטרה, <b class="blue">המטוס הכחול</b> הוא הכטמ״ם, והעיגול הצהוב הוא המסלול שלו. הכטמ״ם טס לבד, ואתם שולטים רק במצלמה.</li>
+        <li><b>מזיזים ומתקרבים.</b> החצים מזיזים את המצלמה, <kbd>W</kbd> מתקרב ו־<kbd>S</kbd> מתרחק. כל המקשים בטבלה למטה. אפשר גם בקר משחק או טלפון כסטיק.</li>
+        <li><b>מזדהים.</b> מביאים את הצלב שבמרכז התמונה אל הגג של הבית, ולוחצים רווח או "אני מזוהה". כל מקום על הגג נחשב. יש ניסיון אחד לכל מטרה.</li>
+        <li><b>המצבים.</b> משחק: 5 מטרות, עם ניקוד ושיא. האתגר היומי: 5 מטרות זהות לכולם במצלמה תרמית, וניסיון אחד ביום בכל רמה. אימון חופשי: בלי ניקוד ובלי סוף, ואפשר להחליף אזור ומצלמה גם באמצע.</li>
+        <li><b>ניקוד.</b> על בית נכון 500 נקודות, ועוד עד 500 על מהירות. על טעות אין נקודות.</li>
+        <li><b>הרמות.</b> רגילה: המצלמה מתחילה באזור המטרה, ויש עקבה. מקצועית: מתחילים בחלון טייס ובלי עקבה, ומוצאים את האזור לבד. לכל רמה טבלה משלה.</li>
+        <li><b>עזרים.</b> העקבה מראה במפה, בירוק, בערך מה המצלמה רואה. יש לה סטייה של כמה עשרות מטרים, אז לא לסמוך רק עליה. באימון יש גם "כיוון לאזור המטרה" (<kbd>A</kbd>), שמסובב את המצלמה לסביבת הבית.</li>
+        <li><b>השהיה.</b> <kbd>Esc</kbd> או <kbd>P</kbd>, או הכפתור למעלה. השעון עוצר, והתמונה מוסתרת עד שממשיכים.</li>
+      </ol>
+      <h3>מקשים</h3>
+      <table>
+        <thead><tr><th></th><th>עכבר</th><th>מקלדת</th><th>בקר משחק</th></tr></thead>
+        <tbody>
+          <tr><th>הזזה</th><td>–</td><td>חצים, Shift למהירות</td><td>סטיק שמאלי</td></tr>
+          <tr><th>זום</th><td>+ / − בצד (לחיצה ארוכה: זום רציף)</td><td><kbd>W</kbd> <kbd>S</kbd></td><td>סטיק ימני או הדקים</td></tr>
+          <tr><th>קפיצת זום</th><td></td><td><kbd>E</kbd> <kbd>Q</kbd></td><td>RB, LB</td></tr>
+          <tr><th>כיוון לאזור (באימון)</th><td>כפתור</td><td><kbd>A</kbd></td><td></td></tr>
+          <tr><th>אני מזוהה</th><td>כפתור</td><td><kbd>רווח</kbd></td><td>A</td></tr>
+          <tr><th>השהיה</th><td>כפתור למעלה</td><td><kbd>Esc</kbd> <kbd>P</kbd></td><td></td></tr>
+        </tbody>
+      </table>
+    </section>
     <div class="buttons">
       <button data-dialog="phone"><svg class="icon"><use href="#i-phone"/></svg><span class="phoneOffText">חיבור טלפון כסטיק</span><span class="phoneOnText">הטלפון מחובר</span></button>
       <button id="replayCoach">הדרכה מההתחלה</button>
@@ -377,7 +384,7 @@
   </dialog>
   <dialog id="noPicture" aria-labelledby="noPictureTitle">
     <header><h2 id="noPictureTitle">תמונת המצלמה לא עולה</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
-    <p>בדרך כלל זה קורה כשלכרטיס המסך נגמר הזיכרון. סגרו לשוניות ותוכנות כבדות ונסו שוב. אם זה חוזר, סגרו את הדפדפן לגמרי ופתחו מחדש, או נסו דפדפן אחר.</p>
+    <p>כנראה נגמר הזיכרון של כרטיס המסך. סגרו לשוניות ותוכנות כבדות ונסו שוב. אם זה חוזר, פתחו את הדפדפן מחדש או נסו דפדפן אחר.</p>
     <details open><summary>פרטים טכניים</summary><p id="whyPicture" dir="ltr"></p></details>
     <div class="buttons"><button id="retryPicture" class="primary">ניסיון נוסף</button><button data-dialog="report">דיווח על התקלה</button></div>
   </dialog>
@@ -413,7 +420,7 @@
         </div>
       </div>
     </div>
-    <p>בטלפון לוחצים "הפעלה" כשהוא בתנוחה נוחה, וזה המרכז. ימינה ושמאלה מזיזים את המצלמה לצדדים, קדימה ואחורה מזיזים למעלה ולמטה. לא צריך להתקין כלום, ועובד מכל רשת.</p>
+    <p>בטלפון לוחצים "הפעלה" בתנוחה נוחה, וזה המרכז. הטיה ימינה ושמאלה מזיזה את המצלמה לצדדים, וקדימה ואחורה מזיזה אותה למעלה ולמטה. לא צריך להתקין כלום, ועובד מכל רשת.</p>
     <p class="phoneState"><span role="status"></span><i aria-hidden="true"><b>.</b><b>.</b><b>.</b></i></p>
     <div class="buttons"><button class="phoneAgain" hidden>קוד חדש</button><button class="phoneOff" hidden>ניתוק הטלפון</button></div>
   </dialog>

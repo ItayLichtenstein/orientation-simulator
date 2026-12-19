@@ -87,7 +87,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     for (const b of root.querySelectorAll('[data-start]')) mark(b, b.dataset.start === startMode.value);
     slow.hidden = true;
     for (const b of root.querySelectorAll('[data-level]')) mark(b, b.dataset.level === level);
-    $('.levelNote').textContent = level === 'pro' ? 'מתחילים במבט קדימה ומחפשים את האזור לבד, בלי עקבה' : 'המצלמה מתחילה באזור המטרה ויש עקבה';
+    $('.levelNote').textContent = level === 'pro' ? 'מתחילים בחלון טייס, בלי עקבה, ומוצאים את האזור לבד' : 'המצלמה מתחילה באזור המטרה ויש עקבה';
     $('.chosen').textContent = region.within && time.value === 'before' ? `${region.name} לפני המלחמה` : region.name;
     // The tab, the game inside it, and only their rows
     root.dataset.tab = tab;

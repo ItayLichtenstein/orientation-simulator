@@ -481,3 +481,25 @@ body:has(> #blocked:not([hidden])) > :is(#bar, #app) { display: none; }
   #start .extras button { min-height: 32px; }
   #start .links :is(a, button) { min-height: 28px; }
 }
+
+/* The guide (help window): two parts, one at a time */
+.guideTabs { display: flex; }
+.guideTabs button { flex: 1; min-height: 40px; }
+.guide ol { margin-bottom: 8px; }
+.guide ol li { margin: 10px 0; }
+.anchors { margin: 4px 0 0; }
+.anchors svg { display: block; width: 100%; height: auto; }
+.anchors .ground { fill: #26302a; }
+.anchors .road { fill: none; stroke: #8a978e; stroke-width: 5; }
+.anchors .anchor { fill: #3a4a3e; stroke: #a9b6ad; stroke-width: 2; }
+.anchors .field { fill: #4b6150; }
+.anchors .houses rect { fill: #a9b6ad; }
+.anchors .ring { fill: none; stroke: #ff5a5a; stroke-width: 2; }
+.anchors .num circle { fill: var(--accent); }
+.anchors .num text { fill: #111; font: 700 11px system-ui, sans-serif; text-anchor: middle; }
+.anchors .thermal .ground { fill: #2b2b2b; } .anchors .thermal .road { stroke: #d8d8d8; } .anchors .thermal .anchor { fill: #555; stroke: #ddd; }
+.anchors .thermal .field { fill: #777; } .anchors .thermal .houses rect { fill: #eee; }
+.anchors .cross { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+.anchors .cap { fill: var(--muted); font: 12px system-ui, sans-serif; text-anchor: middle; }
+.anchors figcaption { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.anchors figcaption b { color: var(--accent); }

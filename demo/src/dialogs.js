@@ -38,6 +38,16 @@ export function setupDialogs() {
     const show = dialog.showModal;
     dialog.showModal = () => { show.call(dialog); dialog.focus({ preventScroll: true }); };
   }
+  // The guide: one of its two parts at a time
+  for (const tabs of document.querySelectorAll('.guideTabs')) {
+    tabs.addEventListener('click', (e) => {
+      const tab = e.target.closest('[data-guide]');
+      if (!tab) return;
+      for (const b of tabs.children) { b.classList.toggle('active', b === tab); b.setAttribute('aria-selected', b === tab); }
+      for (const part of tabs.parentNode.querySelectorAll('section.guide')) part.hidden = part.dataset.guide !== tab.dataset.guide;
+      tabs.closest('.scroll').scrollTop = 0;
+    });
+  }
   document.addEventListener('click', (e) => {
     const link = e.target.closest('a[href]');
     if (link && !link.target && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey) {

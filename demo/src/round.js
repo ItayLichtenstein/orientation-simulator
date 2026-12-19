@@ -90,7 +90,7 @@ export function createRound(card, { label, game, next, again, home }) {
     const isBest = !daily && total > 0 && (!best || total > best.total);
     if (isBest) localStorage.setItem(store, JSON.stringify({ total }));
     const rows = results.map((r, i) => `<tr><td>${i + 1}</td><td>${r.hit ? 'מזוהה' : `${Math.round(r.distance)} מ׳ מהבית`}</td><td>${seconds(r.time)}</td><td>${points(r).toLocaleString()}</td></tr>`).join('');
-    const note = daily ? 'מחר יש אתגר חדש, עם מטרות אחרות.' : isBest ? (best ? 'שיא חדש שלכם.' : 'זה השיא הראשון שלכם. הוא נשמר בדפדפן הזה.') : best ? `השיא שלכם: ${best.total.toLocaleString()} נקודות.` : 'במשחק הבא חפשו קודם כביש או צומת בולטים, ורק אחריהם את הבית.';
+    const note = daily ? 'מחר יש אתגר חדש, עם מטרות אחרות.' : isBest ? (best ? 'שיא חדש שלכם.' : 'זה השיא הראשון שלכם. הוא נשמר בדפדפן הזה.') : best ? `השיא שלכם: ${best.total.toLocaleString()} נקודות.` : 'במשחק הבא חפשו קודם עוגן גדול, ומשם התקדמו לבית.';
     const played = results;
     results = [];
     show(`<h2>${isBest && best ? 'שיא חדש' : daily ? `האתגר היומי, רמה ${LEVELS[now.level]}` : 'סיימתם משחק'}</h2>

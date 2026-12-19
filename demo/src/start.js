@@ -108,7 +108,34 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     go.dataset.play = tab;
     go.textContent = tab === 'daily' && today.done ? MODES.daily.over : MODES[tab].go;
     root.toggleAttribute('data-over', tab === 'daily' && today.done);
+    steady();
   }
+  // One height for the card whatever the tab, the tallest of the three (more training settings closed), so switching
+  // tabs moves nothing; the contents sit at the top. Measured by showing each tab's rows in turn, within one frame
+  function steady() {
+    const panel = $('.panel');
+    panel.style.minHeight = '';
+    if (view !== 'choose') return;
+    const parts = [...root.querySelectorAll('[data-for]')], shown = parts.map((p) => p.hidden);
+    const details = $('details[data-for]'), open = details.open, status = $('.status'), statusHidden = status.hidden;
+    const text = daily.status(level).text;
+    $('.what').innerHTML = MODES.training.what;
+    details.open = false;
+    let tallest = 0;
+    for (const t of ['game', 'daily', 'training']) {
+      root.dataset.tab = t;
+      for (const p of parts) p.hidden = !p.dataset.for.split(' ').includes(t);
+      status.hidden = !(t === 'daily' && text);
+      tallest = Math.max(tallest, panel.offsetHeight);
+    }
+    root.dataset.tab = tab;
+    parts.forEach((p, i) => { p.hidden = shown[i]; });
+    status.hidden = statusHidden;
+    details.open = open;
+    panel.style.minHeight = `${tallest}px`;
+  }
+  addEventListener('resize', () => steady());
+  document.fonts?.ready.then(() => steady());
   const mark = (button, on) => { button.classList.toggle('active', on); button.setAttribute('aria-pressed', on); };
   const restart = () => { shown = 0; since = performance.now(); };
   const save = () => localStorage.setItem(STORE, JSON.stringify({

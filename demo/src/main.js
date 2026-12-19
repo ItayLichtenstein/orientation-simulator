@@ -789,18 +789,30 @@ map.getContainer().addEventListener('wheel', (e) => {
   if (!mapGlideAt) mapGlideAt = requestAnimationFrame(glideMap);
 }, { passive: false });
 let mapGlideLast = 0;
+// The glide moves the map the way Leaflet's own pinch does (a 'zoom' event marked pinch), so the photo layers keep the
+// tiles they show, stretched, until the new ones arrive. setZoomAround without animation resets the view instead, and
+// a reset takes every tile away: the map stayed grey for as long as it zoomed
 function glideMap(now) {
   const dt = mapGlideLast ? Math.min(0.1, (now - mapGlideLast) / 1000) : 1 / 60;
+  if (!mapGlideLast) { map._stop(); map._moveStart(true, false); }
   mapGlideLast = now;
   const zoom = map.getZoom();
   const done = Math.abs(mapZoomGoal - zoom) < 0.005;
-  map.setZoomAround(mapZoomAround, done ? mapZoomGoal : zoom + (mapZoomGoal - zoom) * (1 - Math.exp(-dt * 12)), { animate: false });
-  if (done) { mapZoomGoal = null; mapGlideAt = 0; mapGlideLast = 0; return; }
+  const next = done ? mapZoomGoal : zoom + (mapZoomGoal - zoom) * (1 - Math.exp(-dt * 12));
+  // The point under the mouse stays where it is (as in setZoomAround)
+  const half = map.getSize().divideBy(2);
+  const offset = mapZoomAround.subtract(half).multiplyBy(1 - 1 / map.getZoomScale(next));
+  map._move(map.containerPointToLatLng(half.add(offset)), next, { pinch: true });
+  if (done) { mapZoomGoal = null; mapGlideAt = 0; mapGlideLast = 0; map._moveEnd(true); return; }
   mapGlideAt = requestAnimationFrame(glideMap);
 }
 L.control.scale({ metric: true, imperial: false }).addTo(map);
 map.attributionControl.addAttribution('Targets: Microsoft Building Footprints (ODbL)');
 let mapLayer = null;
+// The same photo at a low resolution under the map (a few tiles for the whole view). Zooming out shows places whose
+// sharp tiles are not there yet: they show this, blurred, and not a grey screen
+let mapUnder = null;
+const UNDER_ZOOM = 12;
 let mapPhoto = null; // the photo the map shows now
 const NO_MAP = 'המפה לא נטענת כרגע. אפשר לבחור תצלום אחר בהגדרות';
 // Marks of a fixed size on the screen, drawn in the same layer as the yellow circle. As HTML markers of Leaflet they
@@ -853,7 +865,7 @@ async function googleTileLayer() {
 // Esri stopped giving the photo without a key: the map asks again with ours, and the owner hears about it (admin page, mail)
 onEsriKey(() => {
   track('error', { message: 'Esri stopped giving the photo without a key: now using our key (quota)', source: 'esri.js' });
-  if (mapLayer?.setUrl && $('mapSource').value === 'area' && areaPhoto() === 'now') mapLayer.setUrl(esriPhoto());
+  if (mapLayer?.setUrl && $('mapSource').value === 'area' && areaPhoto() === 'now') { mapLayer.setUrl(esriPhoto()); mapUnder?.setUrl(esriPhoto()); }
 });
 
 async function applyMapSource(id) {
@@ -868,6 +880,9 @@ async function applyMapSource(id) {
   }
   mapPhoto = areaPhoto();
   if (mapLayer) map.removeLayer(mapLayer);
+  if (mapUnder) map.removeLayer(mapUnder);
+  mapUnder = L.tileLayer(layer._url, { ...layer.options, maxNativeZoom: Math.min(UNDER_ZOOM, layer.options.maxNativeZoom ?? UNDER_ZOOM),
+    updateWhenZooming: false, attribution: '' }).addTo(map);
   mapLayer = layer.addTo(map);
   let failed = 0, retry = null;
   layer.on('tileerror', () => {
@@ -879,6 +894,7 @@ async function applyMapSource(id) {
   });
   layer.on('load', () => { if (!failed && $('status').textContent === NO_MAP) setStatus(''); });
   mapLayer.bringToBack();
+  mapUnder.bringToBack();
 }
 
 // The photo was taken from the side, so in it a roof is some metres away from its house (tools/build_world_areas.py).

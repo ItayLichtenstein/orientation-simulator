@@ -489,18 +489,13 @@ body:has(> #blocked:not([hidden])) > :is(#bar, #app) { display: none; }
 .guide ol { margin-bottom: 8px; }
 .guide ol li { margin: 10px 0; }
 .anchors { margin: 4px 0 0; }
-.anchors svg { display: block; width: 100%; height: auto; }
-.anchors .ground { fill: #26302a; }
-.anchors .road { fill: none; stroke: #8a978e; stroke-width: 5; }
-.anchors .anchor { fill: #3a4a3e; stroke: #a9b6ad; stroke-width: 2; }
-.anchors .field { fill: #4b6150; }
-.anchors .houses rect { fill: #a9b6ad; }
-.anchors .ring { fill: none; stroke: #ff5a5a; stroke-width: 2; }
-.anchors .num circle { fill: var(--accent); }
-.anchors .num text { fill: #111; font: 700 11px system-ui, sans-serif; text-anchor: middle; }
-.anchors .thermal .ground { fill: #2b2b2b; } .anchors .thermal .road { stroke: #d8d8d8; } .anchors .thermal .anchor { fill: #555; stroke: #ddd; }
-.anchors .thermal .field { fill: #777; } .anchors .thermal .houses rect { fill: #eee; }
-.anchors .cross { stroke: var(--accent); stroke-width: 1.5; fill: none; }
-.anchors .cap { fill: var(--muted); font: 12px system-ui, sans-serif; text-anchor: middle; }
+.anchors .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.anchors .cap { display: block; margin-bottom: 4px; font-size: 12px; color: var(--muted); text-align: center; }
+.anchors .pic { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
+.anchors img, .anchors svg { display: block; width: 100%; height: auto; }
+.anchors svg { position: absolute; inset: 0; height: 100%; }
+.anchors svg :is(ellipse, circle) { fill: none; stroke: var(--accent); stroke-width: 3; }
+.anchors svg .badge circle { fill: rgba(10,13,12,.85); stroke-width: 2.5; }
+.anchors svg .badge text { fill: var(--accent); font: 700 16px system-ui, sans-serif; text-anchor: middle; }
 .anchors figcaption { margin-top: 6px; font-size: 13px; color: var(--muted); }
 .anchors figcaption b { color: var(--accent); }

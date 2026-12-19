@@ -282,20 +282,8 @@
   <dialog id="help" aria-labelledby="helpTitle">
     <header><h2 id="helpTitle">איך משחקים</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
     <p class="hint heldText">השעון והמטוס עצורים עד שתסגרו את החלון.</p>
-    <div class="modes guideTabs" role="tablist" aria-label="המדריך"><button role="tab" class="active" aria-selected="true" data-guide="identify">איך מזדהים</button><button role="tab" aria-selected="false" data-guide="app">איך משתמשים באפליקציה</button></div>
-    <section class="guide" data-guide="identify">
-      <p class="hint">זו המלצה, לא חובה. כל אחד עובד בדרך שלו.</p>
-      <ol>
-        <li><b>מורידים את המצלמה.</b> אם מתחילים בחלון טייס, מורידים את המצלמה למטה ומסתכלים על האזור שמתחת למטוס.</li>
-        <li><b>מוצאים עוגן גדול.</b> עוגן הוא משהו בולט שקל לזהות גם בחוזי וגם בתצ״א: בריכה גדולה, אצטדיון, כבישים שיוצרים צורה מיוחדת, שדה.</li>
-        <li><b>עוברים מעוגן לעוגן קטן יותר.</b> כל פעם עוגן קטן יותר וקרוב יותר למטרה, ונכנסים בזום גם בחוזי וגם בתצ״א. לפני הזום, כדאי שהעוגן הנוכחי והעוגן הבא יהיו שניהם בתמונה.</li>
-        <li><b>מבינים את הכיוון.</b> בלי חץ צפון ובלי עקבה: לפי המיקום של המטוס ביחס לעוגן, או לפי ההבדל בין הכיוון של העוגן בחוזי לכיוון שלו בתצ״א. ככה יודעים מאיזו זווית מסתכלים ולאן להתקדם.</li>
-        <li><b>מוצאים את הבית המדויק.</b> כשקרובים ובזום: לפי הצורה של הבית או של מבנה מיוחד לידו, לפי משהו ייחודי כמו גג רעפים, או סופרים בתים מעוגן קרוב.</li>
-        <li><b>מצליבים לפני שמזדהים.</b> מוצאים לפחות שני דברים שמתאימים, בבית עצמו או סביבו. הדיוק חשוב לא פחות מהמהירות.</li>
-      </ol>
-      <figure class="anchors"><svg viewBox="0 0 420 172" role="img" aria-label="אותו אזור במפה ובמצלמה: אצטדיון, צומת, ובית המטרה ליד הצומת. במצלמה הכול מסובב"><defs><clipPath id="cam"><rect x="0" y="0" width="200" height="160" rx="6"/></clipPath><clipPath id="map"><rect x="0" y="0" width="200" height="160" rx="6"/></clipPath></defs><g transform="translate(0 12)" clip-path="url(#map)"><rect x="0" y="0" width="200" height="160" class="ground"/><path class="road" d="M0 104H200M128 0V160M0 30L90 95"/><ellipse class="anchor" cx="55" cy="55" rx="30" ry="18"/><ellipse class="field" cx="55" cy="55" rx="20" ry="10"/><g class="houses"><rect x="112" y="118" width="9" height="7"/><rect x="124" y="118" width="9" height="7"/><rect x="136" y="118" width="9" height="7"/><rect x="112" y="131" width="9" height="7"/><rect x="148" y="131" width="9" height="7"/><rect x="160" y="118" width="9" height="7"/><rect x="160" y="131" width="9" height="7"/><rect class="target" x="136" y="131" width="9" height="7"/></g><circle class="ring" cx="140.5" cy="134.5" r="11"/><g class="num"><circle cx="55" cy="25" r="8"/><text x="55" y="29">1</text><circle cx="116" cy="92" r="8"/><text x="116" y="96">2</text><circle cx="162" cy="150" r="8"/><text x="162" y="154">3</text></g></g><g transform="translate(220 12)" clip-path="url(#cam)" class="thermal"><g transform="translate(100 80) rotate(-38) scale(1.05) translate(-112 -92)"><rect x="0" y="0" width="200" height="160" class="ground"/><path class="road" d="M0 104H200M128 0V160M0 30L90 95"/><ellipse class="anchor" cx="55" cy="55" rx="30" ry="18"/><ellipse class="field" cx="55" cy="55" rx="20" ry="10"/><g class="houses"><rect x="112" y="118" width="9" height="7"/><rect x="124" y="118" width="9" height="7"/><rect x="136" y="118" width="9" height="7"/><rect x="112" y="131" width="9" height="7"/><rect x="148" y="131" width="9" height="7"/><rect x="160" y="118" width="9" height="7"/><rect x="160" y="131" width="9" height="7"/><rect class="target" x="136" y="131" width="9" height="7"/></g><g class="num"><circle cx="55" cy="25" r="8"/><text x="55" y="29">1</text><circle cx="116" cy="92" r="8"/><text x="116" y="96">2</text><circle cx="162" cy="150" r="8"/><text x="162" y="154">3</text></g></g><path class="cross" d="M100 70V90M90 80H110"/></g><text class="cap" x="100" y="8">תצ״א (מפה)</text><text class="cap" x="320" y="8">חוזי (מצלמה)</text></svg><figcaption><b>1</b> עוגן גדול · <b>2</b> עוגן קטן ליד המטרה · <b>3</b> המטרה. בחוזי הכול מסובב, כי מסתכלים מכיוון אחר.</figcaption></figure>
-    </section>
-    <section class="guide" data-guide="app" hidden>
+    <div class="modes guideTabs" role="tablist" aria-label="המדריך"><button role="tab" class="active" aria-selected="true" data-guide="app">איך משתמשים באפליקציה</button><button role="tab" aria-selected="false" data-guide="identify">איך מזדהים</button></div>
+    <section class="guide" data-guide="app">
       <ol>
         <li><b>המסך.</b> מימין החוזי, התמונה מהמצלמה. משמאל התצ״א, המפה. <b class="red">עיגול אדום עם צלב</b> במפה מסמן את המטרה, <b class="blue">המטוס הכחול</b> הוא הכטמ״ם, והעיגול הצהוב הוא המסלול שלו. הכטמ״ם טס לבד, ואתם שולטים רק במצלמה.</li>
         <li><b>מזיזים ומתקרבים.</b> החצים מזיזים את המצלמה, <kbd>W</kbd> מתקרב ו־<kbd>S</kbd> מתרחק. כל המקשים בטבלה למטה. אפשר גם בקר משחק או טלפון כסטיק.</li>
@@ -318,6 +306,18 @@
           <tr><th>השהיה</th><td>כפתור למעלה</td><td><kbd>Esc</kbd> <kbd>P</kbd></td><td></td></tr>
         </tbody>
       </table>
+    </section>
+    <section class="guide" data-guide="identify" hidden>
+      <p class="hint">זו המלצה, לא חובה. כל אחד עובד בדרך שלו.</p>
+      <ol>
+        <li><b>מורידים את המצלמה.</b> אם מתחילים בחלון טייס, מורידים את המצלמה למטה ומסתכלים על האזור שמתחת למטוס.</li>
+        <li><b>מוצאים עוגן גדול.</b> עוגן הוא משהו בולט שקל לזהות גם בחוזי וגם בתצ״א: בריכה גדולה, אצטדיון, כבישים שיוצרים צורה מיוחדת, שדה.</li>
+        <li><b>עוברים מעוגן לעוגן קטן יותר.</b> כל פעם עוגן קטן יותר וקרוב יותר למטרה, ונכנסים בזום גם בחוזי וגם בתצ״א. לפני הזום, כדאי שהעוגן הנוכחי והעוגן הבא יהיו שניהם בתמונה.</li>
+        <li><b>מבינים את הכיוון.</b> בלי חץ צפון ובלי עקבה: לפי המיקום של המטוס ביחס לעוגן, או לפי ההבדל בין הכיוון של העוגן בחוזי לכיוון שלו בתצ״א. ככה יודעים מאיזו זווית מסתכלים ולאן להתקדם.</li>
+        <li><b>מוצאים את הבית המדויק.</b> כשקרובים ובזום: לפי הצורה של הבית או של מבנה מיוחד לידו, לפי משהו ייחודי כמו גג רעפים, או סופרים בתים מעוגן קרוב.</li>
+        <li><b>מצליבים לפני שמזדהים.</b> מוצאים לפחות שני דברים שמתאימים, בבית עצמו או סביבו. הדיוק חשוב לא פחות מהמהירות.</li>
+      </ol>
+      <figure class="anchors"><div class="pair"><div><span class="cap">חוזי (מצלמה)</span><div class="pic"><img src="/guide/anchors-cam.webp" width="440" height="440" alt="תמונת המצלמה: האצטדיון למעלה מימין, גג אדום, והבית המסומן בצלב" loading="lazy" /><svg viewBox="0 0 440 440" aria-hidden="true"><ellipse cx="277" cy="140" rx="143" ry="122"/><g class="badge"><circle cx="398" cy="46" r="13"/><text x="398" y="51">1</text></g><circle cx="90" cy="212" r="22"/><g class="badge"><circle cx="52" cy="184" r="13"/><text x="52" y="189">2</text></g><circle cx="116" cy="277" r="20"/><g class="badge"><circle cx="148" cy="300" r="13"/><text x="148" y="305">3</text></g></svg></div></div><div><span class="cap">תצ״א (מפה)</span><div class="pic"><img src="/guide/anchors-map.webp" width="440" height="440" alt="המפה: האצטדיון למטה משמאל, גג אדום, והבית המסומן בעיגול אדום" loading="lazy" /><svg viewBox="0 0 440 440" aria-hidden="true"><ellipse cx="154" cy="300" rx="133" ry="118"/><g class="badge"><circle cx="250" cy="200" r="13"/><text x="250" y="205">1</text></g><circle cx="322" cy="192" r="20"/><g class="badge"><circle cx="354" cy="214" r="13"/><text x="354" y="219">2</text></g><circle cx="287" cy="138" r="18"/><g class="badge"><circle cx="316" cy="112" r="13"/><text x="316" y="117">3</text></g></svg></div></div></div><figcaption><b>1</b> עוגן גדול: האצטדיון · <b>2</b> עוגן קטן: גג אדום ליד המטרה · <b>3</b> המטרה. מהסימולטור, באותו רגע. החוזי כמעט הפוך לעומת המפה, כי המטוס נמצא מצפון למטרה ומסתכל דרומה.</figcaption></figure>
     </section>
     <div class="buttons">
       <button data-dialog="phone"><svg class="icon"><use href="#i-phone"/></svg><span class="phoneOffText">חיבור טלפון כסטיק</span><span class="phoneOnText">הטלפון מחובר</span></button>

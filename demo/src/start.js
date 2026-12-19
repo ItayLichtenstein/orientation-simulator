@@ -108,34 +108,19 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     go.dataset.play = tab;
     go.textContent = tab === 'daily' && today.done ? MODES.daily.over : MODES[tab].go;
     root.toggleAttribute('data-over', tab === 'daily' && today.done);
-    steady();
+    smooth();
   }
   // One height for the card whatever the tab, the tallest of the three (more training settings closed), so switching
   // tabs moves nothing; the contents sit at the top. Measured by showing each tab's rows in turn, within one frame
-  function steady() {
-    const panel = $('.panel');
-    panel.style.minHeight = '';
-    if (view !== 'choose') return;
-    const parts = [...root.querySelectorAll('[data-for]')], shown = parts.map((p) => p.hidden);
-    const details = $('details[data-for]'), open = details.open, status = $('.status'), statusHidden = status.hidden;
-    const text = daily.status(level).text;
-    $('.what').innerHTML = MODES.training.what;
-    details.open = false;
-    let tallest = 0;
-    for (const t of ['game', 'daily', 'training']) {
-      root.dataset.tab = t;
-      for (const p of parts) p.hidden = !p.dataset.for.split(' ').includes(t);
-      status.hidden = !(t === 'daily' && text);
-      tallest = Math.max(tallest, panel.offsetHeight);
-    }
-    root.dataset.tab = tab;
-    parts.forEach((p, i) => { p.hidden = shown[i]; });
-    status.hidden = statusHidden;
-    details.open = open;
-    panel.style.minHeight = `${tallest}px`;
+  // The card takes the height of what it shows. When that changes (another tab, another game), it grows or shrinks
+  // smoothly instead of jumping
+  let shownHeight = 0;
+  function smooth() {
+    const card = $('.card'), before = shownHeight, after = card.offsetHeight;
+    shownHeight = view === 'choose' && !root.hidden ? after : 0;
+    if (!before || !shownHeight || before === after || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    card.animate([{ height: `${before}px`, overflow: 'hidden' }, { height: `${after}px`, overflow: 'hidden' }], { duration: 180, easing: 'ease-out' });
   }
-  addEventListener('resize', () => steady());
-  document.fonts?.ready.then(() => steady());
   const mark = (button, on) => { button.classList.toggle('active', on); button.setAttribute('aria-pressed', on); };
   const restart = () => { shown = 0; since = performance.now(); };
   const save = () => localStorage.setItem(STORE, JSON.stringify({

@@ -59,26 +59,17 @@
         <div class="rows">
           <span class="label" data-for="game training">אזור</span>
           <span class="value" data-for="game training"><span class="place"><svg class="icon"><use href="#i-pin"/></svg><span class="chosen"></span></span><button class="change" data-dialog="setup" aria-label="שינוי אזור">שינוי</button></span>
+          <span class="label" data-for="daily">היום</span>
+          <span class="value today" data-for="daily" role="status"></span>
           <span class="label" data-for="game daily" id="levelLabel">רמה</span>
           <span class="value" data-for="game daily"><span class="modes" role="group" aria-labelledby="levelLabel"><button data-level="regular">רגילה</button><button data-level="pro">מקצועית</button></span><span class="levelNote hint"></span></span>
           <span class="label" data-for="game training" id="sensorLabel">מצלמה</span>
           <span class="value" data-for="game training"><span class="modes" role="group" aria-labelledby="sensorLabel"><button data-sensor="thermal">תרמי</button><button data-sensor="day">יום</button></span></span>
           <span class="label" data-for="daily">מצלמה</span>
           <span class="value fixed" data-for="daily">תרמי <small>· אותה מצלמה לכולם</small></span>
-          <details data-for="training">
-            <summary>עוד הגדרות אימון</summary>
-            <div class="more">
-              <span id="startLabel">נקודת התחלה</span>
-              <span class="modes" role="group" aria-labelledby="startLabel">
-                <button data-start="aimed" title="המצלמה כבר מסתכלת על אזור המטרה">מצלמה על הקרקע</button>
-                <button data-start="pilot" title="מסתכלים קדימה, ומחפשים את האזור לבד">חלון טייס</button>
-              </span>
-              <label>חץ צפון <input type="checkbox" data-same="northOn" /></label>
-              <label>עקבה <input type="checkbox" data-same="footprintOn" /></label>
-            </div>
-          </details>
+          <span class="label" data-for="training" id="startLabel">התחלה</span>
+          <span class="value" data-for="training"><span class="modes" role="group" aria-labelledby="startLabel"><button data-start="aimed" title="המצלמה כבר מסתכלת על אזור המטרה">מצלמה על הקרקע</button><button data-start="pilot" title="מסתכלים קדימה, ומחפשים את האזור לבד">חלון טייס</button></span><button class="moreLink" data-dialog="moreSettings">עוד הגדרות: חץ צפון, עקבה</button></span>
         </div>
-        <p class="status" role="status" hidden></p>
         <ul class="tips">
           <li><b>החצים</b> (או הטלפון) מזיזים את המצלמה</li>
           <li><b>W ו־S, או + / − בצד</b> לזום. <b>E ו־Q</b> לקפיצה בין שדות</li>
@@ -100,6 +91,14 @@
         <button class="quiet" data-dialog="phone"><svg class="icon"><use href="#i-phone"/></svg><span class="phoneOffText">חיבור טלפון כסטיק</span><span class="phoneOnText">הטלפון מחובר</span></button>
       </div>
       <!-- The area window: the outline map alone. In training the same map moves to #areaPick -->
+      <!-- More training settings: a small window over the card, so the card never grows -->
+      <dialog id="moreSettings" aria-labelledby="moreTitle">
+        <header><h2 id="moreTitle">עוד הגדרות אימון</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
+        <div class="more">
+          <label>חץ צפון <input type="checkbox" data-same="northOn" /></label>
+          <label>עקבה <input type="checkbox" data-same="footprintOn" /></label>
+        </div>
+      </dialog>
       <dialog id="setup" aria-labelledby="setupTitle">
         <header><h2 id="setupTitle">בחירת אזור</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
         <div class="whereHome">

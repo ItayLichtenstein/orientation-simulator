@@ -537,18 +537,36 @@ body:has(> #blocked:not([hidden])) > :is(#bar, #app) { display: none; }
 #start .ops { animation: rise .4s ease-out both; }
 #start .reticle { animation: rise .8s .9s ease-out both; }
 @media (prefers-reduced-motion: reduce) { #start .card, #start .card > *, #start .ops, #start .reticle { animation: none !important; } }
-/* ---------- The start page on a computer: centred, one fixed height, never scrolls (rule in decisions.md, 20.12) ----------
-   The card is centred in the height under the status strip (8px kept clear above and below). start.js (layout) gives
-   the card and its panel the height of the tallest state, so nothing moves when something is clicked; the main button
-   sits at the foot of the panel. Short windows tighten the spacing in steps and then drop the decoration; whatever
-   still does not fit is scaled down as one piece, never scrolled */
+/* ---------- The start page on a computer: centred, as tall as its contents, never scrolls (rule in decisions.md) ----------
+   The card is centred in the height under the status strip (8px kept clear above and below). Short windows tighten
+   the spacing in steps and drop the decoration; whatever still does not fit is scaled down as one piece by start.js
+   (layout), never scrolled */
 @media (min-width: 900px) {
   #start { padding-top: 34px; padding-bottom: 8px; }
   #start .card { margin-top: auto; margin-bottom: auto; }
-  #start .panel { display: flex; flex-direction: column; }
-  #start:not([data-measuring]) .panel > .go { margin-top: auto; } /* while measuring, its usual gap */
   #start[data-tab="daily"][data-view="choose"] .loading, #start[data-over] .loading { display: block; visibility: hidden; }
 }
+/* Every state of the card is the same height by its contents, so nothing moves on a click and no empty space is
+   left: the training line takes the place (and the height) of the two game buttons, and each of the three games has
+   three rows of one height plus one short line (the level note, or the link to more training settings) */
+#start { --kindsH: 64px; --kindsGap: 16px; --rowH: 36px; }
+#start .what { display: flex; align-items: center; height: var(--kindsH); margin: 0 0 var(--kindsGap); }
+#start .kinds { margin-bottom: var(--kindsGap); }
+#start .kinds button { height: var(--kindsH); min-height: 0; padding-block: var(--kindsPad, 6px); }
+#start .kinds button :is(b, small) { line-height: 1.25; }
+#start .rows > :is(.label, .value) { min-height: var(--rowH); }
+#start .rows > .label { align-self: start; line-height: var(--rowH); }
+#start .rows > .value { align-self: start; }
+#start .rows .value { align-content: center; }
+#start :is(.levelNote, .moreLink) { flex-basis: 100%; margin: 0; padding: 0; min-height: 0; border: 0; background: none; font-size: 13px; line-height: 18px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: start; justify-content: flex-start; }
+#start .moreLink { text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+#start .today { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; display: flex; align-items: center; }
+#moreSettings { width: min(360px, calc(100vw - 24px)); }
+#moreSettings .more { display: grid; gap: 4px; padding: 6px var(--px) var(--pb); font-size: 15px; }
+#moreSettings label { display: flex; justify-content: space-between; align-items: center; min-height: 40px; cursor: pointer; }
+@media (min-width: 900px) and (max-height: 900px) { #start { --kindsH: 54px; --kindsGap: 12px; } }
+@media (min-width: 900px) and (max-height: 700px) { #start { --kindsH: 48px; --kindsGap: 10px; --rowH: 32px; --kindsPad: 4px; } }
+@media (min-width: 900px) and (max-height: 580px) { #start { --kindsH: 44px; --kindsPad: 2px; } }
 @media (min-width: 900px) and (max-height: 640px) {
   #start .coords, #start .kicker { display: none; }
   #start .lead { margin-bottom: 8px; }

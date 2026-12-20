@@ -60,12 +60,16 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const where = visit ? null : await db.prepare('SELECT browser, os, device, gpu, country FROM visits WHERE session = ?').bind(session).first();
   const who = (w) => w && `${w.browser} ב־${w.os}, ${w.device}, ${w.country ?? ''}${w.gpu ? `, כרטיס מסך: ${w.gpu}` : ''}`;
   const machine = who(where) ?? who({ ...device(request.headers.get('User-Agent') ?? ''), country: request.cf?.country, gpu: visit?.data?.gpu });
+  // A Linux machine whose graphics card is software (SwiftShader, llvmpipe) is a robot or a server, not a person:
+  // its 'no-gpu' block is kept like any other, but nobody is told by mail
+  const robot = /^Linux$/.test(where?.os ?? device(request.headers.get('User-Agent') ?? '').os)
+    && /swiftshader|llvmpipe/i.test(where?.gpu ?? visit?.data?.gpu ?? '');
   for (const e of items) {
     const d = e.data ?? {};
     if (e.kind === 'error') waitUntil(alert(env, request, `e:${cut(d.message, 200)}:${cut(d.source, 80)}`, 'שגיאה באתר', [`שגיאה: ${cut(d.message, 300)}`, d.source && `איפה: ${cut(d.source, 200)}`, d.stack && `\n${cut(d.stack, 1200)}`, `\nמחשב: ${machine}`]));
     if (e.kind === 'camera') waitUntil(alert(env, request, `c:${cut(d.problem, 40)}`, 'תמונת המצלמה נפלה', [`מה קרה: ${cut(d.problem, 100)}`, d.why && `סיבה: ${cut(d.why, 300)}`, `אזור: ${cut(d.area, 80) ?? ''}`, `מחשב: ${machine}`]));
     // a phone is told to come back on a computer: not a fault, so no mail
-    if (e.kind === 'blocked' && !['phone', 'offline'].includes(d.why)) waitUntil(alert(env, request, `b:${cut(d.why, 40)}`, 'משתמש לא הצליח להיכנס', [`מה ראה: ${cut(d.title, 100)}`, `מחשב: ${machine}`]));
+    if (e.kind === 'blocked' && !['phone', 'offline'].includes(d.why) && !(d.why === 'no-gpu' && robot)) waitUntil(alert(env, request, `b:${cut(d.why, 40)}`, 'משתמש לא הצליח להיכנס', [`מה ראה: ${cut(d.title, 100)}`, `מחשב: ${machine}`]));
   }
   return new Response(null, { status: 204 });
 }

@@ -203,9 +203,9 @@ body.held #pause::backdrop { background: rgb(17 18 20 / .88); -webkit-backdrop-f
 #whyPicture { max-height: 120px; overflow-y: auto; overflow-wrap: anywhere; font-size: 13px; color: var(--muted); }
 #page { width: min(720px, calc(100vw - 24px)); }
 /* A link to a part of the page lands with its heading under the sticky bar, not behind it */
-#page [id] { scroll-margin-top: 64px; }
+#page [id] { scroll-margin-top: 16px; }
 #page article { font-size: 16px; line-height: 1.6; }
-#page h1 { font-size: 28px; line-height: 1.2; }
+#page h1 { margin: 0; font-size: 28px; line-height: 1.2; }
 #page h2 { margin: 24px 0 4px; font-size: 19px; }
 #page p { margin: 6px 0; }
 #page .date { color: var(--muted); }
@@ -431,7 +431,7 @@ dialog { --pt: 20px; --px: 22px; --pb: 22px; padding: 0; overflow: hidden; borde
    Safari loses sticky parts inside a window that scrolls */
 dialog[open], #result:not([hidden]) { display: flex; flex-direction: column; }
 dialog > header { flex: none; padding: var(--pt) var(--px) 0; }
-.scroll { --ft: 20px; --fb: 30px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ft) var(--px) var(--fb);
+.scroll { --ft: 12px; --fb: 30px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ft) var(--px) var(--fb);
   -webkit-mask-image: linear-gradient(transparent, #000 var(--ft), #000 calc(100% - var(--fb)), transparent);
   mask-image: linear-gradient(transparent, #000 var(--ft), #000 calc(100% - var(--fb)), transparent); }
 .scroll:first-child { --ft: var(--pt); }

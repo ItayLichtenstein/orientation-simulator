@@ -11,6 +11,8 @@ export const isCovered = () => !!document.querySelector('dialog:modal');
 async function openPage(href, part) {
   const dialog = $('page');
   const article = dialog.querySelector('article');
+  const title = dialog.querySelector('header span');
+  title.replaceChildren();
   article.textContent = 'טוען…';
   if (!dialog.open) dialog.showModal();
   try {
@@ -18,6 +20,9 @@ async function openPage(href, part) {
     if (!response.ok) throw new Error(response.status);
     const main = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('main');
     main.querySelector('a[href="/"]')?.remove();
+    // The page's title goes up beside the close button, so the window has no empty row above the text
+    const h1 = main.querySelector('h1');
+    if (h1) title.append(h1);
     article.replaceChildren(...main.childNodes);
     dialog.querySelector('.scroll').scrollTop = 0;
     if (part) article.querySelector(`[id="${CSS.escape(part)}"]`)?.scrollIntoView();

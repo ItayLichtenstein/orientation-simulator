@@ -803,6 +803,9 @@ function glideMap(now) {
   const half = map.getSize().divideBy(2);
   const offset = mapZoomAround.subtract(half).multiplyBy(1 - 1 / map.getZoomScale(next));
   map._move(map.containerPointToLatLng(half.add(offset)), next, { pinch: true });
+  // The marks (aircraft, orbit, target) are drawn again at this zoom in every step, so they move with the photo. The
+  // layer they are in would otherwise only be stretched, and marks updated meanwhile land in the wrong place
+  map._renderer?._reset();
   if (done) { mapZoomGoal = null; mapGlideAt = 0; mapGlideLast = 0; map._moveEnd(true); return; }
   mapGlideAt = requestAnimationFrame(glideMap);
 }

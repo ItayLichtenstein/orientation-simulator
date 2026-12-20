@@ -77,27 +77,48 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
   const go = $('.go');
   const slow = $('.slow');
 
-  // On a computer the start page never scrolls: when the card is taller than the window (a short window, or a choice
-  // that adds rows), the whole card is scaled down to fit instead. The CSS has already tightened what it can by height
-  const card = $('.card');
-  let fitFrame = 0;
-  function fitCard() {
-    fitFrame = 0;
-    if (root.hidden || innerWidth < 900) { card.style.zoom = ''; return; }
+  // On a computer the card never moves when something is clicked, and the page never scrolls. The card and its panel
+  // have one fixed height, the tallest of every state (each game, both levels, more training settings open, loading),
+  // measured in one go without painting; the main button sits at the foot of the panel, so it stays put too. When that
+  // height is more than the window has, the whole card is scaled down as one piece. All this is worked out only when
+  // the window changes size (and once the font has arrived), never on a click
+  const card = $('.card'), panel = $('.panel'), details = $('details');
+  let laying = 0;
+  function layout() {
+    laying = 0;
+    for (const el of [card, panel]) el.style.height = '';
     card.style.zoom = '';
-    const st = getComputedStyle(root), cs = getComputedStyle(card);
-    const room = root.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom) - parseFloat(cs.marginTop) - parseFloat(cs.marginBottom);
-    const need = card.offsetHeight;
-    if (need > room) card.style.zoom = String(Math.max(0.55, Math.floor((room / need) * 1000) / 1000));
+    if (innerWidth < 900 || matchMedia('(pointer: coarse)').matches) return;
+    const was = { tab, level, view, open: details.open, hidden: root.hidden };
+    root.hidden = false;
+    root.dataset.measuring = '';
+    let cardH = 0, panelH = 0;
+    for (const v of ['choose', 'loading']) for (const t of ['game', 'daily', 'training']) for (const l of ['regular', 'pro']) for (const o of [false, true]) {
+      if (v === 'loading' && (l === 'pro' || o)) continue;
+      if (o && t !== 'training') continue;
+      tab = t; level = l; view = v; details.open = o;
+      paint();
+      root.hidden = false;
+      cardH = Math.max(cardH, card.offsetHeight - panel.offsetHeight); panelH = Math.max(panelH, panel.offsetHeight);
+    }
+    ({ tab, level, view } = was); details.open = was.open;
+    paint();
+    root.hidden = was.hidden;
+    delete root.dataset.measuring;
+    panel.style.height = `${panelH}px`;
+    cardH += panelH; // the rest of the card, at its tallest, around the panel
+    card.style.height = `${cardH}px`;
+    const st = getComputedStyle(root);
+    const room = innerHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
+    if (cardH > room) card.style.zoom = String(Math.max(0.55, Math.floor((room / cardH) * 1000) / 1000));
   }
-  const refit = () => { if (!fitFrame) fitFrame = requestAnimationFrame(fitCard); };
-  addEventListener('resize', refit);
-  new MutationObserver(refit).observe(card, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'class', 'aria-selected'], characterData: true });
-  new MutationObserver(refit).observe(root, { attributes: true, attributeFilter: ['data-view', 'data-tab', 'data-ready', 'data-over', 'hidden', 'data-returning'] });
-  card.addEventListener('toggle', refit, true);
-  document.fonts?.ready.then(refit); // the card grows when the font arrives
+  const relayout = () => { if (!laying) laying = requestAnimationFrame(layout); };
+  addEventListener('resize', relayout);
+  document.fonts?.ready.then(relayout); // the card grows when the font arrives
   function draw() {
-    refit();
+    paint();
+  }
+  function paint() {
     root.dataset.view = view;
     root.hidden = view === 'game';
     for (const b of picker.querySelectorAll('[data-region]')) mark(b, b.dataset.region === region.id);
@@ -128,18 +149,6 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     go.dataset.play = tab;
     go.textContent = tab === 'daily' && today.done ? MODES.daily.over : MODES[tab].go;
     root.toggleAttribute('data-over', tab === 'daily' && today.done);
-    smooth();
-  }
-  // One height for the card whatever the tab, the tallest of the three (more training settings closed), so switching
-  // tabs moves nothing; the contents sit at the top. Measured by showing each tab's rows in turn, within one frame
-  // The card takes the height of what it shows. When that changes (another tab, another game), it grows or shrinks
-  // smoothly instead of jumping
-  let shownHeight = 0;
-  function smooth() {
-    const card = $('.card'), before = shownHeight, after = card.offsetHeight;
-    shownHeight = view === 'choose' && !root.hidden ? after : 0;
-    if (!before || !shownHeight || before === after || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    card.animate([{ height: `${before}px`, overflow: 'hidden' }, { height: `${after}px`, overflow: 'hidden' }], { duration: 180, easing: 'ease-out' }).finished.then(refit, () => {});
   }
   const mark = (button, on) => { button.classList.toggle('active', on); button.setAttribute('aria-pressed', on); };
   const restart = () => { shown = 0; since = performance.now(); };
@@ -231,6 +240,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
   $('.force').addEventListener('click', () => { force = true; });
   $('.retry').addEventListener('click', () => location.reload());
   draw();
+  relayout();
 
   return {
     get choosing() { return view === 'choose'; },

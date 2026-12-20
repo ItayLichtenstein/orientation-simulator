@@ -94,10 +94,11 @@ body.game #pointTo, body.pro #footprint, body.daily #bar .modes { display: none;
 #pickHint { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 900; padding: 8px 16px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 600; white-space: nowrap; }
 
 #crosshair { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 10; }
-#crosshair .h, #crosshair .v { position: absolute; background: rgba(255,255,255,.9); box-shadow: 0 0 2px #000; }
-#crosshair .h { width: 60px; height: 1px; left: -30px; top: 0; }
-#crosshair .v { width: 1px; height: 60px; left: 0; top: -30px; }
-#crosshair .box { position: absolute; width: 14px; height: 14px; left: -7px; top: -7px; border: 1px solid rgba(255,255,255,.9); box-shadow: 0 0 2px #000; }
+/* A plain white plus, a little thick: four short arms with a gap in the middle, so the target stays visible */
+#crosshair .h, #crosshair .v { position: absolute; filter: drop-shadow(0 0 1.5px rgba(0,0,0,.9)); }
+#crosshair .h { width: 40px; height: 3px; left: -20px; top: -1.5px; background: linear-gradient(90deg, #fff 0 13px, transparent 13px 27px, #fff 27px); }
+#crosshair .v { width: 3px; height: 40px; left: -1.5px; top: -20px; background: linear-gradient(#fff 0 13px, transparent 13px 27px, #fff 27px); }
+#crosshair .box { display: none; }
 
 #hud { position: absolute; top: 10px; inset-inline-end: 12px; display: flex; gap: 8px; z-index: 10; font-variant-numeric: tabular-nums; font-weight: 500; }
 #hud span { background: rgba(0,0,0,.65); padding: 3px 9px; border-radius: 6px; }

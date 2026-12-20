@@ -77,7 +77,27 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
   const go = $('.go');
   const slow = $('.slow');
 
+  // On a computer the start page never scrolls: when the card is taller than the window (a short window, or a choice
+  // that adds rows), the whole card is scaled down to fit instead. The CSS has already tightened what it can by height
+  const card = $('.card');
+  let fitFrame = 0;
+  function fitCard() {
+    fitFrame = 0;
+    if (root.hidden || innerWidth < 900) { card.style.zoom = ''; return; }
+    card.style.zoom = '';
+    const st = getComputedStyle(root), cs = getComputedStyle(card);
+    const room = root.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom) - parseFloat(cs.marginTop) - parseFloat(cs.marginBottom);
+    const need = card.offsetHeight;
+    if (need > room) card.style.zoom = String(Math.max(0.55, Math.floor((room / need) * 1000) / 1000));
+  }
+  const refit = () => { if (!fitFrame) fitFrame = requestAnimationFrame(fitCard); };
+  addEventListener('resize', refit);
+  new MutationObserver(refit).observe(card, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'class', 'aria-selected'], characterData: true });
+  new MutationObserver(refit).observe(root, { attributes: true, attributeFilter: ['data-view', 'data-tab', 'data-ready', 'data-over', 'hidden', 'data-returning'] });
+  card.addEventListener('toggle', refit, true);
+  document.fonts?.ready.then(refit); // the card grows when the font arrives
   function draw() {
+    refit();
     root.dataset.view = view;
     root.hidden = view === 'game';
     for (const b of picker.querySelectorAll('[data-region]')) mark(b, b.dataset.region === region.id);
@@ -119,7 +139,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     const card = $('.card'), before = shownHeight, after = card.offsetHeight;
     shownHeight = view === 'choose' && !root.hidden ? after : 0;
     if (!before || !shownHeight || before === after || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    card.animate([{ height: `${before}px`, overflow: 'hidden' }, { height: `${after}px`, overflow: 'hidden' }], { duration: 180, easing: 'ease-out' });
+    card.animate([{ height: `${before}px`, overflow: 'hidden' }, { height: `${after}px`, overflow: 'hidden' }], { duration: 180, easing: 'ease-out' }).finished.then(refit, () => {});
   }
   const mark = (button, on) => { button.classList.toggle('active', on); button.setAttribute('aria-pressed', on); };
   const restart = () => { shown = 0; since = performance.now(); };

@@ -537,3 +537,27 @@ body:has(> #blocked:not([hidden])) > :is(#bar, #app) { display: none; }
 #start .ops { animation: rise .4s ease-out both; }
 #start .reticle { animation: rise .8s .9s ease-out both; }
 @media (prefers-reduced-motion: reduce) { #start .card, #start .card > *, #start .ops, #start .reticle { animation: none !important; } }
+/* ---------- The start page never scrolls on a computer (rule in decisions.md, 20.12) ----------
+   The card sits a small fixed gap under the status strip, and moves down toward the middle only when the window has
+   height to spare (a fixed amount by window height, not by the card, so the tabs do not move when a tab is switched).
+   Short windows tighten the spacing in steps and then drop the decoration; whatever still does not fit is scaled down
+   as one piece in start.js (fit), never scrolled */
+@media (min-width: 900px) {
+  #start { padding-top: 34px; padding-bottom: 8px; }
+  #start .card { margin-top: clamp(0px, calc((100vh - 820px) / 2), 72px); margin-bottom: auto; transform-origin: top; }
+}
+@media (min-width: 900px) and (max-height: 640px) {
+  #start .coords, #start .kicker { display: none; }
+  #start .lead { margin-bottom: 8px; }
+  #start .extras { margin-top: 4px; }
+}
+@media (min-width: 900px) and (max-height: 580px) {
+  #start .ruler, .photoCap { display: none; }
+  #start .card { padding-top: 12px; padding-bottom: 8px; }
+  #start h1 { font-size: 24px; }
+  #start .lead { font-size: 15px; }
+  #start .tabs button { min-height: 40px; padding-block: 7px; }
+  #start .kinds button { min-height: 44px; }
+  #start .panel { margin-top: 8px; padding: 10px 14px; }
+  #start .go { min-height: 42px; }
+}

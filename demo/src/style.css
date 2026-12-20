@@ -5,7 +5,7 @@
   /* Ops-room look (direction A, 2026-12-19): near-black with a green cast, square corners, amber kept */
   --bg: #0a0c0b; --surface: #121614; --raised: #1d2420; --text: #f3f4f6; --muted: #a9b6ad;
   --line: #2c3a30; --outline: #6f7d73; --accent: #e8b931; --on-accent: #15171a; --chosen: #3d3210;
-  --good: #7fd48a; --bad: #ff8f7a; --radius: 8px; --radius-card: 14px; /* softly rounded, a little less than direction C */
+  --good: #7fd48a; --bad: #ff8f7a; --radius: 12px; --radius-card: 20px; /* rounder boxes (design refresh 2026-12-20) */
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   /* Amber corner brackets, top right and bottom left, drawn as background layers (no extra elements). They sit a
      little inside the rounded corner, like the marks of a viewfinder */
@@ -42,7 +42,7 @@ button.primary:focus-visible { outline-color: var(--text); }
 .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(--accent); }
 input[type=checkbox] { width: 22px; height: 22px; margin: 0; }
-.modes { display: inline-flex; }
+.modes { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; } /* every choice the same width */
 .modes button { border-radius: 0; margin-inline-start: -1px; }
 .modes button:is(.active, :hover) { position: relative; z-index: 1; } /* its whole frame shows, also between the two */
 .modes button.active { z-index: 2; }
@@ -290,7 +290,7 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 #start .tabs button { padding: 13px 12px; line-height: 1.2; justify-content: center; }
 /* Competitive: its two games side by side, each with one line on what it is */
 #start .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
-#start .kinds button { min-height: 64px; padding: 8px 12px; flex-direction: column; gap: 2px; border-color: var(--line); }
+#start .kinds button { min-height: 64px; padding: 8px 12px; flex-direction: column; gap: 2px; border-color: var(--line); border-radius: 14px; }
 #start .kinds button b { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; }
 #start .kinds button small { font-size: 13px; font-weight: 400; color: var(--muted); }
 #start .kinds button.active { border-color: var(--accent); background: var(--chosen); }
@@ -321,7 +321,7 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 #start .more button { min-height: 34px; padding: 0 10px; font-size: 14px; }
 #start .more label { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; min-height: 36px; cursor: pointer; }
 #start .status { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--chosen); border: 1px solid #6b5514; font-size: 15px; }
-#start .go { width: 100%; min-height: 52px; margin-top: 16px; font-size: 18px; }
+#start .go { width: 100%; min-height: 52px; margin-top: 16px; font-size: 18px; border-radius: 14px; }
 #start .extras { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 #start .extras button { color: var(--muted); }
 #start .extras button:hover { color: var(--text); }
@@ -393,12 +393,12 @@ body.summaryOpen::after { content: ''; position: fixed; inset: 0; z-index: 2000;
 #start { padding-top: 44px; background: linear-gradient(90deg, rgba(6,8,7,.12) 0%, rgba(6,8,7,.35) 38%, rgba(6,8,7,.93) 62%), url(/uav/creech-night.jpg) calc(48vw - 305px - 76.7vh) 50% / auto 100vh no-repeat fixed, var(--bg); }
 /* The photo is as tall as the screen, with the aircraft (the middle of the photo) in the middle of the space left of the card */
 /* Centred in the height of the window; when it is taller (more training settings open) it starts at the top and scrolls */
-#start .card { position: relative; margin: auto 4vw auto auto; padding: 22px 24px; border: 1px solid #3c4a3f; border-radius: var(--radius-card); background: var(--brackets), rgba(10,13,12,.82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#start .card { position: relative; z-index: 1; margin: clamp(8px, 7vh, 72px) 4vw auto auto; padding: 22px 24px 16px; border: 1px solid #3c4a3f; border-radius: var(--radius-card); background: var(--brackets), linear-gradient(160deg, rgba(29,36,32,.86), rgba(10,12,11,.93) 60%); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05); }
 .kicker { margin-bottom: 6px; font: 600 11px/1.3 var(--mono); letter-spacing: .25em; color: var(--accent); }
 #start .hero { display: none; }
-#start .tabs { border-radius: 11px; background: rgba(0,0,0,.4); border-color: #3c4a3f; }
-#start .tabs button { border-radius: 8px; }
-#start .panel { border-radius: 11px; background: rgba(18,22,20,.9); }
+#start .tabs { padding: 5px; border-radius: 18px; background: rgba(0,0,0,.4); border-color: #3c4a3f; }
+#start .tabs button { border-radius: 13px; }
+#start .panel { border-radius: 18px; background: rgba(18,22,20,.9); }
 #start .kinds button.active { background: rgba(232,185,49,.14); }
 #start .status { border-radius: var(--radius); border-color: #6b5514; }
 #start button.change { border-radius: var(--radius); }
@@ -418,6 +418,7 @@ body.summaryOpen::after { content: ''; position: fixed; inset: 0; z-index: 2000;
   /* Narrow: the photo is a band across the top, and the card starts under the aircraft */
   #start { background: linear-gradient(180deg, transparent 30vw, var(--bg) 66vw), url(/uav/creech-night.jpg) 50% 0 / 100% auto no-repeat, var(--bg); }
   #start .card { margin: min(38vw, 340px) auto auto; }
+  #start .reticle { display: none; }
   #blocked { background: linear-gradient(180deg, transparent 25vw, var(--bg) 58vw), url(/uav/mq9-flight.jpg) 50% 0 / 100% auto no-repeat, var(--bg); }
   .photoCap, .ops span:last-child { display: none; }
 }
@@ -499,3 +500,39 @@ body:has(> #blocked:not([hidden])) > :is(#bar, #app) { display: none; }
 .anchors svg .badge text { fill: var(--accent); font: 700 16px system-ui, sans-serif; text-anchor: middle; }
 .anchors figcaption { margin-top: 6px; font-size: 13px; color: var(--muted); }
 .anchors figcaption b { color: var(--accent); }
+
+/* ---------- Design refresh 2026-12-20: instrument world, depth, one entrance ---------- */
+/* Depth: a fine grid and a faint amber glow over the dark side, grain and a vignette over all of it. Fixed, so they
+   stay put when a long training card scrolls */
+#start::before, #start::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+#start::before { background: radial-gradient(ellipse 60% 70% at 70% 45%, rgba(232,185,49,.07), transparent 70%),
+    linear-gradient(rgba(111,125,115,.09) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgba(111,125,115,.09) 1px, transparent 1px) 0 0 / 32px 32px;
+  -webkit-mask: linear-gradient(90deg, transparent 35%, #000 60%); mask: linear-gradient(90deg, transparent 35%, #000 60%); }
+#start::after { opacity: .18; mix-blend-mode: overlay;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.9) 100%); }
+/* Instrument world: a scale along the top of the card, a sight on the aircraft, readouts at the foot of the card.
+   All decoration */
+#start .ruler { position: absolute; top: 0; left: 44px; right: 44px; height: 9px; opacity: .7; pointer-events: none;
+  background: repeating-linear-gradient(90deg, var(--outline) 0 1px, transparent 1px 12px) bottom / 100% 5px no-repeat,
+    repeating-linear-gradient(90deg, var(--muted) 0 1px, transparent 1px 60px) bottom / 100% 9px no-repeat; }
+#start .reticle { position: fixed; top: 50%; left: calc(48vw - 305px); width: 220px; height: 220px; margin: -110px 0 0 -110px; z-index: 0; pointer-events: none; opacity: .55; border: 1px solid rgba(232,185,49,.4); border-radius: 50%;
+  background: linear-gradient(var(--accent), var(--accent)) center / 1px 60px no-repeat, linear-gradient(90deg, var(--accent), var(--accent)) center / 60px 1px no-repeat; }
+#start .reticle::after { content: "TGT 03 · 412m"; position: absolute; top: 100%; left: 50%; transform: translate(-50%, 8px); font: 500 11px var(--mono); letter-spacing: .14em; color: var(--accent); white-space: nowrap; }
+#start .coords { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font: 400 11px var(--mono); letter-spacing: .12em; color: var(--outline); direction: ltr; }
+#start[data-view="loading"] :is(.reticle, .coords) { display: none; }
+@media (max-width: 420px) { #start .coords span:last-child { display: none; } }
+/* One entrance: the card and its parts rise one after the other when the start page opens */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes scan { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+#start .card { animation: rise .5s ease-out both; }
+#start .card > :not(dialog) { animation: rise .6s cubic-bezier(.2,.7,.2,1) both; }
+#start .card > :nth-child(2) { animation-delay: .08s; } #start .card > :nth-child(3) { animation-delay: .16s; }
+#start .card > :nth-child(4) { animation-delay: .24s; } #start .card > :nth-child(5) { animation-delay: .3s; }
+#start .card > :nth-child(6) { animation-delay: .36s; } #start .card > :nth-child(7) { animation-delay: .44s; }
+#start .card > :nth-child(8) { animation-delay: .52s; } #start .card > :nth-child(n+9) { animation-delay: .6s; }
+#start .card > .ruler { transform-origin: right; animation: scan .9s .3s cubic-bezier(.2,.7,.2,1) both; }
+#start .ops { animation: rise .4s ease-out both; }
+#start .reticle { animation: rise .8s .9s ease-out both; }
+@media (prefers-reduced-motion: reduce) { #start .card, #start .card > *, #start .ops, #start .reticle { animation: none !important; } }

@@ -7,14 +7,17 @@ const ESRI_FREE = 2000000; // a month, from the 16th
 const json = (data) => Response.json(data, { headers: { 'Cache-Control': 'no-store' } });
 const all = async (db, sql, ...args) => (await db.prepare(sql).bind(...args).all()).results;
 
-async function stats(db, days) {
+// Left out unless asked for (all): robots, and visits of under ten seconds that did nothing but arrive (the visit and
+// the area loading), mostly link checkers from abroad
+const NOISE = "(device = 'רובוט' OR (seconds < 10 AND n <= 2))";
+async function stats(db, days, everything = false) {
   const since = `-${days} days`;
-  const V = "FROM visits WHERE first > datetime('now', ?) AND device != 'רובוט'";
+  const V = `FROM visits WHERE first > datetime('now', ?)${everything ? '' : ` AND NOT ${NOISE}`}`;
   const E = (kind) => `FROM events WHERE kind = '${kind}' AND created > datetime('now', ?)`;
   const group = (column) => all(db, `SELECT ${column} AS name, count(*) AS n, count(DISTINCT visitor) AS people ${V} GROUP BY 1 ORDER BY n DESC LIMIT 15`, since);
   const billing = new Date(); if (billing.getUTCDate() < 16) billing.setUTCMonth(billing.getUTCMonth() - 1); billing.setUTCDate(16);
   const [totals, byDay, sources, countries, browsers, systems, devices, gpus, funnel, modes, areas, daily, errors, cameras, blocked, slow,
-    abuse, busy, scores, reports, recent, openings, sizes, phones] = await Promise.all([
+    abuse, busy, scores, reports, recent, noise, openings, sizes, phones] = await Promise.all([
     db.prepare(`SELECT count(*) AS visits, count(DISTINCT visitor) AS people, sum(back = 0) AS newPeople,
       count(DISTINCT CASE WHEN back = 1 THEN visitor END) AS returningPeople, round(avg(seconds)) AS avgSeconds,
       sum(seconds) AS totalSeconds ${V}`).bind(since).first(),
@@ -39,7 +42,8 @@ async function stats(db, days) {
     all(db, 'SELECT id, created, kind, text, email, area, browser, screen FROM reports ORDER BY id DESC LIMIT 50'),
     all(db, `SELECT v.session, v.first, v.seconds, v.back, v.source, v.country, v.browser, v.os, v.device,
       v.n AS events, v.problems
-      FROM visits v ORDER BY v.first DESC LIMIT 100`),
+      FROM visits v${everything ? '' : ` WHERE NOT ${NOISE}`} ORDER BY v.first DESC LIMIT 100`),
+    db.prepare(`SELECT count(*) AS n FROM visits WHERE first > datetime('now', ?) AND ${NOISE}`).bind(since).first(),
     // The photo comes without our key (src/esri.js); only visits that had to move to the key count in the quota
     db.prepare(`SELECT count(*) AS n FROM events WHERE kind IN ('ready', 'area') AND created > ? AND session IN
       (SELECT session FROM events WHERE kind = 'error' AND json_extract(data, '$.source') = 'esri.js')`).bind(billing.toISOString().slice(0, 10)).first(),
@@ -48,7 +52,7 @@ async function stats(db, days) {
       FROM events WHERE kind IN ('phone', 'phoneOffer') AND created > datetime('now', ?) GROUP BY 1`, since),
   ]);
   const esri = { since: billing.toISOString().slice(0, 10), openings: openings.n, tiles: openings.n * ESRI_TILES_PER_OPENING, free: ESRI_FREE };
-  return { days, totals, byDay, sources, countries, browsers, systems, devices, gpus, funnel, modes, areas, daily, errors, cameras, blocked, slow, abuse, busy, scores, reports, recent, esri, sizes, phones };
+  return { days, everything, noise: noise.n, totals, byDay, sources, countries, browsers, systems, devices, gpus, funnel, modes, areas, daily, errors, cameras, blocked, slow, abuse, busy, scores, reports, recent, esri, sizes, phones };
 }
 
 export async function onRequest({ request, env, params, waitUntil }) {
@@ -65,7 +69,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
   const what = (params.path ?? []).join('/');
   const url = new URL(request.url);
   const db = env.DB;
-  if (request.method === 'GET' && what === 'stats') return json(await stats(db, Math.min(90, Math.max(1, Number(url.searchParams.get('days')) || 30))));
+  if (request.method === 'GET' && what === 'stats') return json(await stats(db, Math.min(90, Math.max(1, Number(url.searchParams.get('days')) || 30)), url.searchParams.get('all') === '1'));
   if (request.method === 'GET' && what === 'session') {
     const id = url.searchParams.get('id') ?? '';
     return json({ visit: await db.prepare('SELECT * FROM visits WHERE session = ?').bind(id).first(), events: await all(db, `SELECT created, kind, data FROM events WHERE session = ?1 AND created >= (SELECT first FROM visits WHERE session = ?1)

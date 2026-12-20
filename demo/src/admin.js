@@ -104,13 +104,18 @@ async function showVisit(id) {
 
 async function load() {
   document.getElementById('updated').textContent = 'טוען…';
-  const response = await fetch(`/api/admin/stats?days=${document.getElementById('days').value}`);
+  const response = await fetch(`/api/admin/stats?days=${document.getElementById('days').value}${document.getElementById('all').checked ? '&all=1' : ''}`);
   if (response.status === 403) {
     out.innerHTML = '<section><h2>העמוד סגור</h2><p>הנתונים נפתחים רק אחרי כניסה דרך Cloudflare Access. אם נכנסת ועדיין רואה את זה, ההגדרות ACCESS_TEAM ו־ACCESS_AUD עוד לא הוכנסו בפרויקט.</p></section>';
     document.getElementById('updated').textContent = '';
     return;
   }
-  draw(await response.json());
+  const s = await response.json();
+  draw(s);
+  document.getElementById('noise').textContent = s.everything ? '' : `(${num(s.noise)} מוסתרים)`;
+  // The owner got in: this browser is not counted from now on (src/track.js)
+  if (!localStorage.getItem(NOT_COUNTED + '-asked')) { try { localStorage.setItem(NOT_COUNTED, '1'); localStorage.setItem(NOT_COUNTED + '-asked', '1'); } catch { /* no storage */ } }
+  mine();
   document.getElementById('updated').textContent = `עודכן ${new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
@@ -126,6 +131,19 @@ document.addEventListener('click', async (e) => {
     if (confirm('למחוק את הפנייה? אי אפשר לבטל.')) { await post('delete-report', { id: el.dataset.deleteReport }); load(); }
   } else if (el.dataset.session) showVisit(el.dataset.session);
 });
+// The owner's own browsers are not counted on the site (src/track.js reads the same mark)
+const NOT_COUNTED = 'simulator-notrack';
+function mine() {
+  const off = localStorage.getItem(NOT_COUNTED) === '1';
+  document.getElementById('mine').innerHTML = off ? 'הדפדפן הזה לא נספר · <button data-count="1">לספור אותו</button>' : 'הדפדפן הזה נספר · <button data-count="0">לא לספור אותו</button>';
+}
+document.getElementById('mine').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-count]');
+  if (!b) return;
+  if (b.dataset.count === '1') localStorage.removeItem(NOT_COUNTED); else localStorage.setItem(NOT_COUNTED, '1');
+  mine();
+});
+document.getElementById('all').addEventListener('change', load);
 document.getElementById('days').addEventListener('change', load);
 document.getElementById('refresh').addEventListener('click', load);
 load();

@@ -9,7 +9,14 @@ const returning = !!me?.id;
 if (!returning) me = { id: random(), since: Date.now() };
 try { localStorage.setItem(VISITOR, JSON.stringify(me)); } catch { /* no storage: every visit looks new */ }
 const session = random();
-const off = import.meta.env.DEV || navigator.webdriver; // the developer and automatic tests are not counted
+// Not counted: the developer, automatic browsers (our tests), and a browser marked as the owner's. The mark is left by
+// the admin page, or by a link with ?notrack=1 (our checks of the live site; ?notrack=0 takes it off)
+const NOT_COUNTED = 'simulator-notrack';
+const asked = new URLSearchParams(location.search).get('notrack');
+try { if (asked === '1') localStorage.setItem(NOT_COUNTED, '1'); else if (asked === '0') localStorage.removeItem(NOT_COUNTED); } catch { /* no storage */ }
+let marked = asked === '1';
+try { marked ||= localStorage.getItem(NOT_COUNTED) === '1'; } catch { /* no storage */ }
+const off = import.meta.env.DEV || navigator.webdriver || /HeadlessChrome|Playwright/.test(navigator.userAgent) || marked;
 
 const queue = [];
 let seconds = 0, shownAt = document.visibilityState === 'visible' ? performance.now() : null;

@@ -27,6 +27,34 @@ export function createPhone(dialog, { declare, pointTo }) {
   function drop() { attempt++; on = false; channel?.close(); peer?.close(); far?.close(); peer = channel = far = stick = pressed = null; off.hidden = true; document.body.classList.remove('phoneOn'); }
   function lost(text) { drop(); qr.hidden = true; say(text); again.hidden = false; }
 
+  // A link to offer: the direct way's offer, left on our server for a code. It takes a second or two (gathering the
+  // routes), so it is made ahead of time, as soon as the mouse is on a phone button (or it has the focus, or a finger
+  // touched it). Nothing listens on it until the window opens; one not used within two minutes is thrown away
+  const PREPARED_MS = 2 * 60 * 1000;
+  let ready = null;
+  async function make() {
+    const made = new RTCPeerConnection(ICE);
+    try {
+      // An old position is worth nothing: no waiting for lost messages
+      const line = made.createDataChannel('stick', { ordered: false, maxRetransmits: 0 });
+      await made.setLocalDescription(await made.createOffer());
+      const offer = await describe(made);
+      const response = await fetch('/api/link', { method: 'POST', body: JSON.stringify({ offer }) });
+      if (!response.ok) throw new Error(response.status);
+      const { code } = await response.json();
+      return { peer: made, channel: line, code };
+    } catch (error) { made.close(); throw error; }
+  }
+  function prepare() {
+    if (isOn() || ready || dialog.open) return;
+    const mine = ready = make();
+    mine.catch(() => { if (ready === mine) ready = null; });
+    setTimeout(() => { if (ready !== mine) return; ready = null; mine.then((m) => m.peer.close(), () => {}); }, PREPARED_MS);
+  }
+  for (const type of ['pointerenter', 'focusin', 'touchstart']) {
+    document.addEventListener(type, (e) => { if (e.target.closest?.('[data-dialog="phone"], #phoneOffer button[value="phone"]')) prepare(); }, { capture: true, passive: true });
+  }
+
   async function invite() {
     drop();
     const mine = attempt;
@@ -35,9 +63,12 @@ export function createPhone(dialog, { declare, pointTo }) {
     qr.replaceChildren();
     say('מכין קוד', true);
     try {
-      peer = new RTCPeerConnection(ICE);
-      // An old position is worth nothing: no waiting for lost messages
-      channel = peer.createDataChannel('stick', { ordered: false, maxRetransmits: 0 });
+      const waiting = ready ?? make();
+      ready = null;
+      const made = await waiting;
+      if (mine !== attempt) { made.peer.close(); return; }
+      ({ peer, channel } = made);
+      const { code } = made;
       const hear = (e) => {
         if (mine !== attempt) return;
         const m = JSON.parse(e.data);
@@ -63,12 +94,6 @@ export function createPhone(dialog, { declare, pointTo }) {
       };
       channel.onmessage = hear;
       const current = peer;
-      await peer.setLocalDescription(await peer.createOffer());
-      const offer = await describe(peer);
-      const response = await fetch('/api/link', { method: 'POST', body: JSON.stringify({ offer }) });
-      if (!response.ok) throw new Error(response.status);
-      const { code } = await response.json();
-      if (mine !== attempt) return;
       far = relay(code, 'computer');
       far.onmessage = hear;
       const url = `${location.origin}/stick#${code}`;

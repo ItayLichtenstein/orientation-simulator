@@ -820,8 +820,14 @@ let mapPhoto = null; // the photo the map shows now
 const NO_MAP = 'המפה לא נטענת כרגע. אפשר לבחור תצלום אחר בהגדרות';
 // Marks of a fixed size on the screen, drawn in the same layer as the yellow circle. As HTML markers of Leaflet they
 // vanished under the photo in Safari whenever the map stood still. draw: x, y -> an SVG path; looks: one style per path
+// Zoomed out past the training's usual zoom, the marks shrink a little with it, down to a floor (still easy to see)
+const markScale = (zoom) => Math.max(0.55, Math.min(1, 1 - (MAP_START_ZOOM - zoom) * 0.15));
 const Mark = L.CircleMarker.extend({
-  _updatePath() { this._renderer._setPath(this, this._empty() ? 'M0 0' : this.options.draw(this._point.x, this._point.y)); },
+  _updatePath() {
+    const k = markScale(this._map.getZoom());
+    this._path.setAttribute('transform', `translate(${this._point.x} ${this._point.y}) scale(${k.toFixed(3)})`);
+    this._renderer._setPath(this, this._empty() ? 'M0 0' : this.options.draw(0, 0));
+  },
 });
 function createMark(draw, size, looks) {
   const parts = looks.map((look) => new Mark([0, 0], { draw, radius: size, interactive: false, fill: false, ...look }));

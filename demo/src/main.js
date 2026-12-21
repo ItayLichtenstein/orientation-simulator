@@ -689,9 +689,10 @@ function step() {
   if (!state.platform) return;
   // A window over the page (the phone's code, the rules) stops the clock and the aircraft. The page behind it is hidden
   // meanwhile (style.css), so it is not a way to study the map for free
-  const held = state.startTime !== null && !state.stopped && !start.open && isCovered();
+  // Also on the result card (stopped): the clock has stopped already, but the aircraft must wait too
+  const held = state.startTime !== null && !start.open && isCovered();
   document.body.classList.toggle('held', held);
-  if (held) state.startTime += passed;
+  if (held && !state.stopped) state.startTime += passed;
   if (state.slew) {
     // Smooth "point to" slew
     const k = Math.min(1, (now - state.slew.t0) / 1200);

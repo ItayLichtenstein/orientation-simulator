@@ -418,22 +418,6 @@ void main() {
 			worldNormal.y,
 			length(position)
 		);
-		// The parapet: a thin sharp line where a roof meets anything else (its own wall, the ground, another roof)
-		if (abs(decodeThermalClass(roughnessMetalness.y) - THERMAL_ROOF) < 0.5) {
-			float building = texture(tGlow, vUv).r;
-			float rim = 0.;
-
-			for (int i = 0; i < 4; i++) {
-				ivec2 dir = ivec2(i == 0 ? 1 : i == 1 ? -1 : 0, i == 2 ? 1 : i == 3 ? -1 : 0);
-				ivec2 near = clamp(ivec2(vUv * vec2(textureSize(tGlow, 0))) + dir, ivec2(0), textureSize(tGlow, 0) - 1);
-				bool otherClass = abs(decodeThermalClass(texelFetch(tRoughnessMetalness, near, 0).y) - THERMAL_ROOF) > 0.5;
-				bool otherBuilding = abs(texelFetch(tGlow, near, 0).r - building) > 0.002;
-				rim = max(rim, otherClass || otherBuilding ? 1. : 0.);
-			}
-
-			thermal = min(thermal + rim * 0.07 * exp(-length(position) / 9000.), 0.98);
-		}
-
 		FragColor = vec4(vec3(pow(thermal, 2.2)), 1);
 		return;
 	#endif

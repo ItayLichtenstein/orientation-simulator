@@ -133,7 +133,7 @@ export default class OSMAreaQualifierFactory extends AbstractQualifierFactory<Ve
 			return [{
 				type: QualifierType.Descriptor,
 				data: {
-					type: 'asphalt'
+					type: 'pavement' // read like the ground in the thermal picture
 				}
 			}];
 		}

@@ -259,7 +259,6 @@ interface PreparedData {
 	trees: number[]; // east, south, height
 	added?: ([number, number][] | [number, number][][])[]; // buildings that are missing in OSM: an outline, or an outline and its holes
 	outline?: Record<number, [number, number][]>; // outlines that were fitted to the photo (scripts-refine-buildings.py)
-	roof?: Record<number, [string, number]>; // sloped roofs seen in the photo: shape (hipped, gabled) and height in meters
 	lean: number[]; // of this tile: lean east, lean south, offset east, offset south
 }
 
@@ -290,7 +289,7 @@ async function applyPreparedData(tile: VectorTile.Tile, buildings: BuildingFeatu
 		return false;
 	}
 
-	const {height, shift, rubble, trees, added, outline, roofFrom, roof}: PreparedData = await response.json();
+	const {height, shift, rubble, trees, added, outline, roofFrom}: PreparedData = await response.json();
 
 	if (added) {
 		buildings.push(...addBuildings(tile, added, tileX, tileY));
@@ -318,10 +317,6 @@ async function applyPreparedData(tile: VectorTile.Tile, buildings: BuildingFeatu
 
 		if (rubble[i]) {
 			feature.tags.rubble = rubble[i];
-		}
-
-		if (roof?.[i]) {
-			[feature.tags.roofType, feature.tags.roofHeight] = roof[i];
 		}
 
 		[feature.tags.photoShiftX, feature.tags.photoShiftY] = roofFrom?.[i] ?? [shift[i * 2], shift[i * 2 + 1]];
@@ -383,8 +378,7 @@ async function savePreparedData(
 		const roofs = buildings.filter(feature => left.has(feature)).map(feature => (<VectorTile.PolygonGeometry>feature.geometry)[0].map(([x, y]) =>
 			[x + (Number(feature.tags.photoShiftX) || 0), y + (Number(feature.tags.photoShiftY) || 0)] as [number, number]
 		));
-		// Gaza 2025: green fields and weeds on cleared ground look like groves (5 of 6 checked places), so no groves there
-		const trees = await findTrees(photo, tileX, tileY, zoom, roofs, DataSet !== 'gaza-after').catch((): null => null);
+		const trees = await findTrees(photo, tileX, tileY, zoom, roofs).catch((): null => null);
 		data.trees = trees && trees.flat().map(round);
 	}
 

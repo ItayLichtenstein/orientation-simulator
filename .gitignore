@@ -26,3 +26,7 @@ experiments/lab-*
 
 # Local secrets of the functions
 .dev.vars
+/experiments/world-data-backup-*/
+
+# Local design previews, not part of the build
+/demo/*-preview.html

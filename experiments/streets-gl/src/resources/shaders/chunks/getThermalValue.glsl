@@ -19,7 +19,7 @@ float getThermalValue(float id, vec3 place, vec3 photo, float sunlight, float sh
 	float value = 0.5;
 
 	if (id == THERMAL_GROUND || id == THERMAL_PAVING || id == THERMAL_RUBBLE) {
-		value = (id == THERMAL_PAVING ? thermal0.w + 0.04 : thermal0.w) + broad * 0.20 - fine * 0.42;
+		value = thermal0.w + broad * 0.20 - fine * 0.42; // paving (squares, parking lots) is ground: no patch of its own
 		value = mix(value, thermal1.z + 0.11 + fine * 0.30, place.g);
 		value -= dark * 0.05 + shaded * 0.05;
 
@@ -34,14 +34,14 @@ float getThermalValue(float id, vec3 place, vec3 photo, float sunlight, float sh
 		value = mix(value, thermal1.z + 0.16, place.g * 0.45);
 		value -= dark * 0.04 + shaded * 0.07;
 	} else if (id == THERMAL_ROOF) {
-		// One even tone per roof (concrete and whitewash, or red tiles that heat up more), a little different from roof
-		// to roof, lighter on the side that faces the sun. The sharp parapet line is drawn in shading.frag
-		value = mix(thermal0.x + 0.04, thermal0.y, place.g * 0.3) + random * 0.07;
-		// Things on the roof: only clear ones, each with a sharp edge. Small differences of the photo are left out
-		float thing = brightness - usual;
-		// Bright ones a little less: whitewash patches are bright too, and should not turn into stains
-		value += thing < 0. ? -smoothstep(0.20, 0.32, -thing) * 0.14 : smoothstep(0.24, 0.36, thing) * 0.10;
-		value += (sunlight - 0.65) * (up < 0.98 ? 0.30 : 0.10);
+		// A roof keeps the heat level of a roof (concrete and whitewash; red tiles warmer, more so toward the sun), as a
+		// thermal camera sees it, and takes from the photo only its details: how each dot differs from the roof right
+		// around it (parapets, stains, things standing on it). Not the brightness of the photo itself. The details are
+		// turned over, dark in the photo is light here: what stands dark on a light roof (solar panels, water heaters)
+		// comes out warm, as in a thermal camera
+		float detail = -clamp(brightness - usual, -0.35, 0.35) * 0.62 * thermal2.y;
+		value = mix(thermal0.x - 0.04, thermal0.y, place.g) + detail;
+		value += (sunlight - 0.65) * (up < 0.98 ? 0.30 : 0.10) + random * 0.08;
 		value -= shaded * 0.05;
 	} else if (id == THERMAL_WALL) {
 		value = thermal1.x + (sunlight * 0.24 - 0.12) * shade + random * 0.10;

@@ -176,7 +176,7 @@ void main() {
                 vec3 surroundings = getThermalSurroundings(outColor.rgb);
                 outGlow = vec3(0.5, surroundings.x, surroundings.z); // the same as the ground around the pile
             } else if (vIsRoof > 0.5) {
-                outGlow.gb = getRoofMarks(outColor.rgb);
+                outGlow.gb = getThermalSurroundings(outColor.rgb).yz;
             }
         #endif
     #endif

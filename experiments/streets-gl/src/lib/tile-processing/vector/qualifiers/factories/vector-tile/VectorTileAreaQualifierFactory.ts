@@ -190,11 +190,13 @@ export default class VectorTileAreaQualifierFactory extends AbstractQualifierFac
 			}];
 		}
 
+		// A parking lot is paving: in the thermal picture it is read like the ground around it (the photo, cars and all),
+		// not as an even warm band like a road
 		if (tags.type === 'parking') {
 			return [{
 				type: QualifierType.Descriptor,
 				data: {
-					type: 'asphalt'
+					type: 'pavement'
 				}
 			}];
 		}

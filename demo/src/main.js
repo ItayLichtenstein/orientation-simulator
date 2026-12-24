@@ -302,7 +302,7 @@ function inBuilding(lat, lon, poly, margin = BUILDING_MARGIN_M) {
 }
 // Building whose roof is at a point of the map's photo (for a target picked by clicking the map), or null
 function buildingAt(lat, lon) {
-  for (const a of AREAS) {
+  for (const a of [AREAS[state.areaIdx ?? lastArea], ...AREAS]) { // the same place may be in two areas, of two periods
     if (Math.abs(a.lat - lat) > 0.02 || Math.abs(a.lon - lon) > 0.02) continue;
     for (const b of a.buildings) if (inBuilding(lat - (b.mark ? b.mark[0] - b.t[0] : 0), lon - (b.mark ? b.mark[1] - b.t[1] : 0), b.poly, 0)) return b;
   }
@@ -326,7 +326,8 @@ async function newScenario() {
   const t = state.target;
   // זווית השפלה = הזווית מתחת לאופק (90° = ישר למטה). המרחק נגזר ממנה ומהגובה
   // Areas we have not prepared yet are shown with the plain aerial photo
-  const ownWorld = (AREAS[state.areaIdx] ?? AREAS.find((a) => a.world && surfaceKm(a, t) < 3))?.world;
+  // A target picked on the map stays in the world of the area it was picked in: Gaza has two, before the war and 2025
+  const ownWorld = (AREAS[state.areaIdx] ?? [AREAS[lastArea], ...AREAS].find((a) => a?.world && surfaceKm(a, t) < 3))?.world;
   const source = $('camSource').value === 'world' && !ownWorld ? 'esri' : $('camSource').value;
   if (source !== state.camSource) await applyCamSource(source);
   if (mine !== scenario) return;

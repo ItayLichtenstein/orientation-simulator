@@ -527,16 +527,25 @@ let zoomHeld = 0; // -1 = in, +1 = out, while a zoom button on the screen is pre
 // A text field takes its keys. Everything else (a button, a link, a list, the map) leaves Space to the game
 const typing = (el) => el.isContentEditable || el.tagName === 'TEXTAREA'
   || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'button', 'submit', 'reset'].includes(el.type));
-// Space is "I'm identified" during play, wherever the focus is: after a click on the map's + (a link), in the settings
-// (a list) or on a button. Caught first, and its keyup too, so the focused element does not also press itself
+// Space is "I'm identified" during play, also after a click on the map's + (a link) or in a list of the settings. Caught
+// first, and its keyup too, so the focused element does not also press itself. A button, a checkbox or a summary that has
+// the focus takes its own Space
+const takesSpace = (el) => typing(el) || el.matches?.('button, summary, input[type=checkbox]');
+let spaceDown = false; // by the game: the result card gets the focus while the key is still down, and must not be pressed by it
 window.addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || start.open || isCovered() || typing(e.target)) return;
+  if (e.code === 'Space' && e.repeat && spaceDown) { e.preventDefault(); e.stopPropagation(); return; }
+  if (e.code !== 'Space' || start.open || isCovered() || takesSpace(e.target)) return;
+  spaceDown = true;
   e.preventDefault();
   e.stopPropagation();
   if (!e.repeat) mainAction();
 }, true);
 window.addEventListener('keyup', (e) => {
-  if (e.code === 'Space' && !start.open && !isCovered() && !typing(e.target)) e.preventDefault();
+  if (e.code === 'Space' && spaceDown) { spaceDown = false; e.preventDefault(); }
+}, true);
+// A button of the game pressed with the mouse does not keep the focus, so the next Space is again "I'm identified"
+window.addEventListener('click', (e) => {
+  if (e.detail && !start.open && !isCovered() && !e.target.closest?.('dialog')) e.target.closest?.('button')?.blur();
 }, true);
 window.addEventListener('keydown', (e) => {
   if (start.switching && !isCovered() && !e.repeat && !e.defaultPrevented && (e.code === 'KeyP' || (e.code === 'Escape' && !$('settings').open)) && !typing(e.target)) { e.preventDefault(); pause(); return; }

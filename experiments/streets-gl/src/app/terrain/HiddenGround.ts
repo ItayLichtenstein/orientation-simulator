@@ -106,7 +106,7 @@ export default class HiddenGround {
 			}
 		} catch (error) {
 			// Without it the photo is shown as it is. The next time the camera comes here it is asked for again
-			this.index = this.index && await this.index.then(() => this.index, () => null);
+			await this.index?.catch(() => { this.index = null; });
 
 			if (this.cells[cell] === key) {
 				this.cells[cell] = '';

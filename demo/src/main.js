@@ -706,7 +706,8 @@ function step() {
   // Also on the result card (stopped): the clock has stopped already, but the aircraft must wait too
   const held = state.startTime !== null && !start.open && isCovered();
   document.body.classList.toggle('held', held);
-  if (held && !state.stopped) state.startTime += passed;
+  // In training the clock also waits for the first instructions, and the aircraft flies meanwhile. Not in the daily challenge
+  if (!state.stopped && state.startTime !== null && (held || (!state.game && !start.open && coach.teaching))) state.startTime += passed;
   if (state.slew) {
     // Smooth "point to" slew
     const k = Math.min(1, (now - state.slew.t0) / 1200);

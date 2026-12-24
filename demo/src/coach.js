@@ -121,6 +121,8 @@ export function createCoach(strip, net, card) {
   fillCard();
 
   return {
+    // The first instructions how to move and zoom are still on the screen: the clock of a training waits for them (main.js)
+    get teaching() { return on && !closed && firstEver() && left().some((k) => k !== 'declared'); },
     game() { moved = false; idle = 0; }, // a new game: the net waits again
     start(again) {
       if (again) { learned = { keys: [], phone: [] }; closed = false; moved = false; idle = 0; }

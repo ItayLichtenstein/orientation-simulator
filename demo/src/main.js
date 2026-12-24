@@ -61,6 +61,7 @@ const state = {
   platformLL: null, // {lat, lon, h}
   heading: 0, northErr: 0, footprintErr: { angle: 0, metres: 0 }, orbit: null, areaIdx: 0, slew: null, zoomAnim: null, pitch: -20 * DEG, fov: 20 * DEG,
   startTime: 0, stopped: false,
+  taught: 0, // ms that the clock of a training round waited for the first instructions
   camSource: 'world', tileset: null,
   picking: false,
   game: null, // a game: five targets, points, fixed settings (setGame). Otherwise training
@@ -68,7 +69,7 @@ const state = {
 
 const look = createLook($('look'), document.querySelectorAll('[data-sensor]'), $('polarity'));
 const qs = new URLSearchParams(location.search);
-const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onRetry: () => { if (inWorld()) world.reload(); else newScenario(); }, onPlay: (mode) => { world.startPhoto(); setGame(mode === 'training' ? null : mode); }, daily: { status: dailyStatus, over: showToday } });
+const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onRetry: () => { if (inWorld()) world.reload(); else newScenario(); }, onPlay: (mode) => { if (!history.state?.game) history.pushState({ game: true }, ''); world.startPhoto(); setGame(mode === 'training' ? null : mode); }, daily: { status: dailyStatus, over: showToday } });
 const OFFLINE = 'אין חיבור לאינטרנט. מה שכבר נטען ממשיך לעבוד';
 const setStatus = (msg) => { $('status').textContent = msg || (navigator.onLine ? '' : OFFLINE); };
 const coach = createCoach($('coach'), $('coachNet'), $('brief'));
@@ -326,6 +327,7 @@ async function newScenario() {
   // The challenge of the day draws the same numbers for everyone
   const random = state.game?.mode === 'daily' ? randomFrom(`${state.game.day}/${state.game.level}/${round.count}`) : Math.random;
   state.footprintErr = { angle: random() * 2 * Math.PI, metres: 15 + random() * 20 }; // like a real one: near, not exact
+  state.taught = 0;
   state.startTime = null; // the clock waits for this one, also when the one before is on the screen
   state.preparing = true;
   const t = state.target;
@@ -414,6 +416,9 @@ function pointTo() {
 }
 
 // ---------- הכרזה ----------
+// In training the clock also waits for the first instructions, and the aircraft flies meanwhile. Not in a game or the daily challenge
+const learning = () => !state.game && !start.open && coach.teaching;
+const showTime = (secs) => { const s = Math.floor(secs); $('timer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 function declare() {
   if (!state.platform || state.stopped || state.startTime === null) return;
   const center = new Cesium.Cartesian2($('camPane').clientWidth / 2, $('camPane').clientHeight / 2);
@@ -423,7 +428,8 @@ function declare() {
     if (p) hit = Cesium.Cartesian3.fromDegrees(p.lon, p.lat);
   } else if (scene.pickPositionSupported) hit = scene.pickPosition(center);
   if (!inWorld() && !Cesium.defined(hit) && scene.globe.show) hit = scene.globe.pick(camera.getPickRay(center), scene);
-  const secs = (performance.now() - (state.startTime ?? performance.now())) / 1000;
+  // Declared before the clock of the training began: the time counts from the moment the round could be played
+  const secs = (performance.now() - state.startTime + (learning() ? state.taught : 0)) / 1000;
   if (!Cesium.defined(hit)) {
     setStatus('הצלב מכוון לשמיים. הורידו את המצלמה אל הקרקע');
     setTimeout(() => { if ($('status').textContent.startsWith('הצלב מכוון')) setStatus(''); }, 3500);
@@ -438,6 +444,7 @@ function declare() {
   // ground hit is where the roof shows; with 3D tiles the hit is on the roof itself, right above the footprint.
   const hitLat = Cesium.Math.toDegrees(hc.latitude), hitLon = Cesium.Math.toDegrees(hc.longitude);
   const onBuilding = state.target.poly ? inBuilding(hitLat, hitLon, state.target.poly) : d < 15;
+  showTime(secs);
   coach.declared();
   $('actions').hidden = true;
   round.finish({ hit: onBuilding, distance: d, time: secs });
@@ -715,8 +722,10 @@ function step() {
   // Also on the result card (stopped): the clock has stopped already, but the aircraft must wait too
   const held = state.startTime !== null && !start.open && isCovered();
   document.body.classList.toggle('held', held);
-  // In training the clock also waits for the first instructions, and the aircraft flies meanwhile. Not in the daily challenge
-  if (!state.stopped && state.startTime !== null && (held || (!state.game && !start.open && coach.teaching))) state.startTime += passed;
+  if (!state.stopped && state.startTime !== null) {
+    if (held) state.startTime += passed;
+    else if (learning()) { state.startTime += passed; state.taught += passed; }
+  }
   if (state.slew) {
     // Smooth "point to" slew
     const k = Math.min(1, (now - state.slew.t0) / 1200);
@@ -756,8 +765,7 @@ function step() {
     if (start.update({ loaded, progress, engine: !inWorld() || world.started(), inPlace: !state.game }, now)) { state.startTime = now - (state.game?.spent ?? 0) * 1000; if (state.game) state.game.spent = 0; coach.start(); }
     $('timer').textContent = inWorld() ? `טוען… ${Math.round(progress * 100)}%` : 'טוען…';
   } else if (!state.stopped && state.startTime !== null) {
-    const s = Math.floor((now - state.startTime) / 1000);
-    $('timer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    showTime((now - state.startTime) / 1000);
   }
   // זום מוצג כשדה ראייה אופקי, כמו בתצוגה של חוזי
   // North arrow: screen "up" is the camera heading, so north is rotated by -heading (plus a small built-in error)
@@ -1074,7 +1082,8 @@ presetSel.addEventListener('change', () => {
   newScenario();
 });
 // Leaving in the middle of the challenge does not stop the time for good: it goes on from the same second
-setInterval(() => { if (state.game?.mode === 'daily' && state.startTime !== null && !state.stopped && !start.open) state.game.keep((performance.now() - state.startTime) / 1000); }, 500);
+const keepClock = () => { if (state.game?.mode === 'daily' && state.startTime !== null && !state.stopped && !start.open) state.game.keep((performance.now() - state.startTime) / 1000); };
+setInterval(keepClock, 500);
 
 // New scenario: a new random house in the same area (or the same map-picked target)
 let lastArea = 0; // where to go on after a target picked on the map
@@ -1085,6 +1094,8 @@ function nextExercise() {
 }
 const goToArea = (i) => { presetSel.value = String(i); presetSel.dispatchEvent(new Event('change')); };
 function goHome() {
+  keepClock();
+  if (history.state?.game) history.back(); // the entry of the game goes too, so the next Back leaves the site
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   setPicking(false);
   if (trainingValues) { setControls(trainingValues); trainingValues = null; }
@@ -1097,6 +1108,11 @@ function goHome() {
   if (state.areaIdx !== start.area && state.areaIdx !== null) goToArea(start.area); else nextExercise(); // ready behind the start page
 }
 $('homeBtn').addEventListener('click', goHome);
+// A game is one entry in the browser's history (onPlay), so Back in it comes to the start page, like the home button.
+// On the start page that entry has no meaning (Forward, or a reload during a game): step off it
+const leaveGameEntry = () => { if (history.state?.game && start.choosing) history.back(); };
+addEventListener('popstate', () => { if (!history.state?.game && !start.choosing) goHome(); else leaveGameEntry(); });
+leaveGameEntry();
 onOpen('areaPick', (dialog) => start.lend(dialog.querySelector('.slot')));
 // A game has the same settings for everyone: the ones written in index.html. Training gets the player's own back
 const CONTROLS = ['startMode', 'stab', 'northOn', 'footprintOn', 'droneOn', 'groundSpeed', 'orbitDir', 'alt', 'orbitR'].map($);

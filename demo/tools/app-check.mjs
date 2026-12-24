@@ -149,9 +149,41 @@ export default function appRuns({ page, until, say, click, connect, lean, tap, s
       say(p0 === await place(c), 'drone: it stayed in its place');
       if (await c.run("document.getElementById('zoomLink').getAttribute('aria-pressed') === 'true'")) await click(c, '#zoomLink'); for (let i = 0; i < 4; i++) { await click(c, '#map .leaflet-control-zoom-out'); await sleep(400); }
       await c.picture('drone-map', "(() => { const s = window.__sim.state.platformLL; const r = document.getElementById('mapPane').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, scale: 2 }; })()");
-      await tap(p, 'fire'); await sleep(500); say(await stopped(c), 'drone: the phone declares');
+      await tap(p, 'fire'); await sleep(500); say(await stopped(c), 'drone: the phone declares'); await sleep(700); // a press right after the result does nothing (round.js, WAIT_MS)
       await tap(p, 'fire'); say(await until(c, '!window.__sim.state.stopped', 10000), 'drone: the phone goes to the next target');
       await click(c, '#homeBtn'); await sleep(800);
+    });
+    await step('Back in training', async () => {
+      const skip = async () => { if (await windows(c) === 'phoneOffer') await click(c, '#phoneOffer button[value=skip]'); };
+      const at = () => c.run('JSON.stringify([location.href, history.state, history.length])');
+      const ready = async () => { await until(c, "document.readyState === 'complete' && !!window.__sim", 60000); await sleep(1500); };
+      const leaves = async (what) => { // one Back from the start page, and then in again
+        await c.run('history.back()').catch(() => {}); await sleep(2000); const away = await c.run('location.href');
+        say(!away.startsWith(ADDRESS), `${what}: one Back leaves the site`, away);
+        await c.run('history.forward()').catch(() => {}); await sleep(3000); await ready();
+      };
+      if (!await visible(c, '#start')) { await c.run("document.getElementById('homeBtn').click()"); await sleep(1000); }
+      await c.run("localStorage.removeItem('simulator-learned'); localStorage.removeItem('simulator-best-points')");
+      await c.run("history.replaceState(null, '', '?nophoto&x=1#part')"); await c.on('Page.reload'); await sleep(2000); await ready();
+      await startNow(c, 'training'); await skip(); await c.run("(() => { const look = () => { if (window.__sim.state.startTime === null || !document.getElementById('start').hidden) requestAnimationFrame(look); else window.began = performance.now(); }; look(); })()");
+      await running(c); await sleep(6000);
+      say(await clock(c) === '00:00', 'nothing learned: the clock waits', await at());
+      await c.run('window.__sim.state.pitch = -1.2'); await sleep(300);
+      const wall = await c.run('(() => { const s = (performance.now() - window.began) / 1000; window.__sim.declare(); return s; })()'); await sleep(800);
+      const card = await c.run("document.getElementById('result').innerText.replace(/\\s+/g, ' ')"), time = Number(card.match(/([\d.]+) שנ׳/)?.[1]);
+      say(await stopped(c) && Math.abs(time - wall) < 0.5, 'declared before the clock began: the time from the start of the round', `${time} of ${wall}, clock ${await clock(c)}`);
+      say(await c.run("localStorage.getItem('simulator-best-points') === null"), 'training keeps no best game');
+      await key(c, 'Enter'); await running(c); await sleep(2500); say(Math.abs(Number((await clock(c)).slice(3)) - 2.5) < 2, 'the next round counts from 0', await clock(c));
+      await c.run('history.back()'); await sleep(1500);
+      say(await visible(c, '#start') && (await c.run('location.href')).endsWith('?nophoto&x=1#part'), 'Back in training: the start page, the same address', await at());
+      await c.run('history.forward()'); await sleep(1500); say(await visible(c, '#start') && await c.run('history.state === null'), 'Forward there does nothing', await at());
+      await leaves('after Back');
+      await startNow(c, 'training'); await skip(); await running(c); await c.run("document.getElementById('homeBtn').click()"); await sleep(1000);
+      say(await visible(c, '#start') && await c.run('history.state === null'), 'the home button', await at());
+      await leaves('after the home button');
+      await startNow(c, 'training'); await skip(); await running(c); await c.on('Page.reload'); await sleep(2000); await ready();
+      say(await visible(c, '#start') && await c.run('history.state === null'), 'a reload in a game: the start page', await at());
+      await leaves('after a reload in a game');
     });
     await step('daily', async () => {
       if (p) { await p.run("dispatchEvent(new Event('pagehide'))"); await p.close(); await sleep(500); }
@@ -163,11 +195,12 @@ export default function appRuns({ page, until, say, click, connect, lean, tap, s
       const a = await place(c); await sleep(1000); say(a !== await place(c) && !await c.run("document.getElementById('droneOn').checked || document.body.classList.contains('drone')"), 'daily: a plane, also when the training has a drone');
     });
     await step('Back', async () => {
-      const before = await clock(c); await c.run('history.back()').catch(() => {}); await sleep(1500); const away = await c.run('location.href');
-      await c.run('history.forward()').catch(() => {}); await sleep(4000); await until(c, "document.readyState === 'complete' && !!window.__sim", 60000);
-      say(true, 'Back during the daily challenge', JSON.stringify({ before, away, start: await visible(c, '#start'), windows: await windows(c), clock: await clock(c), line: await c.run("document.querySelector('.today').textContent") }));
-      if (await windows(c)) await key(c, 'Escape');
-      if (await visible(c, '#start')) { await startNow(c, 'daily'); if (await windows(c) === 'phoneOffer') await click(c, '#phoneOffer button[value=skip]'); await running(c); await sleep(1200); say(true, 'the challenge goes on', await clock(c)); }
+      const kept = () => c.run("JSON.parse(localStorage.getItem('simulator-daily')).regular.spent"), secs = async () => { const [m, s] = (await clock(c)).split(':'); return m * 60 + Number(s); };
+      const before = await secs(); await c.run('history.back()'); await sleep(1500);
+      say(await visible(c, '#start') && await kept() >= before, 'Back during the daily challenge: the start page, and its time is kept', `${before} ${await kept()}`);
+      const spent = await kept(); await startNow(c, 'daily'); if (await windows(c) === 'phoneOffer') await click(c, '#phoneOffer button[value=skip]');
+      await running(c); await sleep(1200); const after = await secs();
+      say(after >= Math.floor(spent) + 1 && after < spent + 8, 'the challenge goes on with its clock', `${spent} ${after}`);
     });
     await step('midnight', async () => {
       const day = () => c.run("JSON.parse(localStorage.getItem('simulator-daily')).day"), first = await day();

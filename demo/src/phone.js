@@ -75,11 +75,11 @@ export function createPhone(dialog, { declare, pointTo }) {
         if (m.there) return;
         if (m.bye) { lost('הטלפון התנתק'); return; }
         if (!on) met();
-        stick = { x: Number(m.x) || 0, y: Number(m.y) || 0, z: Number(m.z) || 0, at: performance.now() };
-        const d = Number(m.d) || 0, p = Number(m.p) || 0;
+        stick = { x: Number(m.x) || 0, y: Number(m.y) || 0, z: Number(m.z) || 0, a: Array.isArray(m.a) ? m.a.map(Number) : null, at: performance.now() };
+        const d = Number(m.d) || 0, p = Number(m.p) || 0, c = Number(m.c) || 0;
         if (pressed && d > pressed.d) declare();
         if (pressed && p > pressed.p) pointTo();
-        pressed = { d: Math.max(d, pressed?.d ?? 0), p: Math.max(p, pressed?.p ?? 0) }; // messages may come out of order
+        pressed = { d: Math.max(d, pressed?.d ?? 0), p: Math.max(p, pressed?.p ?? 0), c: Math.max(c, pressed?.c ?? 0) }; // messages may come out of order
       };
       const met = () => {
         on = true;
@@ -90,7 +90,6 @@ export function createPhone(dialog, { declare, pointTo }) {
         document.body.classList.add('phoneOn');
         track('phone');
         say('הטלפון מחובר');
-        setTimeout(() => { if (isOn()) dialog.close(); }, 1200);
       };
       channel.onmessage = hear;
       const current = peer;
@@ -134,6 +133,7 @@ export function createPhone(dialog, { declare, pointTo }) {
     // null when there is no phone, or when it has been silent for half a second
     read: () => (isOn() && stick && performance.now() - stick.at < 500 ? stick : null),
     get on() { return isOn(); },
+    get presses() { return pressed; }, // {d, p, c}: declare, point to the area, new middle
     // The big button on the phone does what the main button on the screen does. aim: is there "point to the area" now
     show(text, aim) {
       const now = JSON.stringify({ label: text, aim });

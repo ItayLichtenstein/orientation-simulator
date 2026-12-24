@@ -12,7 +12,7 @@ let last = 0;
 
 let up = null; // where "up" is, in the phone's own axes: x to its right side, y to its top, z out of the screen
 let middle = null; // taken from the first measurement after the start
-const pressed = { d: 0, p: 0 };
+const pressed = { d: 0, p: 0, c: 0 };
 const held = { in: false, out: false };
 let channel = null, far = null, farAt = 0, farSent = '', met = false;
 
@@ -39,8 +39,8 @@ function tick(now) {
   last = now;
   const limit = (a) => Math.max(-FULL, Math.min(FULL, a)) / DEG;
   $('scope').lastElementChild.style.transform = `translate(${limit(r.side) * 7}%, ${-limit(r.front) * 7}%)`;
-  const state = () => JSON.stringify({ x: +r.x.toFixed(3), y: +r.y.toFixed(3), z: (held.out ? 1 : 0) - (held.in ? 1 : 0), ...pressed });
-  if (channel?.readyState === 'open') { if (channel.bufferedAmount < 2000) channel.send(state()); }
+  const state = (more) => JSON.stringify({ x: +r.x.toFixed(3), y: +r.y.toFixed(3), z: (held.out ? 1 : 0) - (held.in ? 1 : 0), ...pressed, ...more });
+  if (channel?.readyState === 'open') { if (channel.bufferedAmount < 2000) channel.send(state({ a: [r.side, r.front].map((v) => +(v / DEG).toFixed(1)) })); } // a: for the drawing in practice.js
   else if (met && far?.readyState === 1 && far.bufferedAmount < 500 && now - farAt > 50) {
     // Through our server every message counts in the free daily quota: a change goes at once, a phone held still only
     // says it is there (the computer waits 500 ms, src/phone.js)
@@ -99,7 +99,7 @@ hold('in', () => { held.in = true; }, () => { held.in = false; });
 hold('out', () => { held.out = true; }, () => { held.out = false; });
 hold('fire', () => { pressed.d++; });
 hold('aim', () => { pressed.p++; });
-hold('center', () => { if (up) middle = angles(); });
+hold('center', () => { pressed.c++; if (up) middle = angles(); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // The browser lets the screen sleep again after the phone was used for something else

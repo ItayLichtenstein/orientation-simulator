@@ -73,7 +73,7 @@ const HOUSE = ['הבית במפה', 'target', 'מחפשים את הבית שמס
 const ROOF = ['צלב על הגג', 'onRoof', 'מביאים את הצלב אל הגג שלו'];
 const NET = { keys: 'מזיזים עם החצים במקלדת, או עם הטלפון', phone: 'מטים את הטלפון, והמצלמה זזה' };
 const CARD = [
-  ['both', 'הזזת מצלמה', 'עם החצים במקלדת, או בהטיה של טלפון שחיברתם למשחק'], // always both ways
+  ['both', 'הזזת מצלמה', 'עם החצים במקלדת, או בהטיה של טלפון שחיברתם למשחק', 'הטלפון מתחבר בחצי דקה: לוחצים על „חיבור טלפון כסטיק”'], // always both ways
   ['zoomed', 'זום', 'קרוב ורחוק'],
   ['anchor', 'עוגן', 'מוצאים משהו גדול ובולט שרואים גם במפה וגם במצלמה, ומשם מתקדמים אל הבית המסומן'],
   ['onRoof', 'צלב על הגג', 'של הבית שמסומן באדום במפה'],
@@ -132,10 +132,10 @@ export function createCoach(strip, net, card) {
   });
 
   function fillCard() {
-    card.querySelector('ol').innerHTML = CARD.map(([key, label, small]) => {
+    card.querySelector('ol').innerHTML = CARD.map(([key, label, small, more]) => {
       const [, picture] = ITEMS[using][key] ?? [, key];
       const spoken = ITEMS[using][key]?.[2];
-      return `<li>${PICTURES[picture]}<b>${label}</b><small>${small}</small>${spoken ? `<span class="trap">${spoken}</span>` : ''}</li>`;
+      return `<li>${PICTURES[picture]}<b>${label}</b><small>${small}</small>${more ? `<small>${more}</small>` : ''}${spoken ? `<span class="trap">${spoken}</span>` : ''}</li>`;
     }).join('');
   }
   fillCard();

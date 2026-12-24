@@ -41,6 +41,7 @@ body.phoneOn #coachNet svg { border-radius: 50%; }
 @media (prefers-reduced-motion: reduce) { #coachNet svg { animation: none; } }
 
 #brief { width: min(860px, calc(100vw - 24px)); }
+#brief .goal { margin: 0 0 14px; font-size: 18px; font-weight: 600; }
 #brief ol { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
 #brief li { position: relative; display: flex; flex-direction: column; margin: 0; padding: 34px 8px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); text-align: center; counter-increment: step; }
 #brief li::before { content: counter(step); position: absolute; top: 8px; inset-inline-start: 12px; color: var(--accent); font-weight: 600; }

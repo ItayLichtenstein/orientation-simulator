@@ -2,7 +2,7 @@
 // 1. The strip (#coach): what the player has not done yet on this computer. Each picture gets a check and goes once it was
 //    done. Whoever never declared also sees first the house to find, and after moving and zooming the cross on its roof
 // 2. The net (#coachNet): in every game, whoever has not moved the camera sees the arrows at the edges of the camera window
-// 3. The card (#brief): the whole game in five pictures, from the help button
+// 3. The card (#brief): the whole game in five pictures, from the help button. Moving the camera always shows both ways there
 
 import './coach.css';
 
@@ -20,44 +20,64 @@ const cross = (x, y) => ['cross under', 'cross'].map((c) => `<path class="${c}" 
 // The same mark as on the map (main.js)
 const mark = (x, y, k) => `<g class="red" transform="translate(${x} ${y}) scale(${k})"><circle r="15"/><circle r="6.500"/><path d="M0-22v44M-22 0h44"/></g>`;
 
+const keys = arrow(29, 1, 0) + arrow(1, 29, -90) + arrow(29, 29, 180) + arrow(57, 29, 90);
+const phone = '<g class="mark"><rect class="ghost" x="32" y="15" width="20" height="36" rx="4" transform="rotate(-15 42 50)"/><g transform="rotate(15 42 50)"><rect class="cap" x="32" y="15" width="20" height="36" rx="4"/><path d="M39.500 19.500h5"/><path d="M40 46.500h4"/></g><path d="M54.700 11A41 41 0 0 1 77.500 29.500M78.500 22l-1 7.500-6.500-3M29.300 11A41 41 0 0 0 6.500 29.500M5.500 22l1 7.500 6.500-3"/></g>';
+
+// The anchor: one small place, drawn from above (the map) and at an angle, turned (the camera). [x, y, width, depth, height]
+const STADIUM = [-36, -12, 25, 16], HOME = [40, 17, 15, 13, 9];
+const HOUSES = [[8, -30, 14, 11, 8], [32, -30, 16, 11, 11], [54, -25, 11, 13, 8], [61, -4, 12, 12, 9], [12, 25, 12, 12, 8], [-14, 27, 14, 11, 9], [-40, 27, 16, 11, 8]];
+const place = (seen, home) => {
+  const line = (points, cls) => `<path class="${cls}" d="M${points.map((p) => seen(...p).map((v) => v.toFixed(1)).join(' ')).join('L')}Z"/>`;
+  const oval = (k, z, cls) => line(Array.from({ length: 28 }, (_, i) => [STADIUM[0] + k * STADIUM[2] * Math.cos(i * Math.PI / 14), STADIUM[1] + k * STADIUM[3] * Math.sin(i * Math.PI / 14), z]), cls);
+  const box = ([x, y, w, d, h], cls = '') => {
+    const corners = (z) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + i * w / 2, y + j * d / 2, z]);
+    const low = corners(0), high = corners(h);
+    return [0, 1, 2, 3].map((i) => [low[i], low[(i + 1) % 4], high[(i + 1) % 4], high[i]]).map((side) => line(side, `wall ${cls}`)).join('') + line(high, `roof ${cls}`);
+  };
+  const [ax, ay] = seen(-9, -1, 0), [bx, by] = seen(28, 13, 0), turn = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
+  return HOUSES.map((h) => box(h)).join('') + oval(1, 0, 'wall') + oval(1, 7, 'roof') + oval(0.66, 3, 'grass') + oval(1.3, 3, 'ring') + box(HOME, home ? 'home' : 'found') + (home ? mark(...seen(HOME[0], HOME[1], 0), 0.75) : '')
+    + `<path class="way" d="M${ax} ${ay}L${bx} ${by}"/><path class="ring" transform="translate(${bx} ${by}) rotate(${turn})" d="M-6-5 1 0-6 5"/>`;
+};
+const fromAbove = (x, y) => [x, y];
+const fromTheSide = (x, y, z) => { const a = 0.42; return [1.06 * (x * Math.cos(a) - y * Math.sin(a)) - 2, 1.12 * ((x * Math.sin(a) + y * Math.cos(a)) * 0.68 - z * 0.8) + 5]; };
+const view = (x, title, inside) => `<g transform="translate(${x} 0)"><text x="75" y="14">${title}</text><rect class="frame" x="1" y="21" width="148" height="92" rx="6"/><g transform="translate(75 67)">${inside}</g></g>`;
+
 const PICTURES = {
-  arrows: svg(84, 56, arrow(29, 1, 0) + arrow(1, 29, -90) + arrow(29, 29, 180) + arrow(57, 29, 90)),
+  both: svg(200, 56, `${keys}<text x="102" y="33">או</text><g transform="translate(117 1)">${phone}</g>`),
   letters: svg(84, 56, letter(8, 1, 26, 'W') + letter(8, 29, 26, 'S')
     + '<g class="mark"><circle cx="58" cy="14" r="8"/><path d="M64 20l5 5M54.500 14h7M58 10.500v7"/><circle cx="58" cy="42" r="8"/><path d="M64 48l5 5M54.500 42h7"/></g>'),
   space: svg(84, 56, letter(2, 15, 80, 'רווח')),
-  tilt: svg(84, 56, '<g class="mark"><rect class="cap" x="32" y="6" width="20" height="38" rx="4" transform="rotate(16 42 25)"/><path d="M18 14C9 22 9 34 18 42M18 42l-7-1M18 42l0-7M66 14c9 8 9 20 0 28M66 42l7-1M66 42l0-7"/></g>'),
+  tilt: svg(84, 56, phone),
   plusMinus: svg(84, 56, cap(12, 15, 26, '<path class="mark" d="M13 7.500v11M7.500 13h11"/>') + cap(46, 15, 26, '<path class="mark" d="M7.500 13h11"/>')),
   button: svg(84, 56, '<rect class="cap" x="27" y="2" width="30" height="52" rx="5"/><circle class="press" cx="42" cy="34" r="10"/><g class="mark"><path d="M20 28l-6-3M20 40l-6 3M64 28l6-3M64 40l6 3"/></g>'),
   target: svg(84, 56, `<path class="roof" d="M28 16h28v24H28z"/>${mark(42, 28, 1.15)}`),
   onRoof: svg(84, 56, `<g transform="translate(6 -1)">${house}${cross(36, 25.5)}</g>`),
-  // The same pool in the camera (right, as in the game) and on the map, seen from another side
-  anchor: svg(116, 56, '<rect class="frame" x="1" y="1" width="54" height="54" rx="5"/><rect class="frame" x="61" y="1" width="54" height="54" rx="5"/>'
-    + '<path class="pool" d="M9 9h18v8h9v10H9z"/><path class="roof" d="M31 37h14v11H31z"/>' + mark(38, 42.5, 0.5)
-    + '<g transform="rotate(-32 88 28)"><path class="pool" d="M71 13h18v8h9v10H71z"/><path class="roof" d="M92 36h13v10H92z"/></g>'),
+  // The camera on the right, as in the game
+  anchor: svg(312, 114, view(0, 'במפה', place(fromAbove, true)) + view(162, 'במצלמה', place(fromTheSide))),
 };
 
 // Label, picture, and the sentence a screen reader says
 const ITEMS = {
   keys: {
-    moved: ['הזזת מצלמה', 'arrows', 'החצים במקלדת מזיזים את המצלמה'],
+    moved: ['הזזת מצלמה', 'both', 'החצים במקלדת מזיזים את המצלמה, או הטיה של טלפון מחובר'],
     zoomed: ['זום', 'letters', 'W מתקרב ו־S מתרחק'],
-    declared: ['אני מזוהה', 'space', 'רווח כשהצלב על הבית: אני מזוהה'],
+    declared: ['לוחצים על „אני מזוהה”', 'space', 'רווח כשהצלב על הבית: אני מזוהה'],
   },
   phone: {
     moved: ['הזזת מצלמה', 'tilt', 'הטיה של הטלפון מזיזה את המצלמה'],
     zoomed: ['זום', 'plusMinus', 'פלוס ומינוס בטלפון לזום'],
-    declared: ['אני מזוהה', 'button', 'הכפתור בטלפון כשהצלב על הבית: אני מזוהה'],
+    declared: ['לוחצים על „אני מזוהה”', 'button', 'הכפתור בטלפון כשהצלב על הבית: אני מזוהה'],
   },
 };
 const HOUSE = ['הבית במפה', 'target', 'מחפשים את הבית שמסומן באדום במפה'];
 const ROOF = ['צלב על הגג', 'onRoof', 'מביאים את הצלב אל הגג שלו'];
 const NET = { keys: 'מזיזים עם החצים במקלדת, או עם הטלפון', phone: 'מטים את הטלפון, והמצלמה זזה' };
 const CARD = [
-  ['moved', 'הזזה', 'המצלמה זזה'],
+  ['both', 'הזזת מצלמה', 'עם החצים במקלדת, או בהטיה של טלפון שחיברתם למשחק'], // always both ways
   ['zoomed', 'זום', 'קרוב ורחוק'],
-  ['anchor', 'עוגן', 'משהו בולט במפה וגם במצלמה'],
-  ['onRoof', 'צלב על הגג', 'של הבית שמסומן באדום'],
-  ['declared', 'אני מזוהה', 'ניסיון אחד לכל בית'],
+  ['anchor', 'עוגן', 'מוצאים משהו גדול ובולט שרואים גם במפה וגם במצלמה, ומשם מתקדמים אל הבית המסומן'],
+  ['onRoof', 'צלב על הגג', 'של הבית שמסומן באדום במפה'],
+  ['declared', 'לוחצים על „אני מזוהה”', 'ניסיון אחד לכל בית'],
 ];
 
 const controls = () => (document.body.classList.contains('phoneOn') ? 'phone' : 'keys');
@@ -77,7 +97,7 @@ export function createCoach(strip, net, card) {
 
   const firstEver = () => !learned.keys.includes('declared') && !learned.phone.includes('declared');
   const left = () => ['moved', 'zoomed', 'declared'].filter((k) => !learned[using].includes(k));
-  const item = ([label, picture], kind) => `<li${kind ? ` data-kind="${kind}"` : ''} aria-hidden="true">${PICTURES[picture]}<b>${label}</b><svg class="icon done"><use href="#i-check"/></svg></li>`;
+  const item = ([label, picture], kind) => `<li${kind ? ` data-kind="${kind}"` : ''} data-picture="${picture}" aria-hidden="true">${PICTURES[picture]}<b>${label}</b><svg class="icon done"><use href="#i-check"/></svg></li>`;
 
   function draw() {
     const kinds = left();

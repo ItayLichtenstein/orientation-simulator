@@ -10,24 +10,23 @@ export async function game({ page, until, sleep, show, setup, address }) {
   await until(g, "/^\\d\\d:\\d\\d$/.test(document.getElementById('timer').textContent)", 40000);
   console.log('game started', await g.run("document.getElementById('timer').textContent"));
   await g.run(`(() => { const w = document.querySelector('iframe.world').contentWindow, set = w.droneWorld.setView;
-    window.wall = () => performance.timeOrigin + performance.now(); window.views = []; window.draws = []; window.frames = 0; let fresh = false;
-    w.droneWorld.setView = (v) => { set(v); views.push([wall(), v.heading, frames]); fresh = true; };
+    window.wall = () => performance.timeOrigin + performance.now(); window.views = []; window.draws = []; let fresh = false;
+    w.droneWorld.setView = (v) => { set(v); views.push([wall(), v.heading]); fresh = true; };
     const P = w.WebGL2RenderingContext.prototype;
-    for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced']) { const f = P[k]; P[k] = function (...a) { if (fresh) { fresh = false; draws.push([wall(), frames]); } return f.apply(this, a); }; }
-    const count = () => { frames++; requestAnimationFrame(count); }; requestAnimationFrame(count);
-    window.moved = (from) => { const i = views.findIndex((v, i) => i > 1 && v[0] > from && Math.abs(v[1] - views[i - 1][1]) > 3 * Math.abs(views[1][1] - views[0][1]) + 2e-5); if (i < 0) return null; const d = draws.find((x) => x[0] >= views[i][0]); return [views[i][0] - from, d ? d[0] - views[i][0] : null, d ? d[1] - views[i][2] : null]; }; })()`);
+    for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced']) { const f = P[k]; P[k] = function (...a) { if (fresh) { fresh = false; draws.push([wall()]); } return f.apply(this, a); }; }
+    window.moved = (from) => { const i = views.findIndex((v, i) => i > 1 && v[0] > from && Math.abs(v[1] - views[i - 1][1]) > 3 * Math.abs(views[1][1] - views[0][1]) + 2e-5); if (i < 0) return null; const d = draws.find((x) => x[0] >= views[i][0]); return [views[i][0] - from, d ? d[0] - views[i][0] : null]; }; })()`);
   await sleep(1500);
   const dt = await g.run('{ const v = views.splice(0); draws.splice(0); v.slice(1).map((x, i) => x[0] - v[i][0]) }');
   console.log('frame of the game, ms', show(dt));
   const key = (t) => `(() => { dispatchEvent(new KeyboardEvent('${t}', { code: 'ArrowRight' })); return wall(); })()`;
   const test = async (name, start, stop, times) => {
-    const step = [], draw = [], late = [];
+    const step = [], draw = [];
     for (let i = 0; i < times; i++) {
       await g.run('views.splice(0); draws.splice(0)'); await sleep(150 + Math.random() * 40);
       const t = await start(); await sleep(350); await stop(); const r = await g.run(`moved(${t})`); await sleep(250);
-      if (r) { step.push(r[0]); if (r[1] !== null) { draw.push(r[1]); late.push(r[2]); } }
+      if (r) { step.push(r[0]); if (r[1] !== null) draw.push(r[1]); }
     }
-    console.log(`${name}: to the camera step ${show(step)}, step to drawing ${show(draw)} ms, frames late ${show(late)}, seen ${step.length}/${times}`);
+    console.log(`${name}: to the camera step ${show(step)}, step to drawing ${show(draw)} ms, seen ${step.length}/${times}`);
   };
   await test('arrow keys', () => g.run(key('keydown')), () => g.run(key('keyup')), 15);
   await g.run("document.querySelector('.bar [data-dialog=phone], [data-dialog=phone]').click()");

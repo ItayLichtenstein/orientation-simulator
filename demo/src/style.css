@@ -195,6 +195,7 @@ kbd { padding: 1px 7px; border: 1px solid var(--outline); border-radius: 5px; fo
 #settings { position: fixed; inset: 60px auto auto 12px; margin: 0; width: 370px; max-height: calc(100dvh - 72px); z-index: 2000; }
 #settings section { padding: 12px 0; border-top: 1px solid var(--line); }
 #settings .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
+body.drone #settings .orbit { display: none; } /* a drone in its place has no speed and no direction */
 #settings select { max-width: 225px; }
 #settings .buttons { margin-top: 8px; }
 #settings input[type=range] { width: 170px; }
@@ -559,7 +560,10 @@ body:has(> #blocked:not([hidden])) > :is(#bar, #app) { display: none; }
    left: the training line takes the place (and the height) of the two game buttons, and each of the three games has
    three rows of one height plus one short line (the level note, or the link to more training settings) */
 #start { --kindsH: 64px; --kindsGap: 16px; --rowH: 36px; }
-#start .what { display: flex; align-items: center; height: var(--kindsH); margin: 0 0 var(--kindsGap); }
+#start .what { display: flex; flex-direction: column; justify-content: space-between; min-height: var(--kindsH); margin: 0 0 var(--kindsGap); }
+@media (max-width: 899px) { #start .what { gap: 10px; } }
+#start .what p { margin: 0; line-height: 1.3; }
+#start .what label { display: flex; align-items: center; gap: 8px; width: fit-content; line-height: 1.3; cursor: pointer; }
 #start .kinds { margin-bottom: var(--kindsGap); }
 #start .kinds button { height: var(--kindsH); min-height: 0; padding-block: var(--kindsPad, 6px); }
 #start .kinds button :is(b, small) { line-height: 1.25; }

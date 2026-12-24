@@ -143,7 +143,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     for (const part of root.querySelectorAll('[data-for]')) part.hidden = !part.dataset.for.split(' ').includes(tab);
     const today = daily.status(level);
     $('.dot').hidden = today.done;
-    if (tab === 'training') $('.what').innerHTML = MODES.training.what;
+    if (tab === 'training') $('.what p').innerHTML = MODES.training.what;
     $('.today').textContent = today.text || 'עוד לא שיחקתם היום · מתחלף בחצות';
     go.dataset.play = tab;
     go.textContent = tab === 'daily' && today.done ? MODES.daily.over : MODES[tab].go;
@@ -154,6 +154,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
   const save = () => localStorage.setItem(STORE, JSON.stringify({
     region: region.id, area, kind, place: place.value, time: time.value, mode: look.mode, start: startMode.value, level,
     northOn: document.getElementById('northOn').checked, footprintOn: document.getElementById('footprintOn').checked,
+    droneOn: document.getElementById('droneOn').checked,
   }));
 
   // Loads the area now, behind this page. False = it is the one already loaded
@@ -194,7 +195,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     if (typeof saved[other.id] === 'boolean') other.checked = saved[other.id];
     box.checked = other.checked;
     box.addEventListener('change', () => { if (other.checked !== box.checked) other.click(); });
-    other.addEventListener('change', () => { box.checked = other.checked; save(); });
+    other.addEventListener('change', () => { box.checked = other.checked; if (!document.body.classList.contains('game')) save(); }); // a game has its own values, not to be remembered
   }
   if ([...startMode.options].some((o) => o.value === saved.start)) startMode.value = saved.start;
   look.setMode(saved.mode === 3 ? 3 : 2); // always opens in thermal; black hot stays for whoever chose it

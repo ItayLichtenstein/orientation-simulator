@@ -535,6 +535,8 @@ window.addEventListener('keyup', (e) => {
 window.addEventListener('keydown', (e) => {
   if (start.switching && !isCovered() && !e.repeat && !e.defaultPrevented && (e.code === 'KeyP' || (e.code === 'Escape' && !$('settings').open)) && !typing(e.target)) { e.preventDefault(); pause(); return; }
   if (start.open || isCovered()) return; // the start page and the windows have their own buttons
+  // On a Mac the keyup of a letter pressed with Cmd never comes, and the camera would go on
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   // Esc pauses; Esc again, or "Continue", goes on. preventDefault: the same press would also close the new window at once
   if (e.code === 'Escape') { if (!e.defaultPrevented && !$('settings').open && !state.picking && !e.repeat) { e.preventDefault(); pause(); } return; }
   // A button chosen with Tab is pressed as usual

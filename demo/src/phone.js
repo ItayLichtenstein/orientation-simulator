@@ -17,6 +17,7 @@ export function createPhone(dialog, { declare, pointTo }) {
   let peer = null, channel = null, far = null, on = false, attempt = 0;
   let stick = null; // {x, y, z} from the phone, -1..1
   let pressed = null; // how many times each button was pressed, so a lost message loses nothing
+  let newest = 0; // the number of the last message that was used
   let label = '';
   let openedAt = 0;
 
@@ -24,7 +25,7 @@ export function createPhone(dialog, { declare, pointTo }) {
   const say = (text, wait = false) => { status.firstElementChild.textContent = text; status.classList.toggle('waiting', wait); };
   const isOn = () => on;
   const tell = (message) => { for (const way of [channel, far]) if (way?.readyState === 'open' || way?.readyState === 1) way.send(message); };
-  function drop() { attempt++; on = false; channel?.close(); peer?.close(); far?.close(); peer = channel = far = stick = pressed = null; off.hidden = true; document.body.classList.remove('phoneOn'); }
+  function drop() { attempt++; on = false; newest = 0; channel?.close(); peer?.close(); far?.close(); peer = channel = far = stick = pressed = null; off.hidden = true; document.body.classList.remove('phoneOn'); }
   function lost(text) { drop(); qr.hidden = true; say(text); again.hidden = false; }
 
   // A link to offer: the direct way's offer, left on our server for a code. It takes a second or two (gathering the
@@ -74,6 +75,9 @@ export function createPhone(dialog, { declare, pointTo }) {
         const m = JSON.parse(e.data);
         if (m.there) return;
         if (m.bye) { lost('הטלפון התנתק'); return; }
+        // Late: a newer one is already in use (the direct way does not keep the order)
+        if (m.n <= newest) return;
+        newest = m.n ?? 0;
         if (!on) met();
         stick = { x: Number(m.x) || 0, y: Number(m.y) || 0, z: Number(m.z) || 0, at: performance.now() };
         const d = Number(m.d) || 0, p = Number(m.p) || 0;
@@ -104,15 +108,18 @@ export function createPhone(dialog, { declare, pointTo }) {
       qr.dataset.url = url;
       say('מחכה לטלפון', true);
       const until = performance.now() + WAIT_FOR_PHONE_MS;
-      while (mine === attempt && !isOn()) {
+      // Also after the phone is here through the server, which is usually first: the direct way is faster, and it needs
+      // the phone's answer
+      let asked = 0;
+      while (mine === attempt && !current.remoteDescription && asked < 10) {
         await new Promise((r) => setTimeout(r, ASK_EVERY_MS));
-        if (mine !== attempt || isOn()) return;
-        if (!dialog.open || performance.now() > until) { lost('הקוד כבר לא בתוקף'); return; }
-        if (current.remoteDescription) continue;
+        if (mine !== attempt) return;
+        if (isOn()) asked++;
+        else if (!dialog.open || performance.now() > until) { lost('הקוד כבר לא בתוקף'); return; }
         // One lost request is not the end: the next one comes in a moment
         const { answer } = await fetch(`/api/link?code=${code}&want=answer`).then((r) => r.json()).catch(() => ({}));
         if (answer && mine === attempt) {
-          say('מתחבר', true);
+          if (!isOn()) say('מתחבר', true);
           await current.setRemoteDescription(answer).catch(() => {}); // without a direct way there is the other one
           setTimeout(() => { if (mine === attempt && !isOn()) lost('הטלפון לא הצליח להתחבר. נסו שוב עם קוד חדש'); }, 20000);
         }

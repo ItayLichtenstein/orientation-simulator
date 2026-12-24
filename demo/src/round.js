@@ -58,6 +58,7 @@ export function createRound(card, { label, game, next, again, home }) {
     summaryOpen = on;
     card.classList.toggle('summary', on);
     document.body.classList.toggle('summaryOpen', on);
+    for (const id of ['bar', 'app']) document.getElementById(id).inert = on; // Tab does not go to the dark page behind
     if (on && card.parentElement !== document.body) document.body.append(card);
     if (!on && card.parentElement !== home0) home0.append(card);
   };

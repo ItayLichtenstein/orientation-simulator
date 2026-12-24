@@ -784,7 +784,7 @@ $('retryPicture').addEventListener('click', () => location.reload());
 // ============================== מפה (Leaflet) ==============================
 // keyboard: false – the map moves only with the mouse, so the arrow keys always steer the sensor
 // zoomSnap 0 and our own wheel (below): the wheel zooms the map smoothly, not in whole steps
-const map = L.map('map', { zoomControl: true, attributionControl: true, maxZoom: 20, keyboard: false, zoomSnap: 0, zoomDelta: 1, scrollWheelZoom: false });
+const map = L.map('map', { zoomControl: false, attributionControl: true, maxZoom: 20, keyboard: false, zoomSnap: 0, zoomDelta: 1, scrollWheelZoom: false });
 // The wheel (and a touchpad pinch) adds to where the zoom is going; the map glides there, around the mouse
 let mapZoomGoal = null;
 let mapZoomAround = null;
@@ -818,6 +818,7 @@ function glideMap(now) {
   if (done) { mapZoomGoal = null; mapGlideAt = 0; mapGlideLast = 0; map._moveEnd(true); return; }
   mapGlideAt = requestAnimationFrame(glideMap);
 }
+L.control.zoom({ zoomInTitle: 'התקרבות במפה', zoomOutTitle: 'התרחקות במפה' }).addTo(map); // also what a screen reader says
 L.control.scale({ metric: true, imperial: false }).addTo(map);
 map.attributionControl.addAttribution('Targets: Microsoft Building Footprints (ODbL)');
 let mapLayer = null;
@@ -1159,6 +1160,7 @@ for (const [id, dir] of [['zoomIn', -1], ['zoomOut', 1]]) {
     if (performance.now() - downAt < 200) zoomTo(clampFov(state.fov * Math.exp(dir * 0.35))); // a click: one step
   };
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, up);
+  button.addEventListener('click', (e) => { if (!e.detail) zoomTo(clampFov(state.fov * Math.exp(dir * 0.35))); }); // a screen reader or voice control: no pointer
   button.addEventListener('keydown', (e) => { if (e.code === 'Enter') { e.preventDefault(); zoomTo(clampFov(state.fov * Math.exp(dir * 0.35))); } });
 }
 function setStabMode(m) {

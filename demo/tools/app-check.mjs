@@ -34,6 +34,9 @@ export default function appRuns({ page, until, say, click, connect, lean, tap, s
     await sleep(200); await click(c, '#startPanel [data-play]'); await sleep(300);
   };
 
+  // Which parts of the game cover each other
+  const cross = "(() => { const r = ['#zoomLink', '#footprint', '#map .leaflet-control-zoom', '#zoomBar', '#declare', '#coach', '#north', '#hud', '#crosshair .box', '#actions'].map((s) => [s, document.querySelector(s)]).filter(([, e]) => e?.checkVisibility()).map(([s, e]) => [s, e.getBoundingClientRect()]); const bad = []; r.forEach(([s, a], i) => r.slice(i + 1).forEach(([t, b]) => { if (!(s === '#declare' || t === '#declare') && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(s + ' ' + t); })); if (document.documentElement.scrollWidth > innerWidth) bad.push('wide'); return bad.join(); })()";
+
   async function start() {
     const c = await home(1440, 900);
     for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) await step(`start page ${w}`, async () => {
@@ -84,6 +87,13 @@ export default function appRuns({ page, until, say, click, connect, lean, tap, s
       await startNow(c, 'training'); await running(c); await sleep(2500);
       const p0 = await place(c); await sleep(1000);
       say(await clock(c) === '00:00' && await visible(c, '#coach') && p0 !== await place(c), 'the clock waits for the first instructions, and the aircraft flies', await clock(c));
+      for (const [w, h] of [[1024, 768], [1440, 900]]) {
+        await c.size(w, h, 1); await sleep(600); const bad = await c.run(cross);
+        say(!bad && await visible(c, '#coach'), `${w}: the strip covers nothing`, bad); await c.picture(`strip-${w}`);
+        await click(c, '#bar [data-dialog=brief]'); await sleep(200);
+        say(await c.run("(() => { const d = document.getElementById('brief'), r = d.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && d.scrollHeight <= d.clientHeight + 1 && [...d.querySelectorAll('li, li *:not(.trap)')].every((e) => { const x = e.getBoundingClientRect(); return x.left >= r.left - 1 && x.right <= r.right + 1; }); })()"), `${w}: the card fits without scrolling`); await c.picture(`card-${w}`);
+        await key(c, 'Escape');
+      }
       await until(c, "!document.getElementById('coachNet').hidden", 12000); say(true, 'the arrows came');
       await key(c, 'Escape'); say(await windows(c) === 'pause', 'pause over the arrows'); await key(c, 'Escape'); say(await windows(c) === '', 'Esc closes the pause');
       for (const id of ['brief', 'phone', 'report']) {
@@ -117,7 +127,6 @@ export default function appRuns({ page, until, say, click, connect, lean, tap, s
     });
     await step('1024', async () => {
       await c.size(1024, 768, 1); await sleep(800);
-      const cross = "(() => { const r = ['#zoomLink', '#footprint', '#map .leaflet-control-zoom', '#zoomBar', '#declare', '#coach'].map((s) => [s, document.querySelector(s)]).filter(([, e]) => e?.checkVisibility()).map(([s, e]) => [s, e.getBoundingClientRect()]); const bad = []; r.forEach(([s, a], i) => r.slice(i + 1).forEach(([t, b]) => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(s + ' ' + t); })); if (document.documentElement.scrollWidth > innerWidth) bad.push('wide'); return bad.join(); })()";
       const at1024 = await c.run(cross); await c.size(1440, 900, 1); await sleep(500); const at1440 = await c.run(cross);
       say(!at1024 && !at1440, 'nothing covers another at 1024 and 1440', at1024 + at1440);
     });

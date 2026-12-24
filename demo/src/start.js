@@ -56,6 +56,10 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
   try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* first visit */ }
   const ready = areas.map((a, i) => ({ ...a, i })).filter((a) => a.world);
   const regionOf = (i) => areas[i] && REGIONS.find((r) => areas[i].name.startsWith(r.starts) || areas[i].region === r.region);
+  // Plane or drone: a hidden checkbox keeps it, and main.js draws its two buttons, here and in the settings
+  const drone = document.getElementById('droneOn');
+  if (typeof saved.droneOn === 'boolean') drone.checked = saved.droneOn;
+  drone.addEventListener('change', () => { draw(); if (!document.body.classList.contains('game')) save(); });
   let region = REGIONS.find((r) => r.id === saved.region) ?? regionOf(saved.area) ?? REGIONS.find((r) => r.id === 'tlv');
   const [place, time] = root.querySelectorAll('[data-within]');
   for (const [value, name] of PLACES) place.add(new Option(name, value));
@@ -142,6 +146,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     for (const b of root.querySelectorAll('[data-kind]')) mark(b, b.dataset.kind === tab);
     $('[role=tabpanel]').setAttribute('aria-labelledby', `tab-${groupOf(tab)}`);
     for (const part of root.querySelectorAll('[data-for]')) part.hidden = !part.dataset.for.split(' ').includes(tab);
+    $('.droneNote').hidden = tab !== 'training' || !drone.checked;
     const today = daily.status(level);
     $('.dot').hidden = today.done;
     if (tab === 'training') $('.what p').innerHTML = MODES.training.what;
@@ -155,7 +160,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
   const save = () => localStorage.setItem(STORE, JSON.stringify({
     region: region.id, area, kind, place: place.value, time: time.value, mode: look.mode, start: startMode.value, level,
     northOn: document.getElementById('northOn').checked, footprintOn: document.getElementById('footprintOn').checked,
-    droneOn: document.getElementById('droneOn').checked,
+    droneOn: drone.checked,
   }));
 
   // Loads the area now, behind this page. False = it is the one already loaded

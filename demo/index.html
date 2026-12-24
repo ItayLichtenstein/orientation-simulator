@@ -55,10 +55,10 @@
           <button data-kind="game"><b>משחק</b><small>5 מטרות, ניקוד ושיא</small></button>
           <button data-kind="daily"><b>האתגר היומי<span class="dot" title="עוד לא שיחקתם היום" hidden></span></b><small>אותן מטרות לכולם, פעם ביום</small></button>
         </div>
-        <div class="what" data-for="training"><p></p><label><input type="checkbox" data-same="droneOn" /><span><b>מוד רחפן</b> <span class="hint">· הכלי מרחף במקום</span></span></label></div>
+        <div class="what" data-for="training"><p></p></div>
         <div class="rows">
           <span class="label" data-for="game training">אזור</span>
-          <span class="value" data-for="game training"><span class="place"><svg class="icon"><use href="#i-pin"/></svg><span class="chosen"></span></span><button class="change" data-dialog="setup" aria-label="שינוי אזור">שינוי</button></span>
+          <span class="value" data-for="game training"><span class="place"><svg class="icon"><use href="#i-pin"/></svg><span class="chosen"></span></span><button class="change" data-dialog="setup" aria-label="שינוי אזור">שינוי</button><span class="droneNote hint" hidden>במוד רחפן</span></span>
           <span class="label" data-for="daily">היום</span>
           <span class="value today" data-for="daily" role="status"></span>
           <span class="label" data-for="game daily" id="levelLabel">רמה</span>
@@ -68,7 +68,7 @@
           <span class="label" data-for="daily">מצלמה</span>
           <span class="value fixed" data-for="daily">תרמי <small>· אותה מצלמה לכולם</small></span>
           <span class="label" data-for="training" id="startLabel">התחלה</span>
-          <span class="value" data-for="training"><span class="modes" role="group" aria-labelledby="startLabel"><button data-start="aimed" title="המצלמה כבר מסתכלת על אזור המטרה">מצלמה על הקרקע</button><button data-start="pilot" title="מסתכלים קדימה, ומחפשים את האזור לבד">חלון טייס</button></span><button class="moreLink" data-dialog="moreSettings">עוד הגדרות: חץ צפון, עקבה</button></span>
+          <span class="value" data-for="training"><span class="modes" role="group" aria-labelledby="startLabel"><button data-start="aimed" title="המצלמה כבר מסתכלת על אזור המטרה">מצלמה על הקרקע</button><button data-start="pilot" title="מסתכלים קדימה, ומחפשים את האזור לבד">חלון טייס</button></span><button class="moreLink" data-dialog="moreSettings">עוד הגדרות: חץ צפון, עקבה, רחפן</button></span>
         </div>
         <ul class="tips">
           <li><b>החצים</b> (או הטלפון) מזיזים את המצלמה</li>
@@ -97,6 +97,7 @@
         <div class="more">
           <label>חץ צפון <input type="checkbox" data-same="northOn" /></label>
           <label>סימון במפה של מה שהמצלמה רואה (עקבה) <input type="checkbox" data-same="footprintOn" /></label>
+          <div class="craft"><span id="craftLabelStart">כלי טיס</span><span class="modes" role="group" aria-labelledby="craftLabelStart"><button type="button" data-drone="0">מטוס</button><button type="button" data-drone="1">רחפן</button></span><small>הרחפן מרחף במקום, ורק המצלמה זזה</small></div>
         </div>
       </dialog>
       <dialog id="setup" aria-labelledby="setupTitle">
@@ -240,7 +241,8 @@
     </section>
     <section>
       <h3>הטיסה</h3>
-      <label class="row"><span>מוד רחפן <span class="hint">· הכלי מרחף במקום</span></span><input id="droneOn" type="checkbox" /></label>
+      <div class="craft"><span id="craftLabel">כלי טיס</span><span class="modes" role="group" aria-labelledby="craftLabel"><button type="button" data-drone="0">מטוס</button><button type="button" data-drone="1">רחפן</button></span><small>הרחפן מרחף במקום, ורק המצלמה זזה</small></div>
+      <input id="droneOn" type="checkbox" hidden />
       <label class="row orbit">מהירות (קשר)
         <select id="groundSpeed">
           <option value="60">60</option>

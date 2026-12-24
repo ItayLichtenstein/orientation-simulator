@@ -1210,12 +1210,14 @@ showFootprint();
 function showDrone() {
   const on = hovering();
   document.body.classList.toggle('drone', on);
+  for (const b of document.querySelectorAll('[data-drone]')) { const mine = (b.dataset.drone === '1') === on; b.classList.toggle('active', mine); b.setAttribute('aria-pressed', mine); }
   for (const mark of [orbitCircle, orbitCenterDot]) if (on || !state.orbit) mark.remove(); else mark.addTo(map);
   $('orbitRText').textContent = on ? 'מרחק מהמטרה (מ׳)' : 'רדיוס המעגל (מ׳)';
   planeMarker.setWeights(on ? [5, 2.4] : [6.2, 3.4]); // the drone has more lines in the same size, so they are thinner
   if (state.platformLL) { const p = state.platformLL; planeMarker.setLatLng([p.lat, p.lon]).bringToFront(); tgtMarker.bringToFront(); }
 }
 $('droneOn').addEventListener('change', () => { showDrone(); showVals(); });
+for (const b of document.querySelectorAll('[data-drone]')) b.addEventListener('click', () => { if ((b.dataset.drone === '1') !== hovering()) $('droneOn').click(); });
 showDrone(); showVals();
 
 const swapSides = () => {

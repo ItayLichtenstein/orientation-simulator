@@ -570,7 +570,6 @@ body:has(> #blocked:not([hidden])) > :is(#bar, #app) { display: none; }
 #start .what { display: flex; flex-direction: column; justify-content: space-between; min-height: var(--kindsH); margin: 0 0 var(--kindsGap); }
 @media (max-width: 899px) { #start .what { gap: 10px; } }
 #start .what p { margin: 0; line-height: 1.3; }
-#start .what label { display: flex; align-items: center; gap: 8px; width: fit-content; line-height: 1.3; cursor: pointer; }
 #start .kinds { margin-bottom: var(--kindsGap); }
 #start .kinds button { height: var(--kindsH); min-height: 0; padding-block: var(--kindsPad, 6px); }
 #start .kinds button :is(b, small) { line-height: 1.25; }
@@ -578,11 +577,16 @@ body:has(> #blocked:not([hidden])) > :is(#bar, #app) { display: none; }
 #start .rows > .label { align-self: start; line-height: var(--rowH); }
 #start .rows > .value { align-self: start; }
 #start .rows .value { align-content: center; }
-#start :is(.levelNote, .moreLink) { flex-basis: 100%; margin: 0; padding: 0; min-height: 0; border: 0; background: none; font-size: 13px; line-height: 18px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: start; justify-content: flex-start; }
+#start :is(.levelNote, .moreLink, .droneNote) { flex-basis: 100%; margin: 0; padding: 0; min-height: 0; border: 0; background: none; font-size: 13px; line-height: 18px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: start; justify-content: flex-start; }
 #start .moreLink { text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 #start .today { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; display: flex; align-items: center; }
 #moreSettings { width: min(360px, calc(100vw - 24px)); }
 #moreSettings .more { display: grid; gap: 4px; padding: 6px var(--px) var(--pb); font-size: 15px; }
+/* Plane or drone, in both windows of settings */
+.craft { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; padding: 4px 0; }
+.craft .modes button { min-height: 34px; padding: 0 14px; font-size: 14px; }
+.craft small { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+#moreSettings input { flex: none; }
 #moreSettings label { display: flex; justify-content: space-between; align-items: center; min-height: 40px; cursor: pointer; }
 @media (min-width: 900px) and (max-height: 900px) { #start { --kindsH: 54px; --kindsGap: 12px; } }
 @media (min-width: 900px) and (max-height: 700px) { #start { --kindsH: 48px; --kindsGap: 10px; --rowH: 32px; --kindsPad: 4px; } }

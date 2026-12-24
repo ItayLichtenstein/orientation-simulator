@@ -1,52 +1,79 @@
 // The phone as a stick, phone side. The way it is held when the player starts is the middle; tilting it from there
 // tilts the stick. Sends its position to the
-// computer about 60 times a second over a direct link, or 20 times a second through our server
+// computer with every measurement (about 60 a second) over a direct link, or up to 20 times a second through our server
 import './stick.css';
 import { ICE, describe, relay } from './link.js';
-import { createTilt, FULL } from './tilt.js';
+import { createSteady, createTilt, FULL } from './tilt.js';
 
 const $ = (id) => document.getElementById(id);
 const DEG = Math.PI / 180;
 const tilt = createTilt();
+const steady = { side: createSteady(), front: createSteady() };
+const QUIET_MS = 50; // a sensor that says nothing (Android, while the phone lies still): the last measurement again
 let last = 0;
+let now = { x: 0, y: 0, side: 0, front: 0 };
 
 let up = null; // where "up" is, in the phone's own axes: x to its right side, y to its top, z out of the screen
 let middle = null; // taken from the first measurement after the start
 const pressed = { d: 0, p: 0 };
 const held = { in: false, out: false };
-let channel = null, far = null, farAt = 0, farSent = '', met = false;
+let count = 0; // of the messages: the computer leaves out one that comes after a newer one
+let peer = null, channel = null, far = null, met = false;
+// Through our server every message counts in the free daily quota: FAR_RATE a second, but a few saved ones let the start
+// and the end of a movement go at once
+const FAR_RATE = 18, FAR_SAVED = 4, FAR_STEP = 0.01;
+let farAt = 0, farSent = null, farLeft = FAR_SAVED;
 
 function onTilt(e) {
   if (e.beta === null) return;
   const b = e.beta * DEG, g = e.gamma * DEG;
   up = [-Math.cos(b) * Math.sin(g), Math.sin(b), Math.cos(b) * Math.cos(g)];
-  middle ??= angles();
+  measure(performance.now());
+  send();
 }
+
 // Tilt to the right and away from the player, in radians. Measured from "up", so it is steady when the phone stands
 const angles = () => ({ side: Math.atan2(-up[0], Math.hypot(up[1], up[2])), front: Math.atan2(up[2], up[1]) });
 
-function read(dt) {
-  if (!up) return { x: 0, y: 0, side: 0, front: 0 };
-  const a = angles();
+let calm = null; // the angles without the shaking of the hand
+function measure(at) {
+  const dt = Math.min(0.1, Math.max(0.004, (at - last) / 1000));
+  last = at;
+  const raw = angles();
+  const a = calm = { side: steady.side(raw.side, dt), front: steady.front(raw.front, dt) };
+  middle ??= a;
   const side = a.side - middle.side;
   let front = a.front - middle.front;
   front = Math.atan2(Math.sin(front), Math.cos(front));
-  return { ...tilt(side, front, dt), side, front };
+  now = { ...tilt(side, front, dt), side, front };
 }
 
-function tick(now) {
-  const r = read(Math.min(0.1, (now - last) / 1000));
-  last = now;
+// Sent when it is measured and not with the next frame of the phone's screen, which comes up to 17 ms later (33 when the
+// phone saves battery)
+function send() {
+  const state = { x: +now.x.toFixed(3), y: +now.y.toFixed(3), z: (held.out ? 1 : 0) - (held.in ? 1 : 0), ...pressed };
+  const message = () => JSON.stringify({ ...state, n: ++count });
+  // Nothing waits in line: a newer position is on its way anyway. A direct way that was cut stays "open" for a while
+  if (channel?.readyState === 'open' && !(['disconnected', 'failed'].includes(peer.connectionState) && far?.readyState === 1)) { if (channel.bufferedAmount < 200) channel.send(message()); return; }
+  if (!met || far?.readyState !== 1 || far.bufferedAmount > 200) return;
+  const at = performance.now(), passed = at - farAt;
+  const old = farSent;
+  const button = !old || ['z', 'd', 'p'].some((k) => state[k] !== old[k]);
+  const moved = !old || ['x', 'y'].some((k) => Math.abs(state[k] - old[k]) >= FAR_STEP || !state[k] !== !old[k]);
+  // A phone held still only says it is there (the computer waits 500 ms, src/phone.js)
+  if (!button && !(moved && farLeft + passed * FAR_RATE / 1000 >= 1) && passed < 300) return;
+  farLeft = Math.max(0, Math.min(FAR_SAVED, farLeft + passed * FAR_RATE / 1000) - 1);
+  farAt = at;
+  farSent = state;
+  far.send(message());
+}
+
+function tick() {
+  const at = performance.now();
+  if (up && at - last > QUIET_MS) measure(at);
+  if (!up || last === at) send();
   const limit = (a) => Math.max(-FULL, Math.min(FULL, a)) / DEG;
-  $('scope').lastElementChild.style.transform = `translate(${limit(r.side) * 7}%, ${-limit(r.front) * 7}%)`;
-  const state = () => JSON.stringify({ x: +r.x.toFixed(3), y: +r.y.toFixed(3), z: (held.out ? 1 : 0) - (held.in ? 1 : 0), ...pressed });
-  if (channel?.readyState === 'open') { if (channel.bufferedAmount < 2000) channel.send(state()); }
-  else if (met && far?.readyState === 1 && far.bufferedAmount < 500 && now - farAt > 50) {
-    // Through our server every message counts in the free daily quota: a change goes at once, a phone held still only
-    // says it is there (the computer waits 500 ms, src/phone.js)
-    const message = state();
-    if (message !== farSent || now - farAt > 300) { farAt = now; farSent = message; far.send(message); }
-  }
+  $('scope').lastElementChild.style.transform = `translate(${limit(now.side) * 7}%, ${-limit(now.front) * 7}%)`;
   requestAnimationFrame(tick);
 }
 
@@ -73,7 +100,7 @@ async function connect() {
   far = relay(code, 'phone');
   far.onmessage = hear;
   far.onclose = closed;
-  const peer = new RTCPeerConnection(ICE);
+  peer = new RTCPeerConnection(ICE);
   peer.ondatachannel = (e) => {
     channel = e.channel;
     channel.onopen = connected;
@@ -92,14 +119,14 @@ addEventListener('pagehide', () => { if (channel?.readyState === 'open') channel
 
 const hold = (id, down, up_ = () => {}) => {
   const button = $(id);
-  button.addEventListener('pointerdown', (e) => { button.setPointerCapture(e.pointerId); button.classList.add('down'); down(); });
-  for (const type of ['pointerup', 'pointercancel']) button.addEventListener(type, () => { button.classList.remove('down'); up_(); });
+  button.addEventListener('pointerdown', (e) => { button.setPointerCapture(e.pointerId); button.classList.add('down'); down(); send(); });
+  for (const type of ['pointerup', 'pointercancel']) button.addEventListener(type, () => { button.classList.remove('down'); up_(); send(); });
 };
 hold('in', () => { held.in = true; }, () => { held.in = false; });
 hold('out', () => { held.out = true; }, () => { held.out = false; });
 hold('fire', () => { pressed.d++; });
 hold('aim', () => { pressed.p++; });
-hold('center', () => { if (up) middle = angles(); });
+hold('center', () => { if (calm) { middle = calm; measure(performance.now()); } });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // The browser lets the screen sleep again after the phone was used for something else

@@ -4,9 +4,25 @@ const DEG = Math.PI / 180;
 const SIDE = { dead: 2.5 * DEG, power: 1.25 }, FRONT = { dead: 5 * DEG, power: 1.4 }; // power: gentle near the middle
 export const FULL = 35 * DEG;
 const FALLEN = 55 * DEG, BACK = 40 * DEG; // nobody steers like that: the phone fell or was put down, so the camera stays
-const RISE = 3; // per second: a jerk does not throw the camera. Letting go stops it at once
+const RISE = 10; // per second: from nothing to full in a tenth of a second. Letting go stops it at once
+const CALM = 2, OPEN = 0.5, SPEED = 4; // Hz, Hz for every degree per second, Hz
 
 const shape = (a, { dead, power }) => Math.sign(a) * Math.min(1, Math.max(0, Math.abs(a) - dead) / (FULL - dead)) ** power;
+
+// The angle without the shaking of the hand (a One Euro filter): strong when the phone is almost still, and almost
+// nothing while it turns, so it does not hold the camera back
+export function createSteady() {
+  let angle = null, last = 0, speed = 0;
+  const part = (hz, dt) => 1 - 1 / (1 + 2 * Math.PI * hz * dt);
+  const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // the short way round
+  return (now, dt) => {
+    if (angle === null) { angle = last = now; return angle; }
+    speed += part(SPEED, dt) * (turn(now - last) / dt - speed);
+    last = now;
+    angle += part(CALM + OPEN * Math.abs(speed) / DEG, dt) * turn(now - angle);
+    return angle;
+  };
+}
 
 export function createTilt() {
   let x = 0, y = 0, fallen = false;

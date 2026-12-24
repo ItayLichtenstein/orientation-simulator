@@ -67,7 +67,8 @@ const state = {
 const look = createLook($('look'), document.querySelectorAll('[data-sensor]'), $('polarity'));
 const qs = new URLSearchParams(location.search);
 const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onRetry: () => { if (inWorld()) world.reload(); else newScenario(); }, onPlay: (mode) => { world.startPhoto(); setGame(mode === 'training' ? null : mode); }, daily: { status: dailyStatus, over: showToday } });
-const setStatus = (msg) => { $('status').textContent = msg || ''; };
+const OFFLINE = 'אין חיבור לאינטרנט. מה שכבר נטען ממשיך לעבוד';
+const setStatus = (msg) => { $('status').textContent = msg || (navigator.onLine ? '' : OFFLINE); };
 const coach = createCoach($('coach'));
 const round = createRound($('result'), { label: $('roundNow'), game: () => state.game, next: () => nextExercise(), again: () => newScenario(), home: () => goHome() });
 // A hand on a start button: the sharp photo starts loading, a moment before the click
@@ -1178,7 +1179,7 @@ $('northOn').addEventListener('change', showNorth);
 showNorth();
 
 // Tell the player when the connection drops, and when the map does not arrive
-window.addEventListener('offline', () => setStatus('אין חיבור לאינטרנט. מה שכבר נטען ממשיך לעבוד'));
+window.addEventListener('offline', () => setStatus(OFFLINE));
 window.addEventListener('online', () => setStatus(''));
 
 // ---------- התחלה ----------

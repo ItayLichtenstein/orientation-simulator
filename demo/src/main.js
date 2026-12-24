@@ -14,6 +14,7 @@ import { dailyArea, dailyFlights, dailyTargets, progress, randomFrom, today } fr
 import { showScores } from './scores.js';
 import { setReportDetails } from './report.js';
 import { track } from './track.js';
+import { createZoomLink } from './zoom-link.js';
 import { esriPhoto, esriKeyed, useEsriKey, onEsriKey } from './esri.js';
 
 const Cesium = window.Cesium;
@@ -716,6 +717,7 @@ function step() {
   if (!start.open && !isCovered()) readInputs(dt);
   if ($('orbitOn').checked && !held && !round.summary && state.startTime !== null) orbitStep(dt); // everyone starts from the same place, however long it loads
   updateZoomBar();
+  if (!state.stopped) zoomLink.follow();
   // Sensor resolution: fewer effective pixels when zoomed out (wide field optics + atmosphere)
   // The other sources (Cesium) use the values they know
   fx.mode = look.mode;
@@ -791,9 +793,17 @@ map.getContainer().addEventListener('wheel', (e) => {
   const from = mapZoomGoal ?? map.getZoom();
   mapZoomGoal = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), from - e.deltaY * lines * (e.ctrlKey ? 0.02 : 0.005)));
   mapZoomAround = map.mouseEventToContainerPoint(e);
+  zoomLink.byHand(mapZoomGoal);
   if (!mapGlideAt) mapGlideAt = requestAnimationFrame(glideMap);
 }, { passive: false });
 let mapGlideLast = 0;
+let mapGlideWait = 0; // following the camera: no end of the glide (new tiles, new marks) between two small steps
+let mapGlideCentre = null; // { at, view }: the exact centre, so many small steps do not add up to a shift
+const mapView = () => `${L.DomUtil.getPosition(map.getPane('mapPane'))} ${map.getPixelOrigin()}`; // changes when the player drags
+function stopGlide() {
+  cancelAnimationFrame(mapGlideAt);
+  mapZoomGoal = null; mapGlideAt = 0; mapGlideLast = 0; mapGlideWait = 0;
+}
 // The glide moves the map the way Leaflet's own pinch does (a 'zoom' event marked pinch), so the photo layers keep the
 // tiles they show, stretched, until the new ones arrive. setZoomAround without animation resets the view instead, and
 // a reset takes every tile away: the map stayed grey for as long as it zoomed
@@ -802,18 +812,48 @@ function glideMap(now) {
   if (!mapGlideLast) { map._stop(); map._moveStart(true, false); }
   mapGlideLast = now;
   const zoom = map.getZoom();
-  const done = Math.abs(mapZoomGoal - zoom) < 0.005;
-  const next = done ? mapZoomGoal : zoom + (mapZoomGoal - zoom) * (1 - Math.exp(-dt * 12));
+  const near = Math.abs(mapZoomGoal - zoom) < 0.005;
+  const done = near && now >= mapGlideWait;
+  if (near && !done && mapZoomGoal === zoom) { mapGlideAt = requestAnimationFrame(glideMap); return; }
+  const next = near ? mapZoomGoal : zoom + (mapZoomGoal - zoom) * (1 - Math.exp(-dt * 12));
   // The point under the mouse stays where it is (as in setZoomAround)
-  const half = map.getSize().divideBy(2);
-  const offset = mapZoomAround.subtract(half).multiplyBy(1 - 1 / map.getZoomScale(next));
-  map._move(map.containerPointToLatLng(half.add(offset)), next, { pinch: true });
+  if (mapZoomAround) {
+    const half = map.getSize().divideBy(2);
+    const offset = mapZoomAround.subtract(half).multiplyBy(1 - 1 / map.getZoomScale(next));
+    map._move(map.containerPointToLatLng(half.add(offset)), next, { pinch: true });
+  } else {
+    if (mapGlideCentre?.view !== mapView()) mapGlideCentre = { at: map.getCenter() };
+    map._move(mapGlideCentre.at, next, { pinch: true });
+    mapGlideCentre.view = mapView();
+  }
   // The marks (aircraft, orbit, target) are drawn again at this zoom in every step, so they move with the photo. The
   // layer they are in would otherwise only be stretched, and marks updated meanwhile land in the wrong place
   map._renderer?._reset();
-  if (done) { mapZoomGoal = null; mapGlideAt = 0; mapGlideLast = 0; map._moveEnd(true); return; }
+  if (done) { map._moveEnd(true); stopGlide(); return; }
   mapGlideAt = requestAnimationFrame(glideMap);
 }
+// The button that makes the map's zoom follow the camera's (zoom-link.js)
+const zoomLink = createZoomLink({
+  map, L,
+  icon: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7L11.8 6.5M14 10a4 4 0 0 0-5.7 0l-3.1 3.1a4 4 0 0 0 5.7 5.7l1.3-1.3"/><path class="cut" d="M4.5 4.5l15 15"/></svg>',
+  fov: () => state.fov,
+  // From the settings, not from where the camera looks: the aircraft's height and the radius of its circle
+  metres: () => {
+    const { clientWidth: w, clientHeight: h } = $('camPane');
+    return Math.hypot(Number($('orbitR').value), Number($('alt').value) * FT) * Math.min(1, w / h); // the field of view is for the larger side
+  },
+  glide: {
+    goal: () => mapZoomGoal,
+    busy: () => mapGlideAt !== 0,
+    stop: stopGlide,
+    to(zoom) {
+      mapZoomGoal = zoom;
+      mapZoomAround = null;
+      mapGlideWait = performance.now() + 200;
+      if (!mapGlideAt) mapGlideAt = requestAnimationFrame(glideMap);
+    },
+  },
+});
 L.control.scale({ metric: true, imperial: false }).addTo(map);
 map.attributionControl.addAttribution('Targets: Microsoft Building Footprints (ODbL)');
 let mapLayer = null;
@@ -932,6 +972,8 @@ function updateMap() {
   const round = o && orbitCircle.getBounds();
   if (!round || round.contains([t.lat, t.lon])) map.setView([t.lat, t.lon], MAP_START_ZOOM);
   else map.fitBounds(round.extend([t.lat, t.lon]).pad(0.08), { animate: false });
+  stopGlide();
+  zoomLink.byHand(map.getZoom()); // a new target starts from this view, also while attached
 }
 
 function showHitOnMap(lat, lon) {
@@ -939,6 +981,7 @@ function showHitOnMap(lat, lon) {
   hitLine.setLatLngs(both).addTo(map);
   hitMarker.setLatLng(both[0]).addTo(map);
   tgtMarker.bringToFront();
+  stopGlide();
   map.fitBounds(L.latLngBounds(both).pad(0.5), { maxZoom: 18 });
 }
 
@@ -1048,6 +1091,7 @@ function setGame(mode) {
     });
   }
   state.game = game;
+  zoomLink.off(); // every game starts with the map's zoom free
   track('play', { mode: mode ?? 'training', level: game ? level : undefined, area: game?.area ?? start.area });
   look.standard = !!game;
   document.body.classList.toggle('game', !!game);

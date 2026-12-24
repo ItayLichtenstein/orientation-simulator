@@ -55,7 +55,7 @@
           <button data-kind="game"><b>משחק</b><small>5 מטרות, ניקוד ושיא</small></button>
           <button data-kind="daily"><b>האתגר היומי<span class="dot" title="עוד לא שיחקתם היום" hidden></span></b><small>אותן מטרות לכולם, פעם ביום</small></button>
         </div>
-        <p class="what" data-for="training"></p>
+        <div class="what" data-for="training"><p></p><label><input type="checkbox" data-same="droneOn" /><span><b>מוד רחפן</b> <span class="hint">· הכלי מרחף במקום</span></span></label></div>
         <div class="rows">
           <span class="label" data-for="game training">אזור</span>
           <span class="value" data-for="game training"><span class="place"><svg class="icon"><use href="#i-pin"/></svg><span class="chosen"></span></span><button class="change" data-dialog="setup" aria-label="שינוי אזור">שינוי</button></span>
@@ -240,15 +240,15 @@
     </section>
     <section>
       <h3>הטיסה</h3>
-      <label class="row">טיסה במעגל ליד המטרה <input id="orbitOn" type="checkbox" checked /></label>
-      <label class="row">מהירות (קשר)
+      <label class="row"><span>מוד רחפן <span class="hint">· הכלי מרחף במקום</span></span><input id="droneOn" type="checkbox" /></label>
+      <label class="row orbit">מהירות (קשר)
         <select id="groundSpeed">
           <option value="60">60</option>
           <option value="65" selected>65</option>
           <option value="70">70</option>
         </select>
       </label>
-      <label class="row">כיוון הסיבוב
+      <label class="row orbit">כיוון הסיבוב
         <select id="orbitDir">
           <option value="ccw" selected>נגד כיוון השעון</option>
           <option value="cw">עם כיוון השעון</option>
@@ -257,7 +257,7 @@
       </label>
       <label class="row">גובה <input id="alt" type="range" min="3000" max="20000" step="500" value="8000" /></label>
       <p class="hint" id="altVal"></p>
-      <label class="row">רדיוס המעגל (מ׳)
+      <label class="row"><span id="orbitRText">רדיוס המעגל (מ׳)</span>
         <select id="orbitR">
           <option value="400">400</option>
           <option value="500">500</option>
@@ -426,7 +426,7 @@
   </dialog>
   <dialog id="phone" aria-labelledby="phoneTitle">
     <header><h2 id="phoneTitle">חיבור טלפון כסטיק</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
-    <p class="hint heldText">השעון והמטוס עצורים עד שתסגרו את החלון.</p>
+    <p class="hint heldText">השעון והכלי עצורים עד שתסגרו את החלון.</p>
     <div class="pair">
       <div>
         <h3>1. סורקים במצלמה של הטלפון</h3>

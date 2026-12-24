@@ -315,6 +315,8 @@ function buildingAt(lat, lon) {
 // ---------- תרחיש ----------
 let targetEntity = null;
 // Orbit direction from settings: +1 = clockwise (bearing grows), -1 = counter-clockwise
+// Drone mode (training only): the aircraft stays where the round started
+const hovering = () => $('droneOn').checked;
 const orbitDirSign = (random = Math.random) => ({ cw: 1, ccw: -1 }[$('orbitDir').value] ?? (random() < 0.5 ? 1 : -1));
 const MAP_START_ZOOM = 15; // about a 300 m scale bar
 const ORBIT_CENTER_MAX_M = 300; // orbit centre: random point within this distance of the target
@@ -655,8 +657,8 @@ function orbitStep(dt) {
     ground = lk && lk.heading === state.heading && lk.pitch === state.pitch ? lk.ground : groundAt(state.heading, state.pitch);
     if (ground && stabMode === 'real') ground = driftGround(ground, dt);
   }
-  // Angular rate from the ground speed: omega = v / r
-  const dA = o.dir * (Number($('groundSpeed').value) * KNOT / o.radius) * dt;
+  // Angular rate from the ground speed: omega = v / r. A drone hovers: only the camera's own drift is left
+  const dA = hovering() ? 0 : o.dir * (Number($('groundSpeed').value) * KNOT / o.radius) * dt;
   o.angle += dA;
   const p = offsetLL(o.center.lat, o.center.lon, o.angle, o.radius);
   state.platformLL = { ...p, h: P.h };
@@ -722,7 +724,7 @@ function step() {
   }
   if (!practice.open) phone.show(round.action ?? 'אני מזוהה', !state.game);
   if (!start.open && !isCovered()) readInputs(dt);
-  if ($('orbitOn').checked && !held && !round.summary && state.startTime !== null) orbitStep(dt); // everyone starts from the same place, however long it loads
+  if (!held && !round.summary && state.startTime !== null) orbitStep(dt); // everyone starts from the same place, however long it loads
   updateZoomBar();
   if (!state.stopped) zoomLink.follow();
   // Sensor resolution: fewer effective pixels when zoomed out (wide field optics + atmosphere)
@@ -886,6 +888,7 @@ function createMark(draw, size, looks) {
   const parts = looks.map((look) => new Mark([0, 0], { draw, radius: size, interactive: false, fill: false, ...look }));
   const mark = {
     setLatLng(at) { for (const p of parts) p.setLatLng(at); return mark; },
+    setWeights(all) { parts.forEach((p, i) => p.setStyle({ weight: all[i] })); return mark; },
     addTo(m) { for (const p of parts) { p.addTo(m); p.bringToFront(); } return mark; },
     remove() { for (const p of parts) p.remove(); },
     bringToFront() { for (const p of parts) if (map.hasLayer(p)) p.bringToFront(); },
@@ -905,7 +908,17 @@ function drawPlane(x, y) {
   const line = (f1, f2) => `M${(x + f1 * fx).toFixed(1)} ${(y + f1 * fy).toFixed(1)}L${(x + f2 * fx).toFixed(1)} ${(y + f2 * fy).toFixed(1)}`;
   return line(-22, 22) + seg(7, -22, 22) + seg(-16, -9, 9);
 }
-const planeMarker = createMark(drawPlane, 26, [{ color: '#000', opacity: 0.6, weight: 6.2, lineCap: 'round' }, { color: '#3fa7ff', weight: 3.4, lineCap: 'round' }]);
+// Drone mode: a simple drone from above, a small body and four arms with round rotors
+function drawDrone(x, y) {
+  const arm = 13.5, r = 5.8, body = 3.5;
+  const corners = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+  const edge = arm - r * Math.SQRT1_2; // the arm ends at the ring of the rotor
+  return corners.map(([i, j]) => `M${x + i * body} ${y + j * body}L${(x + i * edge).toFixed(1)} ${(y + j * edge).toFixed(1)}`
+    + `M${x + i * arm - r} ${y + j * arm}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`).join('')
+    + `M${x - body} ${y - body}h${2 * body}v${2 * body}h${-2 * body}z`
+    + `M${x - 1} ${y - 1}h2v2h-2z`; // the lines are wide enough to fill the body
+}
+const planeMarker = createMark((x, y) => (hovering() ? drawDrone(x, y) : drawPlane(x, y)), 26, [{ color: '#000', opacity: 0.6, weight: 6.2, lineCap: 'round' }, { color: '#3fa7ff', weight: 3.4, lineCap: 'round' }]);
 const hitMarker = createMark((x, y) => `M${x} ${y - 9}l9 9l-9 9l-9 -9z`, 10, [{ color: '#000', weight: 2, fill: true, fillColor: '#ffd400', fillOpacity: 1 }]);
 const hitLine = L.polyline([], { color: '#ffd400', weight: 2 });
 // The aircraft's orbit: thin yellow circle plus a yellow dot at its centre
@@ -971,12 +984,18 @@ function updateMap() {
   planeMarker.setLatLng([p.lat, p.lon]).addTo(map);
   const o = state.orbit;
   if (o) {
-    orbitCircle.setLatLng([o.center.lat, o.center.lon]).setRadius(o.radius).addTo(map);
-    orbitCenterDot.setLatLng([o.center.lat, o.center.lon]).addTo(map);
+    orbitCircle.setLatLng([o.center.lat, o.center.lon]).setRadius(o.radius);
+    orbitCenterDot.setLatLng([o.center.lat, o.center.lon]);
   }
+  showDrone();
   hitMarker.remove(); map.removeLayer(hitLine);
   planeMarker.bringToFront(); tgtMarker.bringToFront();
   // A target outside the circle: both are on the map from the start
+  if (hovering()) { // it never comes into the view by itself, so it is there from the start
+    map.setView([t.lat, t.lon], MAP_START_ZOOM);
+    if (!map.getBounds().pad(-0.08).contains([p.lat, p.lon])) map.fitBounds(L.latLngBounds([[t.lat, t.lon], [p.lat, p.lon]]).pad(0.15), { animate: false });
+    return;
+  }
   const round = o && orbitCircle.getBounds();
   if (!round || round.contains([t.lat, t.lon])) map.setView([t.lat, t.lon], MAP_START_ZOOM);
   else map.fitBounds(round.extend([t.lat, t.lon]).pad(0.08), { animate: false });
@@ -1071,7 +1090,7 @@ function goHome() {
 $('homeBtn').addEventListener('click', goHome);
 onOpen('areaPick', (dialog) => start.lend(dialog.querySelector('.slot')));
 // A game has the same settings for everyone: the ones written in index.html. Training gets the player's own back
-const CONTROLS = ['startMode', 'stab', 'northOn', 'footprintOn', 'orbitOn', 'groundSpeed', 'orbitDir', 'alt', 'orbitR'].map($);
+const CONTROLS = ['startMode', 'stab', 'northOn', 'footprintOn', 'droneOn', 'groundSpeed', 'orbitDir', 'alt', 'orbitR'].map($);
 const valueOf = (c) => (c.type === 'checkbox' ? c.checked : c.value);
 const standardOf = (c) => (c.type === 'checkbox' ? c.defaultChecked : c.options ? [...c.options].find((o) => o.defaultSelected).value : c.defaultValue);
 let trainingValues = null;
@@ -1080,7 +1099,7 @@ function setControls(values) {
   const changed = CONTROLS.some((c, i) => valueOf(c) !== values[i]);
   CONTROLS.forEach((c, i) => { if (c.type === 'checkbox') c.checked = values[i]; else c.value = values[i]; });
   setStabMode($('stab').value);
-  showNorth(); showFootprint(); showVals();
+  showNorth(); showFootprint(); showDrone(); showVals();
   return changed;
 }
 function setGame(mode) {
@@ -1132,7 +1151,7 @@ $('mapSource').addEventListener('change', (e) => applyMapSource(e.target.value))
 const showVals = () => {
   const agl = Math.max(Number($('alt').value) * FT - (state.targetH || 0), MIN_AGL_M);
   const r = Number($('orbitR').value);
-  $('orbitRVal').textContent = `המצלמה מסתכלת למרכז המעגל בזווית ${Math.round(Math.atan2(agl, r) / DEG)}° מתחת לאופק`;
+  $('orbitRVal').textContent = hovering() ? 'בערך. המקום המדויק מתחלף בכל מטרה' : `המצלמה מסתכלת למרכז המעגל בזווית ${Math.round(Math.atan2(agl, r) / DEG)}° מתחת לאופק`;
   $('altVal').textContent = `${Number($('alt').value).toLocaleString()} רגל (${Math.round(agl)} מ׳ מעל המטרה)`;
 };
 $('orbitR').addEventListener('input', showVals);
@@ -1176,6 +1195,18 @@ function showFootprint() {
 $('footprintOn').addEventListener('change', showFootprint);
 $('footprint').addEventListener('click', () => { $('footprintOn').click(); });
 showFootprint();
+
+// Drone mode on or off, also in the middle of a round: from the same place. No orbit, so no circle and no settings of it
+function showDrone() {
+  const on = hovering();
+  document.body.classList.toggle('drone', on);
+  for (const mark of [orbitCircle, orbitCenterDot]) if (on || !state.orbit) mark.remove(); else mark.addTo(map);
+  $('orbitRText').textContent = on ? 'מרחק מהמטרה (מ׳)' : 'רדיוס המעגל (מ׳)';
+  planeMarker.setWeights(on ? [5, 2.4] : [6.2, 3.4]); // the drone has more lines in the same size, so they are thinner
+  if (state.platformLL) { const p = state.platformLL; planeMarker.setLatLng([p.lat, p.lon]).bringToFront(); tgtMarker.bringToFront(); }
+}
+$('droneOn').addEventListener('change', () => { showDrone(); showVals(); });
+showDrone(); showVals();
 
 const swapSides = () => {
   $('app').classList.toggle('swapped');

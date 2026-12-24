@@ -88,6 +88,12 @@ body.game #pointTo, body.pro #footprint, body.daily #bar .modes { display: none;
 #map, #cesium { position: absolute; inset: 0; }
 #map { font-family: inherit; }
 .leaflet-control-scale { direction: ltr; }
+/* The map's zoom follows the camera's: the same box as Leaflet's + and - above it */
+#zoomLink { width: 34px; height: 34px; min-height: 0; padding: 0; border: 2px solid rgba(0,0,0,.2); border-radius: 4px; background: #fff; background-clip: padding-box; color: #000; }
+#zoomLink .icon { width: 22px; height: 22px; stroke-width: 2.2; }
+#zoomLink[aria-pressed=true] .cut { display: none; } /* off: the chain is crossed out */
+#zoomLink:hover { background-color: #f4f4f4; }
+#zoomLink[aria-pressed=true] { border-color: var(--on-accent); background: var(--accent); color: var(--on-accent); }
 #footprint { position: absolute; top: 12px; right: 12px; z-index: 900; background: rgba(17,18,20,.85); }
 #footprint:hover { background: var(--raised); }
 #footprint.active { background: #14532d; border-color: #4ade80; }

@@ -854,8 +854,7 @@ function glideMap(now) {
 L.control.zoom({ zoomInTitle: 'התקרבות במפה', zoomOutTitle: 'התרחקות במפה' }).addTo(map); // also what a screen reader says
 // The button that makes the map's zoom follow the camera's (zoom-link.js)
 const zoomLink = createZoomLink({
-  map, L,
-  icon: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7L11.8 6.5M14 10a4 4 0 0 0-5.7 0l-3.1 3.1a4 4 0 0 0 5.7 5.7l1.3-1.3"/><path class="cut" d="M4.5 4.5l15 15"/></svg>',
+  map, button: $('zoomLink'),
   fov: () => state.fov,
   // From the settings, not from where the camera looks: the aircraft's height and the radius of its circle
   metres: () => {

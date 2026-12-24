@@ -38,3 +38,7 @@ export function createTilt() {
     return { x, y, fallen };
   };
 }
+
+// The other way: from the movement of the stick back to the tilt, for a drawing of the phone (practice.js)
+const angle = (v, { dead, power }) => Math.sign(v) * (Math.abs(v) ** (1 / power) * (FULL - dead) + (v ? dead : 0));
+export const lean = (x, y) => ({ side: angle(x, SIDE), front: angle(y, FRONT) });

@@ -15,7 +15,7 @@ let now = { x: 0, y: 0, side: 0, front: 0 };
 
 let up = null; // where "up" is, in the phone's own axes: x to its right side, y to its top, z out of the screen
 let middle = null; // taken from the first measurement after the start
-const pressed = { d: 0, p: 0 };
+const pressed = { d: 0, p: 0, c: 0 };
 const held = { in: false, out: false };
 let count = 0; // of the messages: the computer leaves out one that comes after a newer one
 let peer = null, channel = null, far = null, met = false;
@@ -52,13 +52,13 @@ function measure(at) {
 // phone saves battery)
 function send() {
   const state = { x: +now.x.toFixed(3), y: +now.y.toFixed(3), z: (held.out ? 1 : 0) - (held.in ? 1 : 0), ...pressed };
-  const message = () => JSON.stringify({ ...state, n: ++count });
+  const message = (more) => JSON.stringify({ ...state, ...more, n: ++count });
   // Nothing waits in line: a newer position is on its way anyway. A direct way that was cut stays "open" for a while
-  if (channel?.readyState === 'open' && !(['disconnected', 'failed'].includes(peer.connectionState) && far?.readyState === 1)) { if (channel.bufferedAmount < 200) channel.send(message()); return; }
+  if (channel?.readyState === 'open' && !(['disconnected', 'failed'].includes(peer.connectionState) && far?.readyState === 1)) { if (channel.bufferedAmount < 200) channel.send(message({ a: [now.side, now.front].map((v) => +(v / DEG).toFixed(1)) })); return; } // a: for the drawing in practice.js
   if (!met || far?.readyState !== 1 || far.bufferedAmount > 200) return;
   const at = performance.now(), passed = at - farAt;
   const old = farSent;
-  const button = !old || ['z', 'd', 'p'].some((k) => state[k] !== old[k]);
+  const button = !old || ['z', 'd', 'p', 'c'].some((k) => state[k] !== old[k]);
   const moved = !old || ['x', 'y'].some((k) => Math.abs(state[k] - old[k]) >= FAR_STEP || !state[k] !== !old[k]);
   // A phone held still only says it is there (the computer waits 500 ms, src/phone.js)
   if (!button && !(moved && farLeft + passed * FAR_RATE / 1000 >= 1) && passed < 300) return;
@@ -126,7 +126,7 @@ hold('in', () => { held.in = true; }, () => { held.in = false; });
 hold('out', () => { held.out = true; }, () => { held.out = false; });
 hold('fire', () => { pressed.d++; });
 hold('aim', () => { pressed.p++; });
-hold('center', () => { if (calm) { middle = calm; measure(performance.now()); } });
+hold('center', () => { pressed.c++; if (calm) { middle = calm; measure(performance.now()); } });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // The browser lets the screen sleep again after the phone was used for something else

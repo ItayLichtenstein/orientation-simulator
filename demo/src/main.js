@@ -9,6 +9,7 @@ import { createStart } from './start.js';
 import { createRound, points, sendToFriends } from './round.js';
 import { createCoach } from './coach.js';
 import { createPhone } from './phone.js';
+import { createPractice } from './practice.js';
 import { isCovered, onOpen } from './dialogs.js';
 import { dailyArea, dailyFlights, dailyTargets, progress, randomFrom, today } from './daily.js';
 import { showScores } from './scores.js';
@@ -507,7 +508,8 @@ const cancelZoomAnim = () => { state.zoomAnim = null; };
 const START_OFFSET_M = 1000; // start roughly this far from the target
 const clampFov = (f) => Math.min(MAX_FOV, Math.max(MIN_FOV, f));
 const PHONE_SPEED = 1.2; // the phone at full tilt, compared with the arrow keys
-const STEER_RATE = 0.3; // arrow keys / stick: on-screen speed, in fields of view per second
+const STEER_RATE = 0.3, ZOOM_RATE = 0.6; // arrow keys / stick: on-screen speed, in fields of view per second
+const practice = createPractice(phone, $('phone'), { move: PHONE_SPEED * STEER_RATE, zoom: ZOOM_RATE });
 const MIN_PITCH = -89.5 * DEG; // the sensor never passes straight down (no half-turn flip)
 // The camera moves only with the arrows, the phone or a game controller, as in a real one. The mouse does not drag it
 const cesiumEl = $('cesium');
@@ -603,9 +605,9 @@ function readInputs(dt) {
   state.heading += yaw * rate / Math.max(Math.cos(state.pitch), 0.25) * dt;
   state.pitch += pitch * rate * dt;
   coach.did('moved', Math.hypot(yaw, pitch) * STEER_RATE * dt);
-  coach.did('zoomed', zoom * 0.6 * dt);
+  coach.did('zoomed', zoom * ZOOM_RATE * dt);
   if (zoom !== 0) cancelZoomAnim();
-  state.fov = clampFov(state.fov * Math.exp(zoom * 0.6 * dt)); // continuous zoom speed (W/S, stick, triggers)
+  state.fov = clampFov(state.fov * Math.exp(zoom * ZOOM_RATE * dt)); // continuous zoom speed (W/S, stick, triggers)
   // כל עוד החוזי מבוסס על תמונה דו־ממדית, לא נותנים להסתכל בזווית שטוחה מ-65° (אחרת הכל מתעוות)
   state.pitch = Math.min(0, Math.max(MIN_PITCH, state.pitch)); // from (almost) straight down to the horizon (0)
 }
@@ -716,7 +718,7 @@ function step() {
     state.fov = Math.exp(state.zoomAnim.l0 + (state.zoomAnim.l1 - state.zoomAnim.l0) * e);
     if (k >= 1) state.zoomAnim = null;
   }
-  phone.show(round.action ?? 'אני מזוהה', !state.game);
+  if (!practice.open) phone.show(round.action ?? 'אני מזוהה', !state.game);
   if (!start.open && !isCovered()) readInputs(dt);
   if ($('orbitOn').checked && !held && !round.summary && state.startTime !== null) orbitStep(dt); // everyone starts from the same place, however long it loads
   updateZoomBar();

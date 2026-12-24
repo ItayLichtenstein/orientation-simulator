@@ -1,4 +1,4 @@
-// The map's zoom can follow the camera's zoom: one button on the map, under + and -. Off at the start of every game.
+// The map's zoom can follow the camera's zoom: one button on the map, under the footprint's (עקבה). Off at the start of every game.
 // One way only: the map's zoom never moves the camera, and the map's centre stays where the player left it.
 // Nothing here may tell where the camera looks, so the width of the picture on the ground is worked out from the field of
 // view and one distance that is the same for the whole game, never from the real distance to the point in the middle
@@ -7,7 +7,7 @@ const depth = (fov) => -Math.log2(Math.tan(fov / 2)); // in zoom levels of the m
 const STEP = 0.01; // a smaller change is not worth moving the map
 
 // fov(): now. metres(): the width of ground at fov = 90 degrees, divided by 2. glide: main.js, moves the map smoothly
-export function createZoomLink({ map, L, icon, fov, metres, glide }) {
+export function createZoomLink({ map, button, fov, metres, glide }) {
   let on = false;
   let base = 0; // the map's zoom = base + depth(fov). A zoom by hand changes only this
   let shown = 0; // the depth the map last followed
@@ -16,17 +16,9 @@ export function createZoomLink({ map, L, icon, fov, metres, glide }) {
   const goal = () => clamp(base + depth(fov()));
   const hold = (zoom) => { shown = depth(fov()); base = zoom - shown; };
 
-  const button = L.DomUtil.create('button');
-  button.id = 'zoomLink';
-  button.type = 'button';
-  button.innerHTML = icon;
-  button.setAttribute('aria-label', 'הצמדת זום המפה לזום המצלמה');
-  L.DomEvent.disableClickPropagation(button);
-  const Holder = L.Control.extend({ options: { position: 'topleft' }, onAdd: () => button });
-  new Holder().addTo(map);
-
   function set(value) {
     on = value;
+    button.classList.toggle('active', on);
     button.setAttribute('aria-pressed', on);
     button.title = on ? 'זום המפה צמוד לזום המצלמה. לחיצה מבטלת' : 'הצמדת זום המפה לזום המצלמה';
     if (!on) return;

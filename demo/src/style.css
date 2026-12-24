@@ -190,7 +190,7 @@ dialog ol li { margin: 6px 0; }
 dialog table { width: 100%; margin-bottom: 16px; border-collapse: collapse; font-size: 14px; }
 dialog td, dialog th { padding: 7px 4px; border-top: 1px solid var(--line); text-align: start; font-weight: 400; }
 dialog thead th { border: 0; color: var(--muted); }
-kbd { padding: 1px 7px; border: 1px solid var(--outline); border-radius: 5px; font: inherit; font-size: 13px; }
+kbd { margin: 0 3px; padding: 1px 7px; border: 1px solid var(--outline); border-radius: 5px; font: inherit; font-size: 13px; }
 /* The settings sit on the map side and leave the camera visible */
 #settings { position: fixed; inset: 60px auto auto 12px; margin: 0; width: 370px; max-height: calc(100dvh - 72px); z-index: 2000; }
 #settings section { padding: 12px 0; border-top: 1px solid var(--line); }

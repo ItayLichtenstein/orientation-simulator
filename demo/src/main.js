@@ -67,7 +67,8 @@ const state = {
 const look = createLook($('look'), document.querySelectorAll('[data-sensor]'), $('polarity'));
 const qs = new URLSearchParams(location.search);
 const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onRetry: () => { if (inWorld()) world.reload(); else newScenario(); }, onPlay: (mode) => { world.startPhoto(); setGame(mode === 'training' ? null : mode); }, daily: { status: dailyStatus, over: showToday } });
-const setStatus = (msg) => { $('status').textContent = msg || ''; };
+const OFFLINE = 'אין חיבור לאינטרנט. מה שכבר נטען ממשיך לעבוד';
+const setStatus = (msg) => { $('status').textContent = msg || (navigator.onLine ? '' : OFFLINE); };
 const coach = createCoach($('coach'));
 const round = createRound($('result'), { label: $('roundNow'), game: () => state.game, next: () => nextExercise(), again: () => newScenario(), home: () => goHome() });
 // A hand on a start button: the sharp photo starts loading, a moment before the click
@@ -302,7 +303,7 @@ function inBuilding(lat, lon, poly, margin = BUILDING_MARGIN_M) {
 }
 // Building whose roof is at a point of the map's photo (for a target picked by clicking the map), or null
 function buildingAt(lat, lon) {
-  for (const a of AREAS) {
+  for (const a of [AREAS[state.areaIdx ?? lastArea], ...AREAS]) { // the same place may be in two areas, of two periods
     if (Math.abs(a.lat - lat) > 0.02 || Math.abs(a.lon - lon) > 0.02) continue;
     for (const b of a.buildings) if (inBuilding(lat - (b.mark ? b.mark[0] - b.t[0] : 0), lon - (b.mark ? b.mark[1] - b.t[1] : 0), b.poly, 0)) return b;
   }
@@ -312,7 +313,7 @@ function buildingAt(lat, lon) {
 // ---------- תרחיש ----------
 let targetEntity = null;
 // Orbit direction from settings: +1 = clockwise (bearing grows), -1 = counter-clockwise
-const orbitDirSign = (random) => ({ cw: 1, ccw: -1 }[$('orbitDir').value] ?? (random() < 0.5 ? 1 : -1));
+const orbitDirSign = (random = Math.random) => ({ cw: 1, ccw: -1 }[$('orbitDir').value] ?? (random() < 0.5 ? 1 : -1));
 const MAP_START_ZOOM = 15; // about a 300 m scale bar
 const ORBIT_CENTER_MAX_M = 300; // orbit centre: random point within this distance of the target
 let scenario = 0;
@@ -326,7 +327,8 @@ async function newScenario() {
   const t = state.target;
   // זווית השפלה = הזווית מתחת לאופק (90° = ישר למטה). המרחק נגזר ממנה ומהגובה
   // Areas we have not prepared yet are shown with the plain aerial photo
-  const ownWorld = (AREAS[state.areaIdx] ?? AREAS.find((a) => a.world && surfaceKm(a, t) < 3))?.world;
+  // A target picked on the map stays in the world of the area it was picked in: Gaza has two, before the war and 2025
+  const ownWorld = (AREAS[state.areaIdx] ?? [AREAS[lastArea], ...AREAS].find((a) => a?.world && surfaceKm(a, t) < 3))?.world;
   const source = $('camSource').value === 'world' && !ownWorld ? 'esri' : $('camSource').value;
   if (source !== state.camSource) await applyCamSource(source);
   if (mine !== scenario) return;
@@ -534,6 +536,8 @@ window.addEventListener('keyup', (e) => {
 window.addEventListener('keydown', (e) => {
   if (start.switching && !isCovered() && !e.repeat && !e.defaultPrevented && (e.code === 'KeyP' || (e.code === 'Escape' && !$('settings').open)) && !typing(e.target)) { e.preventDefault(); pause(); return; }
   if (start.open || isCovered()) return; // the start page and the windows have their own buttons
+  // On a Mac the keyup of a letter pressed with Cmd never comes, and the camera would go on
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   // Esc pauses; Esc again, or "Continue", goes on. preventDefault: the same press would also close the new window at once
   if (e.code === 'Escape') { if (!e.defaultPrevented && !$('settings').open && !state.picking && !e.repeat) { e.preventDefault(); pause(); } return; }
   // A button chosen with Tab is pressed as usual
@@ -780,7 +784,7 @@ $('retryPicture').addEventListener('click', () => location.reload());
 // ============================== מפה (Leaflet) ==============================
 // keyboard: false – the map moves only with the mouse, so the arrow keys always steer the sensor
 // zoomSnap 0 and our own wheel (below): the wheel zooms the map smoothly, not in whole steps
-const map = L.map('map', { zoomControl: true, attributionControl: true, maxZoom: 20, keyboard: false, zoomSnap: 0, zoomDelta: 1, scrollWheelZoom: false });
+const map = L.map('map', { zoomControl: false, attributionControl: true, maxZoom: 20, keyboard: false, zoomSnap: 0, zoomDelta: 1, scrollWheelZoom: false });
 // The wheel (and a touchpad pinch) adds to where the zoom is going; the map glides there, around the mouse
 let mapZoomGoal = null;
 let mapZoomAround = null;
@@ -814,6 +818,7 @@ function glideMap(now) {
   if (done) { mapZoomGoal = null; mapGlideAt = 0; mapGlideLast = 0; map._moveEnd(true); return; }
   mapGlideAt = requestAnimationFrame(glideMap);
 }
+L.control.zoom({ zoomInTitle: 'התקרבות במפה', zoomOutTitle: 'התרחקות במפה' }).addTo(map); // also what a screen reader says
 L.control.scale({ metric: true, imperial: false }).addTo(map);
 map.attributionControl.addAttribution('Targets: Microsoft Building Footprints (ODbL)');
 let mapLayer = null;
@@ -1155,6 +1160,7 @@ for (const [id, dir] of [['zoomIn', -1], ['zoomOut', 1]]) {
     if (performance.now() - downAt < 200) zoomTo(clampFov(state.fov * Math.exp(dir * 0.35))); // a click: one step
   };
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, up);
+  button.addEventListener('click', (e) => { if (!e.detail) zoomTo(clampFov(state.fov * Math.exp(dir * 0.35))); }); // a screen reader or voice control: no pointer
   button.addEventListener('keydown', (e) => { if (e.code === 'Enter') { e.preventDefault(); zoomTo(clampFov(state.fov * Math.exp(dir * 0.35))); } });
 }
 function setStabMode(m) {
@@ -1175,7 +1181,7 @@ $('northOn').addEventListener('change', showNorth);
 showNorth();
 
 // Tell the player when the connection drops, and when the map does not arrive
-window.addEventListener('offline', () => setStatus('אין חיבור לאינטרנט. מה שכבר נטען ממשיך לעבוד'));
+window.addEventListener('offline', () => setStatus(OFFLINE));
 window.addEventListener('online', () => setStatus(''));
 
 // ---------- התחלה ----------

@@ -58,6 +58,7 @@ export function createRound(card, { label, game, next, again, home }) {
     summaryOpen = on;
     card.classList.toggle('summary', on);
     document.body.classList.toggle('summaryOpen', on);
+    for (const id of ['bar', 'app']) document.getElementById(id).inert = on; // Tab does not go to the dark page behind
     if (on && card.parentElement !== document.body) document.body.append(card);
     if (!on && card.parentElement !== home0) home0.append(card);
   };
@@ -89,7 +90,7 @@ export function createRound(card, { label, game, next, again, home }) {
     if (!daily) try { best = JSON.parse(localStorage.getItem(store)); } catch { /* none yet */ }
     const isBest = !daily && total > 0 && (!best || total > best.total);
     if (isBest) localStorage.setItem(store, JSON.stringify({ total }));
-    const rows = results.map((r, i) => `<tr><td>${i + 1}</td><td>${r.hit ? 'מזוהה' : `${Math.round(r.distance)} מ׳ מהבית`}</td><td>${seconds(r.time)}</td><td>${points(r).toLocaleString()}</td></tr>`).join('');
+    const rows = results.map((r, i) => `<tr><td>${i + 1}</td><td>${r.hit ? 'מזוהה' : `${Math.round(r.distance).toLocaleString()} מ׳ מהבית`}</td><td>${seconds(r.time)}</td><td>${points(r).toLocaleString()}</td></tr>`).join('');
     const note = daily ? 'מחר יש אתגר חדש, עם מטרות אחרות.' : isBest ? (best ? 'שיא חדש שלכם.' : 'זה השיא הראשון שלכם. הוא נשמר בדפדפן הזה.') : best ? `השיא שלכם: ${best.total.toLocaleString()} נקודות.` : 'במשחק הבא חפשו קודם עוגן גדול, ומשם התקדמו לבית.';
     const played = results;
     results = [];
@@ -116,7 +117,7 @@ export function createRound(card, { label, game, next, again, home }) {
       const last = game() && results.length === SIZE;
       const where = result.hit ? '' : '<p class="hint">הסימון האדום במפה ובמצלמה הוא הבית הנכון. הקו הצהוב מראה לאן כיוונתם.</p>';
       show(`<h2 class="${good ? 'good' : 'bad'}">${icon(good ? 'check' : 'aim')}${title}</h2>
-        <div class="numbers">${result.hit ? '' : `<div><b>${Math.round(result.distance)} מ׳</b><span>מהמטרה</span></div>`}<div><b>${seconds(result.time)}</b><span>זמן</span></div>${game() ? `<div><b>${points(result).toLocaleString()}</b><span>נקודות</span></div>` : ''}</div>${where}`,
+        <div class="numbers">${result.hit ? '' : `<div><b>${Math.round(result.distance).toLocaleString()} מ׳</b><span>מהמטרה</span></div>`}<div><b>${seconds(result.time)}</b><span>זמן</span></div>${game() ? `<div><b>${points(result).toLocaleString()}</b><span>נקודות</span></div>` : ''}</div>${where}`,
       [last ? ['לסיכום המשחק', summary] : ['המטרה הבאה', next], ...(game() ? [] : [['שוב אותו בית', again]])]);
     },
   };

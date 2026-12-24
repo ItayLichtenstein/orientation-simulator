@@ -45,10 +45,18 @@ export function setupDialogs() {
   }
   // The guide: one of its two parts at a time
   for (const tabs of document.querySelectorAll('.guideTabs')) {
+    for (const tab of tabs.children) tab.tabIndex = tab.classList.contains('active') ? 0 : -1;
+    tabs.addEventListener('keydown', (e) => { // arrows move between the tabs, as on the start page
+      const step = { ArrowLeft: 1, ArrowRight: -1 }[e.key], list = [...tabs.children];
+      if (!step) return;
+      e.preventDefault();
+      const next = list[list.indexOf(e.target) + step];
+      if (next) { next.focus(); next.click(); }
+    });
     tabs.addEventListener('click', (e) => {
       const tab = e.target.closest('[data-guide]');
       if (!tab) return;
-      for (const b of tabs.children) { b.classList.toggle('active', b === tab); b.setAttribute('aria-selected', b === tab); }
+      for (const b of tabs.children) { b.classList.toggle('active', b === tab); b.setAttribute('aria-selected', b === tab); b.tabIndex = b === tab ? 0 : -1; }
       for (const part of tabs.parentNode.querySelectorAll('section.guide')) part.hidden = part.dataset.guide !== tab.dataset.guide;
       tabs.closest('.scroll').scrollTop = 0;
     });

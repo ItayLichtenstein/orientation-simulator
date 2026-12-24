@@ -308,7 +308,7 @@ body.phoneOn #phone .pair { display: none; }
 /* The text sits in the middle of the tab; the yellow bar under the chosen one is an inset shadow, so it moves nothing */
 #start .tabs button { padding: 13px 12px; line-height: 1.2; justify-content: center; }
 /* Competitive: its two games side by side, each with one line on what it is */
-#start .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+#start .kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
 #start .kinds button { min-height: 64px; padding: 8px 12px; flex-direction: column; gap: 2px; border-color: var(--line); border-radius: 14px; }
 #start .kinds button b { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; }
 #start .kinds button small { font-size: 13px; font-weight: 400; color: var(--muted); }

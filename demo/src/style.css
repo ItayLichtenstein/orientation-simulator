@@ -126,6 +126,7 @@ body.pro #zoomLink { top: 12px; }
 #pointTo .icon { width: 15px; height: 15px; }
 #status { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); z-index: 10; background: rgba(17,18,20,.88); padding: 6px 14px; border-radius: var(--radius); max-width: 90%; }
 #status:empty { display: none; }
+#camPane:has(> #coach:not([hidden])) > #status { top: 194px; } /* under the strip of the first instructions, which would hide it */
 
 /* Another area loads in the middle of training: only the camera pane is covered, the map and the top bar stay */
 #areaLoading { position: absolute; inset: 0; z-index: 14; display: grid; place-items: center; padding: 16px; background: var(--bg); }

@@ -1,7 +1,8 @@
 // All the features together, for practice-check.mjs: `start` without the 3D engine, `app` with it (a heavy job).
 // Every step says what it saw, and a step that fails does not stop the others
 export default function appRuns({ page, until, say, click, connect, lean, tap, same, sleep, ADDRESS, COMPUTER }) {
-  const step = async (name, f) => { try { await f(); } catch (e) { say(false, name, e.message.slice(0, 300)); } };
+  const only = process.env.ONLY?.split(','); // the names of the steps to do
+  const step = async (name, f) => { if (only && !only.includes(name)) return; try { await f(); } catch (e) { say(false, name, e.message.slice(0, 300)); } };
   const key = async (c, code, { hold = 60, repeat = 0 } = {}) => {
     const name = { Space: ' ', ArrowLeft: 'ArrowLeft', KeyW: 'w', KeyP: 'p' }[code] ?? code;
     const k = { key: name, code, windowsVirtualKeyCode: { Space: 32, Escape: 27, Enter: 13, ArrowLeft: 37, KeyW: 87, KeyP: 80 }[code], ...(name.length === 1 ? { text: name } : code === 'Enter' ? { text: '\r' } : {}) };
@@ -35,7 +36,7 @@ export default function appRuns({ page, until, say, click, connect, lean, tap, s
   };
 
   // Which parts of the game cover each other
-  const cross = "(() => { const r = ['#zoomLink', '#footprint', '#map .leaflet-control-zoom', '#zoomBar', '#declare', '#coach', '#north', '#hud', '#crosshair .box', '#actions'].map((s) => [s, document.querySelector(s)]).filter(([, e]) => e?.checkVisibility()).map(([s, e]) => [s, e.getBoundingClientRect()]); const bad = []; r.forEach(([s, a], i) => r.slice(i + 1).forEach(([t, b]) => { if (!(s === '#declare' || t === '#declare') && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(s + ' ' + t); })); if (document.documentElement.scrollWidth > innerWidth) bad.push('wide'); return bad.join(); })()";
+  const cross = "(() => { const r = ['#zoomLink', '#footprint', '#map .leaflet-control-zoom', '#zoomBar', '#declare', '#coach', '#north', '#hud', '#status', '#crosshair .box', '#actions'].map((s) => [s, document.querySelector(s)]).filter(([, e]) => e?.checkVisibility()).map(([s, e]) => [s, e.getBoundingClientRect()]); const bad = []; r.forEach(([s, a], i) => r.slice(i + 1).forEach(([t, b]) => { if (!(s === '#declare' || t === '#declare') && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(s + ' ' + t); })); if (document.documentElement.scrollWidth > innerWidth) bad.push('wide'); return bad.join(); })()";
 
   async function start() {
     const c = await home(1440, 900);
@@ -75,6 +76,9 @@ export default function appRuns({ page, until, say, click, connect, lean, tap, s
         const short = s.replace(/\d+%/, '%'); if (seen.at(-1)?.short !== short) seen.push({ short, s, at: Math.round((Date.now() - t0) / 1000) });
         await sleep(1000);
       }
+      await click(c, '#tab-practice'); await click(c, '#startPanel [data-play]'); await sleep(300); if (await windows(c)) await click(c, '#phoneOffer button[value=skip]');
+      const t1 = Date.now(); let slow = 0; while (Date.now() - t1 < 100000 && !await c.run("document.getElementById('start').hidden")) { if (!slow && await visible(c, '#start .slow')) slow = Math.round((Date.now() - t1) / 1000); await sleep(500); }
+      seen.push({ at: Math.round((Date.now() - t0) / 1000), s: `pressed start ${Math.round((Date.now() - t1) / 1000)} s ago: ${await c.run("document.getElementById('start').hidden") ? 'the game is on' : 'still loading'}, ${slow ? `"slower than usual" offered after ${slow} s` : 'no offer to go in'}` });
       say(true, 'slow network (1.6 Mbit, 400 ms)', seen.map((x) => `\n     ${x.at}s ${x.s}`).join('')); await c.close();
     });
     const c = await home(1440, 900);
@@ -143,9 +147,10 @@ export default function appRuns({ page, until, say, click, connect, lean, tap, s
       say(b[0] > a[0] && b[1] < a[1], 'drone: the phone turns right and looks down', JSON.stringify([a, b]));
       const f = await look(); await p.run("press('in', 'pointerdown')"); await sleep(700); await p.run("press('in', 'pointerup')"); await sleep(200); say((await look())[2] < f[2], 'drone: + on the phone zooms');
       say(p0 === await place(c), 'drone: it stayed in its place');
+      if (await c.run("document.getElementById('zoomLink').getAttribute('aria-pressed') === 'true'")) await click(c, '#zoomLink'); for (let i = 0; i < 4; i++) { await click(c, '#map .leaflet-control-zoom-out'); await sleep(400); }
       await c.picture('drone-map', "(() => { const s = window.__sim.state.platformLL; const r = document.getElementById('mapPane').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, scale: 2 }; })()");
       await tap(p, 'fire'); await sleep(500); say(await stopped(c), 'drone: the phone declares');
-      await tap(p, 'fire'); await running(c, 60000); say(!await stopped(c), 'drone: the phone goes to the next target');
+      await tap(p, 'fire'); say(await until(c, '!window.__sim.state.stopped', 10000), 'drone: the phone goes to the next target');
       await click(c, '#homeBtn'); await sleep(800);
     });
     await step('daily', async () => {

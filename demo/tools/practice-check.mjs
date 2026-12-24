@@ -27,7 +27,7 @@ const api = { name: 'phone-api', configureServer(server) { server.middlewares.us
   if (url.pathname.startsWith('/world') && (!heavy || req.method === 'POST')) { res.statusCode = 404; res.end(); return; }
   if (!url.pathname.startsWith('/api/')) { next(); return; }
   const send = (code, body) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(body)); };
-  if (url.pathname !== '/api/link') { send(200, {}); return; }
+  if (url.pathname !== '/api/link') { send(200, { top: [] }); return; }
   if (req.method === 'POST') {
     let raw = ''; for await (const c of req) raw += c;
     const body = JSON.parse(raw);

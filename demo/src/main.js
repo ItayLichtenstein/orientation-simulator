@@ -312,7 +312,7 @@ function buildingAt(lat, lon) {
 // ---------- תרחיש ----------
 let targetEntity = null;
 // Orbit direction from settings: +1 = clockwise (bearing grows), -1 = counter-clockwise
-const orbitDirSign = (random) => ({ cw: 1, ccw: -1 }[$('orbitDir').value] ?? (random() < 0.5 ? 1 : -1));
+const orbitDirSign = (random = Math.random) => ({ cw: 1, ccw: -1 }[$('orbitDir').value] ?? (random() < 0.5 ? 1 : -1));
 const MAP_START_ZOOM = 15; // about a 300 m scale bar
 const ORBIT_CENTER_MAX_M = 300; // orbit centre: random point within this distance of the target
 let scenario = 0;

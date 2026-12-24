@@ -37,6 +37,7 @@ function askPhone(go) {
   for (const b of offer.querySelectorAll('button[value]')) b.onclick = () => { chose = b.value; offer.close(); };
   offer.addEventListener('close', () => {
     track('phoneOffer', { chose: chose || 'closed' });
+    if (!chose) return; // Esc: back to the start page, nothing starts
     if (chose !== 'phone') { go(); return; }
     phone.addEventListener('close', go, { once: true }); // connected (it closes by itself) or given up
     document.querySelector('[data-dialog="phone"]').click();

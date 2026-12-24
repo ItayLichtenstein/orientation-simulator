@@ -407,8 +407,9 @@
 
   <!-- Before the first start: an offer to connect the phone, before the clock runs (src/start.js) -->
   <dialog id="phoneOffer" aria-labelledby="phoneOfferTitle">
-    <header><h2 id="phoneOfferTitle">לשחק עם הטלפון כסטיק?</h2></header>
-    <p>מטים את הטלפון, והמצלמה זזה איתו. החיבור לוקח חצי דקה, ועדיף לעשות אותו עכשיו, לפני שהשעון מתחיל.</p>
+    <header><h2 id="phoneOfferTitle">רוצים להפוך את הטלפון לסטיק?</h2></header>
+    <p><b>ככה הכי כיף לשחק:</b> מטים את הטלפון, והמצלמה זזה איתו.</p>
+    <p>רק סורקים קוד, בלי להתקין כלום. השעון יתחיל אחרי החיבור.</p>
     <div class="actions">
       <button class="primary" value="phone"><svg class="icon"><use href="#i-phone"/></svg>חיבור הטלפון</button>
       <button value="skip">להתחיל בלי טלפון<small>(משחקים עם החצים במקלדת)</small></button>
@@ -438,15 +439,16 @@
       </div>
     </div>
     <p class="phoneOffText">בטלפון לוחצים "הפעלה", ומטים את החלק העליון לכיוון שרוצים. לא צריך להתקין כלום, ועובד מכל רשת.</p>
-    <p class="phoneOffText">כשהטלפון יציב ובתנוחה נוחה, מומלץ ללחוץ בו "איפוס מרכז".</p>
+    <p class="phoneOffText">כשהטלפון יציב ובתנוחה נוחה, מומלץ ללחוץ בו "איפוס מצב סטיק".</p>
     <p class="phoneState"><span role="status"></span><i aria-hidden="true"><b>.</b><b>.</b><b>.</b></i></p>
-    <!-- Connected: practise first, or not (src/practice.js) -->
+    <!-- Connected: go on, or practise first (src/practice.js) -->
     <div class="phoneOnText joined">
       <p>הכי נוח להשעין את תחתית הטלפון על השולחן, ולהטות רק את החלק העליון לכיוון שרוצים.</p>
-      <p>כשהטלפון יציב ובתנוחה נוחה, מומלץ ללחוץ בו "איפוס מרכז".</p>
-      <div class="buttons"><button class="practiceGo primary">אימון קצר</button><button class="practiceNo">ממשיכים בלי</button></div>
+      <p>כשהטלפון יציב ונוח, או כשהמצלמה זזה לבד, לוחצים בו "איפוס מצב סטיק". התנוחה שבה הוא נמצא הופכת לנקודת האמצע, והמצלמה עומדת.</p>
+      <button class="practiceNo primary">המשך</button>
+      <button class="practiceGo">פעם ראשונה? אימון קצר בהזזת הטלפון</button>
     </div>
-    <div class="buttons"><button class="phoneAgain" hidden>קוד חדש</button><button class="phoneOff" hidden>ניתוק הטלפון</button></div>
+    <div class="buttons"><button class="phoneAgain" hidden>קוד חדש</button><button class="phoneOff quiet" hidden>ניתוק הטלפון</button></div>
   </dialog>
 
   <select id="preset" hidden></select>

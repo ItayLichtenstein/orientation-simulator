@@ -52,7 +52,7 @@ vite.httpServer.on('upgrade', (req, socket, head) => wss.handleUpgrade(req, sock
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'practice-'));
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${DEBUG}`, `--user-data-dir=${profile}`, '--no-first-run', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE unpkg.com', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=WebRtcHideLocalIpsWithMdns', 'about:blank'], { stdio: 'ignore' });
 const end = (code) => { chrome.kill(); process.exit(code); };
-for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => end(1));
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGALRM']) process.on(signal, () => end(1));
 process.on('unhandledRejection', (e) => { console.error(e); end(1); });
 process.on('uncaughtException', (e) => { console.error(e); end(1); });
 let version; for (let i = 0; i < 100 && !version; i++) { await sleep(200); version = await fetch(`http://127.0.0.1:${DEBUG}/json/version`).then((r) => r.json()).catch(() => null); }
@@ -169,14 +169,28 @@ const open = async (w, h) => {
 const closed = (c) => c.run("!document.getElementById('practice').open && !document.getElementById('phone').open");
 const help = (c) => c.run("document.querySelector('#practice .help').textContent");
 const RUNS = {
+  // The offer before the first start. The start button waits for the 3D engine, so here it is opened as the button does
+  async offer() {
+    const c = await page(`${ADDRESS}/?nophoto`, COMPUTER, 1440, 900);
+    await until(c, "document.readyState === 'complete' && !!document.querySelector('[data-play=game]')", 30000); 
+    await until(c, "document.querySelector('[data-play=game]').disabled = false, document.querySelector('[data-play=game]').click(), document.getElementById('phoneOffer').open", 20000); say(true, 'the phone is offered before the first start'); await sleep(300); await c.shot('00-offer');
+    say(!!await same(c, '#phoneOffer .actions button'), 'its two buttons are the same size');
+    for (const type of ['rawKeyDown', 'keyUp']) await c.on('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await sleep(500); say(await c.run("!document.querySelector('dialog:modal') && !document.getElementById('start').hidden && !/loading|game/.test(document.getElementById('start').dataset.view ?? '')"), 'Esc: back to the start page', await c.run("document.querySelector('[data-play=game]').textContent"));
+  },
   async whole() {
     const c = await open(1440, 900); await sleep(1200); await c.shot('0-dialog');
     const p = await connect(c, { picture: true });
     await sleep(300); await c.shot('0-connected');
-    say(await same(c, '.joined button'), 'the two choices are the same size', await same(c, '.joined button'));
+    say(await c.run("document.activeElement.className === 'practiceNo primary'"), 'Enter goes on, without the practice');
     await sleep(1300); say(await c.run("document.getElementById('phone').open"), 'the choice waits');
     await click(c, '.practiceGo'); await sleep(300); say(await fits(c), 'fits at 1440 x 900, equal buttons');
     await p.shot('phone-game');
+    for (const w of [360, 390]) for (const aim of [true, false]) {
+      await p.size(w, w === 360 ? 640 : 844); await p.run(`document.getElementById('aim').hidden = ${!aim}`); await sleep(120);
+      if (aim) await p.shot(`phone-training-${w}`);
+      say(await p.run("(() => { const b = document.getElementById('center'), r = b.getBoundingClientRect(), t = b.lastElementChild.getBoundingClientRect(), i = b.firstElementChild.getBoundingClientRect(); return b.scrollWidth <= b.clientWidth && t.left >= r.left + 4 && i.right <= r.right - 4 && t.height <= r.height - 8; })()"), `the name of the reset fits at ${w}${aim ? ' beside the other button' : ''}`);
+    }
     await play(c, p, (name) => c.shot(name));
     for (const [w, h] of [[1024, 768], [1366, 650]]) { await c.size(w, h); await sleep(300); say(await fits(c), `the end fits at ${w} x ${h}`); }
     await click(c, '#practice .first'); await sleep(300); say(await part(c) === 0, 'once more: from the start');
@@ -228,7 +242,7 @@ async function real(kind) {
   await lean(p, 0, 0); await click(c, '#practice .leave'); await sleep(1500); say(t !== await time(), `${kind}: goes on`);
 }
 // game, daily: the real thing with the 3D engine, a heavy job. The rest run side by side without it
-const wanted = process.argv.slice(3).length ? process.argv.slice(3) : ['whole', 'stuck', 'gone'];
+const wanted = process.argv.slice(3).length ? process.argv.slice(3) : ['whole', 'stuck', 'gone', 'offer'];
 await Promise.all(wanted.map((name) => RUNS[name]().catch((e) => say(false, name, e.message))));
 const ours = errors.filter((e) => !/\/world\/js/.test(e)); // the engine asks for its live map server, which is not reached here
 say(!ours.length, 'no console errors', [...new Set(ours)].join('\n'));

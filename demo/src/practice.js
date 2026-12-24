@@ -8,8 +8,8 @@ const DEG = Math.PI / 180;
 const STUCK_S = 12, HINT_EVERY_S = 3, PRAISE_S = 0.9;
 const RING = 0.08, FOLLOW_RING = 0.11, ZOOM_RING = 0.15; // sizes on the screen are in widths of the picture
 const FOLLOW_S = 10, FAR = 0.75, NEAR_SIZE = 0.18;
-const RESET = '"איפוס מרכז"';
-const PARTS = ['מרכז', 'כיוונים', 'זום', 'מעקב', 'הזדהות'];
+const RESET = '"איפוס מצב סטיק"';
+const PARTS = ['איפוס', 'כיוונים', 'זום', 'מעקב', 'הזדהות'];
 const DIRECTIONS = {
   right: { name: 'ימינה', to: [0.36, 0], lean: [1, 0], say: 'הטו את החלק העליון ימינה, עד שהצלב בתוך העיגול.' },
   left: { name: 'שמאלה', to: [-0.36, 0], lean: [-1, 0], say: 'הטו את החלק העליון שמאלה, עד שהצלב בתוך העיגול.' },
@@ -27,7 +27,7 @@ const HTML = `
       <div class="side">
         <h3>הטלפון שלכם עכשיו</h3>
         <canvas class="real" role="img" aria-label="ציור של הטלפון על השולחן, זז כמו הטלפון שלכם"></canvas>
-        <p>איפוס מרכז בכל רגע שהטלפון יציב ונוח</p>
+        <p>איפוס מצב סטיק: בכל רגע שהטלפון יציב ונוח</p>
       </div>
       <div class="over" hidden><h3></h3><p></p><div class="buttons"><button class="first"></button><button class="second primary"></button></div></div>
     </div>
@@ -75,7 +75,7 @@ export function createPractice(phone, phoneDialog, rates) {
   });
   const STEPS = [
     {
-      part: 0, button: 'center', start() { target = null; from = count('c'); },
+      part: 0, button: 'center', note: 'התנוחה שבה הטלפון נמצא עכשיו הופכת לנקודת האמצע, והמצלמה עומדת.', start() { target = null; from = count('c'); },
       say: () => `השעינו את תחתית הטלפון על השולחן בתנוחה נוחה, ולחצו בטלפון ${RESET}.`,
       ok: () => count('c') > from, hold: 0,
       help: () => `הכפתור ${RESET} נמצא למטה במסך הטלפון.`,
@@ -109,7 +109,7 @@ export function createPractice(phone, phoneDialog, rates) {
   function go(to) {
     step = to; inStep = praise = held = unrest = most = helpAt = 0;
     drift = false;
-    text($('.help'), '');
+    text($('.help'), STEPS[to].note ?? '');
     text($('.skip'), STEPS[to].part < PARTS.length - 1 ? 'דילוג על השלב' : 'סיום');
     if (STEPS[to].part !== 2) cam.fov = 1;
     STEPS[to].start();

@@ -23,6 +23,7 @@ export function createPhone(dialog, { declare, pointTo }) {
   // wait: three dots that come one after another, as long as something is on its way
   const say = (text, wait = false) => { status.firstElementChild.textContent = text; status.classList.toggle('waiting', wait); };
   const isOn = () => on;
+  const focusOn = () => dialog.querySelector('.practiceNo')?.focus(); // connected: Enter goes on
   const tell = (message) => { for (const way of [channel, far]) if (way?.readyState === 'open' || way?.readyState === 1) way.send(message); };
   function drop() { attempt++; on = false; channel?.close(); peer?.close(); far?.close(); peer = channel = far = stick = pressed = null; off.hidden = true; document.body.classList.remove('phoneOn'); }
   function lost(text) { drop(); qr.hidden = true; say(text); again.hidden = false; }
@@ -90,6 +91,7 @@ export function createPhone(dialog, { declare, pointTo }) {
         document.body.classList.add('phoneOn');
         track('phone');
         say('הטלפון מחובר');
+        focusOn();
       };
       channel.onmessage = hear;
       const current = peer;
@@ -125,7 +127,7 @@ export function createPhone(dialog, { declare, pointTo }) {
   // The phone sends all the time, so silence means it is gone, even when the browser has not noticed yet
   setInterval(() => { if (isOn() && performance.now() - (stick?.at ?? openedAt) > SILENCE_MS) lost('הטלפון התנתק'); }, 500);
 
-  onOpen('phone', () => { if (!isOn()) invite(); });
+  onOpen('phone', () => { if (isOn()) focusOn(); else invite(); });
   again.addEventListener('click', invite);
   off.addEventListener('click', () => lost('הטלפון נותק'));
 

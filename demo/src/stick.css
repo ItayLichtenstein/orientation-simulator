@@ -58,5 +58,6 @@ header { align-self: stretch; }
 /* Not for the flight itself, so it is dark and lies flat */
 #pad #center { grid-column: 1; grid-row: 2; display: flex; align-items: center; justify-content: center; gap: 7px; color: #ff9a62; font-size: 16px; font-weight: 700; background-color: #1b1d1f; background-image: var(--grain); background-blend-mode: soft-light; box-shadow: inset 0 0 0 1.5px #8c4a28, inset 0 3px 7px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.14); }
 #center svg { flex: none; width: 19px; fill: none; stroke: currentColor; stroke-width: 2; }
+#center span { line-height: 1.15; text-wrap: balance; } /* beside the other button, in training, it takes two lines */
 #pad #center.down { transform: none; }
 @media (max-width: 350px) { #center svg { display: none; } }

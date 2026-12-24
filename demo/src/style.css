@@ -133,11 +133,6 @@ body.game #pointTo, body.pro #footprint, body.daily #bar .modes { display: none;
 #areaLoading .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 #status:has(~ #areaLoading:not([hidden])) { z-index: 15; }
 
-/* The first exercise explains itself, one step at a time */
-#coach { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); z-index: 12; width: min(400px, calc(100% - 24px)); padding: 14px 18px; border: 1px solid var(--accent); border-radius: 14px; background: rgba(17,18,20,.94); text-align: center; }
-#coach p { font-size: 17px; font-weight: 500; }
-#coach small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
-
 #result { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 20; width: min(420px, calc(100% - 24px)); max-height: calc(100% - 48px); overflow-y: auto; padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; background: rgba(27,29,33,.97); box-shadow: 0 8px 32px rgba(0,0,0,.5); }
 #result h2 { display: flex; align-items: center; gap: 8px; font-size: 20px; }
 #result h2.good { color: var(--good); } #result h2.bad { color: var(--bad); }
@@ -451,12 +446,11 @@ dialog > header { flex: none; padding: var(--pt) var(--px) 0; }
 #result { --pt: 18px; --px: 20px; --pb: 18px; padding: 0; border-color: #3c4a3f; border-radius: var(--radius-card); background: var(--brackets), rgba(18,22,20,.97); }
 #result > .buttons { flex: none; }
 #result:has(> .buttons:not(:empty)) > .scroll { --fb: 10px; padding-bottom: 10px; }
-#coach { border-radius: var(--radius); background: rgba(10,13,12,.94); }
 #status { border-radius: var(--radius); }
 .demo, .qr, .scores li, #share .message { border-radius: var(--radius); }
 
 /* The camera pane keeps its earlier rounded controls: the redesign leaves the HUD as it was */
-#camPane :is(button, #status, #coach) { border-radius: 10px; }
+#camPane :is(button, #status) { border-radius: 10px; }
 /* With the "needs a computer" page up, the game screen behind it is not laid out: its top bar was wider than a phone and
    widened the page, which cut the card on the left */
 body:has(> #blocked:not([hidden])) > :is(#bar, #app) { display: none; }

@@ -87,7 +87,7 @@
         </div>
       </div>
       <div class="extras">
-        <button class="quiet" data-dialog="help"><svg class="icon"><use href="#i-help"/></svg>איך משחקים</button>
+        <button class="quiet" data-dialog="brief"><svg class="icon"><use href="#i-help"/></svg>איך משחקים</button>
         <button class="quiet" data-dialog="phone"><svg class="icon"><use href="#i-phone"/></svg><span class="phoneOffText">חיבור טלפון כסטיק</span><span class="phoneOnText">הטלפון מחובר</span></button>
       </div>
       <!-- The area window: the outline map alone. In training the same map moves to #areaPick -->
@@ -151,7 +151,7 @@
       <button class="quiet" data-dialog="phone"><svg class="icon"><use href="#i-phone"/></svg><span class="phoneOffText">חיבור טלפון כסטיק</span><span class="phoneOnText">הטלפון מחובר</span></button>
       <button class="quiet training" data-dialog="settings"><svg class="icon"><use href="#i-gear"/></svg><span>הגדרות</span></button>
       <button class="quiet" id="pauseBtn" title="השהיה (Esc או P)"><svg class="icon"><use href="#i-pause"/></svg><span>השהיה</span></button>
-      <button class="quiet" data-dialog="help"><svg class="icon"><use href="#i-help"/></svg><span>עזרה</span></button>
+      <button class="quiet" data-dialog="brief"><svg class="icon"><use href="#i-help"/></svg><span>עזרה</span></button>
       <button class="quiet" data-dialog="report"><svg class="icon"><use href="#i-flag"/></svg><span>דיווח</span></button>
     </div>
   </header>
@@ -173,7 +173,9 @@
         <span id="altNow" title="גובה הכטמ״ם מעל פני הים"></span>
         <span id="gpStatus"></span>
       </div>
-      <div id="coach" role="status" hidden><p></p><button class="link">דילוג על ההדרכה</button></div>
+      <!-- Short instructions in pictures (src/coach.js) -->
+      <div id="coach" role="group" aria-label="הדרכה קצרה" hidden><ul></ul><span class="trap" role="status"></span><button aria-label="הסתרת ההדרכה" title="הסתרת ההדרכה"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <div id="coachNet" role="status" hidden><p></p><svg aria-hidden="true" class="up" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg><svg aria-hidden="true" class="down" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg><svg aria-hidden="true" class="left" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg><svg aria-hidden="true" class="right" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></div>
       <div id="actions">
         <button id="pointTo" title="מזיז את המצלמה לאזור הכללי של המטרה (A)"><svg class="icon"><use href="#i-aim"/></svg>כיוון לאזור המטרה</button>
         <button id="declare" class="primary" title="הצלב על המטרה (רווח)">אני מזוהה</button>
@@ -293,6 +295,12 @@
   <dialog id="areaPick" aria-labelledby="areaPickTitle">
     <header><h2 id="areaPickTitle">לאן עוברים?</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
     <div class="slot"></div>
+  </dialog>
+
+  <dialog id="brief" aria-labelledby="briefTitle">
+    <header><h2 id="briefTitle">בקצרה</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
+    <ol></ol>
+    <div class="buttons"><button data-dialog="help">המדריך המלא</button><button class="primary" data-dialog="brief">הבנתי</button></div>
   </dialog>
 
   <dialog id="help" aria-labelledby="helpTitle">

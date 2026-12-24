@@ -68,7 +68,7 @@ const look = createLook($('look'), document.querySelectorAll('[data-sensor]'), $
 const qs = new URLSearchParams(location.search);
 const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onRetry: () => { if (inWorld()) world.reload(); else newScenario(); }, onPlay: (mode) => { world.startPhoto(); setGame(mode === 'training' ? null : mode); }, daily: { status: dailyStatus, over: showToday } });
 const setStatus = (msg) => { $('status').textContent = msg || ''; };
-const coach = createCoach($('coach'));
+const coach = createCoach($('coach'), $('coachNet'), $('brief'));
 const round = createRound($('result'), { label: $('roundNow'), game: () => state.game, next: () => nextExercise(), again: () => newScenario(), home: () => goHome() });
 // A hand on a start button: the sharp photo starts loading, a moment before the click
 for (const b of document.querySelectorAll('[data-play]')) for (const type of ['pointerenter', 'focus']) b.addEventListener(type, () => world.startPhoto(), { once: true });
@@ -432,7 +432,7 @@ function declare() {
   // ground hit is where the roof shows; with 3D tiles the hit is on the roof itself, right above the footprint.
   const hitLat = Cesium.Math.toDegrees(hc.latitude), hitLon = Cesium.Math.toDegrees(hc.longitude);
   const onBuilding = state.target.poly ? inBuilding(hitLat, hitLon, state.target.poly) : d < 15;
-  coach.stop();
+  coach.declared();
   $('actions').hidden = true;
   round.finish({ hit: onBuilding, distance: d, time: secs });
   const g = state.game;
@@ -600,6 +600,7 @@ function readInputs(dt) {
   state.pitch += pitch * rate * dt;
   coach.did('moved', Math.hypot(yaw, pitch) * STEER_RATE * dt);
   coach.did('zoomed', zoom * 0.6 * dt);
+  coach.tick(state.startTime !== null && !state.stopped);
   if (zoom !== 0) cancelZoomAnim();
   state.fov = clampFov(state.fov * Math.exp(zoom * 0.6 * dt)); // continuous zoom speed (W/S, stick, triggers)
   // כל עוד החוזי מבוסס על תמונה דו־ממדית, לא נותנים להסתכל בזווית שטוחה מ-65° (אחרת הכל מתעוות)
@@ -1036,6 +1037,7 @@ function setGame(mode) {
   const level = start.level;
   const game = mode && { mode, level, region: start.region, finished() {} };
   let done = [];
+  coach.game();
   if (mode === 'daily') {
     const day = today(), area = dailyArea(day), saved = progress(day, level);
     done = saved.results;

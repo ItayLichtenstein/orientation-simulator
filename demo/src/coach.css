@@ -1,0 +1,44 @@
+/* The pictures of the short instructions (coach.js): the strip, the net and the card "בקצרה" */
+:is(#coach, #brief) li svg:not(.icon) { display: block; height: 56px; width: auto; max-width: 100%; margin-inline: auto; fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:is(#coach, #brief) .cap { fill: #2b342e; stroke: #c9d3cc; stroke-width: 1.5; }
+:is(#coach, #brief) text { fill: var(--text); stroke: none; font: 600 15px 'Heebo Variable', system-ui, sans-serif; text-anchor: middle; direction: rtl; }
+:is(#coach, #brief) .press { fill: var(--accent); stroke: none; }
+:is(#coach, #brief) .roof { fill: #8b958e; stroke: none; }
+:is(#coach, #brief) .wall { fill: #525c55; stroke: none; }
+:is(#coach, #brief) .red { stroke: #ff4a4a; }
+:is(#coach, #brief) .under { stroke: #10150f; stroke-width: 5; }
+:is(#coach, #brief) .pool { fill: #4f9fd8; stroke: none; }
+:is(#coach, #brief) .frame { fill: #1b211d; stroke: var(--outline); stroke-width: 1.5; }
+
+#coach { position: absolute; top: 52px; inset-inline: 0; margin-inline: auto; width: fit-content; z-index: 12; display: flex; max-width: calc(100% - 24px); border: 1px solid var(--accent); border-radius: 10px; background: rgba(10,13,12,.9); pointer-events: none; }
+#coach.behind { visibility: hidden; }
+#coach ul { display: flex; min-width: 0; margin: 0; padding: 12px 4px 10px; list-style: none; }
+#coach li { position: relative; flex: 0 1 124px; width: 124px; min-width: 0; padding: 0 6px; text-align: center; transition: opacity .3s .6s; }
+#coach li + li { border-inline-start: 1px solid var(--line); }
+#coach b { display: block; margin-top: 6px; font-size: 17px; font-weight: 600; line-height: 1.3; }
+#coach .done { display: none; position: absolute; top: 8px; left: 50%; width: 40px; height: 40px; margin-left: -20px; padding: 6px; border-radius: 50%; background: var(--good); stroke: #10150f; stroke-width: 3; }
+#coach li.ok { opacity: 0; }
+#coach li.ok .done { display: block; }
+#coach li.ok svg:not(.icon) { opacity: .25; }
+#coach button { flex: none; align-self: flex-start; min-height: 32px; width: 32px; margin: 2px; padding: 0; border: 0; pointer-events: auto; }
+
+#coachNet { position: absolute; inset: 0; z-index: 11; pointer-events: none; }
+#coachNet p { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 8px 18px; border: 1px solid var(--accent); border-radius: 10px; background: rgba(10,13,12,.9); font-size: 18px; font-weight: 600; text-align: center; white-space: nowrap; }
+#coachNet svg { position: absolute; width: 56px; height: 56px; padding: 12px; border: 2px solid var(--accent); border-radius: 12px; background: rgba(10,13,12,.85); fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; animation: coachNet 1.1s ease-in-out infinite alternate; }
+#coachNet .up { top: 110px; left: calc(50% - 28px); }
+#coachNet .down { bottom: 128px; left: calc(50% - 28px); transform: rotate(180deg); }
+#coachNet .left { left: 84px; top: calc(50% - 28px); transform: rotate(-90deg); }
+#coachNet .right { right: 84px; top: calc(50% - 28px); transform: rotate(90deg); }
+body.phoneOn #coachNet svg { border-radius: 50%; }
+@keyframes coachNet { from { box-shadow: 0 0 0 0 rgb(232 185 49 / .55); } to { box-shadow: 0 0 0 12px rgb(232 185 49 / 0); } }
+@media (prefers-reduced-motion: reduce) { #coachNet svg { animation: none; } }
+
+#brief { width: min(860px, calc(100vw - 24px)); }
+#brief ol { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+#brief li { position: relative; padding: 34px 8px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); text-align: center; counter-increment: step; }
+#brief li::before { content: counter(step); position: absolute; top: 8px; inset-inline-start: 12px; color: var(--accent); font-weight: 600; }
+#brief b { display: block; margin-top: 12px; font-size: 18px; font-weight: 600; }
+#brief small { display: block; color: var(--muted); font-size: 14px; line-height: 1.35; }
+#brief .buttons { display: grid; grid-template-columns: repeat(2, 180px); justify-content: center; gap: 10px; margin-top: 18px; }
+@media (max-width: 700px) { #brief ol { grid-template-columns: repeat(2, 1fr); } }
+#brief li svg:not(.icon) { height: 72px; }

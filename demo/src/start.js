@@ -1,5 +1,6 @@
 // The start page. The chosen area loads behind it from the first moment, so choosing costs no waiting. If the player is
-// faster than the loading, the same page becomes a loading page and opens by itself. It also covers a later area change.
+// faster than the loading, the same page becomes a loading page and opens by itself. A later wait in training (another area,
+// a far target) stays in the game view: only the camera pane is covered (#areaLoading), the map and the top bar stay.
 
 import { track } from './track.js';
 const STORE = 'simulator-start';
@@ -42,9 +43,10 @@ function askPhone(go) {
   }, { once: true });
   offer.showModal();
 }
-export function createStart(root, { areas, preset, startMode, look, play, onPlay, daily }) {
+export function createStart(root, { areas, preset, startMode, look, play, onPlay, onRetry, daily }) {
   const $ = (selector) => root.querySelector(selector);
-  let view = play ? 'game' : 'choose'; // choose -> loading -> game
+  let view = play ? 'game' : 'choose'; // choose -> loading -> game, and in training game -> switching -> game
+  const cover = document.getElementById('areaLoading');
   let shown = 0; // the bar never goes back while one area loads
   let since = performance.now();
   let force = false;
@@ -75,7 +77,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
   const within = $('.within');
   const picker = $('.where'), pickerHome = picker.parentElement;
   const go = $('.go');
-  const slow = $('.slow');
+  const slow = $('.slow'), coverSlow = cover.querySelector('.slow');
 
   // On a computer the card is as tall as what it shows, centred, and never scrolls. Every state (each game, both
   // levels, loading) is laid out to the same height by its contents (style.css), so nothing moves on a click; more
@@ -117,13 +119,15 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
   }
   function paint() {
     root.dataset.view = view;
-    root.hidden = view === 'game';
+    root.hidden = view === 'game' || view === 'switching';
+    cover.hidden = view !== 'switching';
+    cover.querySelector('.name').textContent = areas[area].name;
     for (const b of picker.querySelectorAll('[data-region]')) mark(b, b.dataset.region === region.id);
     for (const z of picker.querySelectorAll('[data-zone]')) z.classList.toggle('active', z.dataset.zone === region.id);
     within.hidden = !region.within;
     $('#setup .note').hidden = !region.within; // the city and period choice is only in Gaza
     for (const b of root.querySelectorAll('[data-start]')) mark(b, b.dataset.start === startMode.value);
-    slow.hidden = true;
+    slow.hidden = coverSlow.hidden = true;
     for (const b of root.querySelectorAll('[data-level]')) mark(b, b.dataset.level === level);
     $('.levelNote').textContent = level === 'pro' ? 'מתחילים בחלון טייס, בלי עקבה, ומוצאים את האזור לבד' : 'המצלמה מתחילה באזור המטרה ויש עקבה';
     $('.chosen').textContent = region.within && time.value === 'before' ? `${region.name} לפני המלחמה` : region.name;
@@ -157,6 +161,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     if (area === i) { draw(); return false; }
     picker.closest('#areaPick')?.close(); // in training one choice is enough; on the start page the window stays
     area = i;
+    if (view === 'game') view = 'switching'; // at once: the old picture is gone
     restart();
     draw();
     save();
@@ -232,7 +237,9 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     });
   }
   $('.done').addEventListener('click', () => $('#setup').close());
-  $('.force').addEventListener('click', () => { force = true; });
+  for (const b of [$('.force'), cover.querySelector('.force')]) b.addEventListener('click', () => { force = true; });
+  // Not a page reload: that would end the training and open the start page
+  cover.querySelector('.retry').addEventListener('click', () => { restart(); draw(); onRetry(); });
   $('.retry').addEventListener('click', () => location.reload());
   draw();
   relayout();
@@ -240,6 +247,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
   return {
     get choosing() { return view === 'choose'; },
     get open() { return view !== 'game'; },
+    get switching() { return view === 'switching'; },
     get area() { return area; },
     get region() { return region.id; },
     get level() { return level; },
@@ -247,13 +255,15 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     // The outline map, for a change of area in the middle of training. It goes back when the player comes home
     lend(slot) { slot.append(picker); },
     // Called every frame until the clock starts. True = the picture is ready and the player is in
-    update({ loaded, progress, engine }, now) {
+    update({ loaded, progress, engine, inPlace }, now) {
       shown = Math.max(shown, loaded ? 1 : engine ? 0.1 + 0.88 * progress : 0.05);
       const percent = Math.round(shown * 100);
-      $('.fill').style.transform = `scaleX(${shown})`;
-      $('.percent').textContent = loaded ? '' : `${percent}%`;
+      for (const part of [root, cover]) {
+        part.querySelector('.fill').style.transform = `scaleX(${shown})`;
+        part.querySelector('.percent').textContent = loaded ? '' : `${percent}%`;
+        part.querySelector('.loading').setAttribute('aria-valuenow', percent);
+      }
       root.toggleAttribute('data-ready', loaded);
-      $('.loading').setAttribute('aria-valuenow', percent);
       $('#startStep').textContent = loaded ? 'המפה מוכנה' : 'טוען מפה…';
       if (view === 'choose') return false;
       if (loaded && !readyOnce) { readyOnce = true; track('ready', { seconds: Math.round(performance.now() / 100) / 10, area }); }
@@ -263,8 +273,8 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
         draw();
         return true;
       }
-      if (view === 'game' && now - since > LATER_LOADING_MS) { view = 'loading'; since = now; draw(); }
-      if (view === 'loading' && now - since > GIVE_UP_MS && slow.hidden) { slow.hidden = false; track('slow', { area }); }
+      if (view === 'game' && now - since > LATER_LOADING_MS) { view = inPlace ? 'switching' : 'loading'; since = now; draw(); }
+      if (view !== 'game' && now - since > GIVE_UP_MS && slow.hidden) { slow.hidden = coverSlow.hidden = false; track('slow', { area }); }
       return false;
     },
     // A new scenario begins: the waiting starts over

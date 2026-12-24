@@ -180,6 +180,20 @@
       </div>
       <div id="result" role="status" hidden></div>
       <div id="status" role="status"></div>
+      <!-- Another area (or a far target) loads in the middle of training: only the camera is covered (src/start.js) -->
+      <div id="areaLoading" hidden>
+        <div class="box">
+          <p class="name"></p>
+          <div class="loading" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="טוען מפה">
+            <div class="track"><div class="fill"></div></div>
+            <div class="step"><span>טוען מפה…</span><span class="percent"></span></div>
+          </div>
+          <div class="slow" hidden>
+            <p>הטעינה לוקחת יותר מהרגיל. אולי החיבור איטי.</p>
+            <div class="buttons"><button class="retry">ניסיון נוסף</button><button class="force">כניסה בלי לחכות</button></div>
+          </div>
+        </div>
+      </div>
     </section>
     <div id="divider" title="גרירה משנה את גודל החלונות, לחיצה כפולה מחזירה לחצי־חצי"></div>
     <section id="mapPane" aria-label="מפה עם המטרה">

@@ -124,6 +124,15 @@ body.game #pointTo, body.pro #footprint, body.daily #bar .modes { display: none;
 #status { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); z-index: 10; background: rgba(17,18,20,.88); padding: 6px 14px; border-radius: var(--radius); max-width: 90%; }
 #status:empty { display: none; }
 
+/* Another area loads in the middle of training: only the camera pane is covered, the map and the top bar stay */
+#areaLoading { position: absolute; inset: 0; z-index: 14; display: grid; place-items: center; padding: 16px; background: var(--bg); }
+#areaLoading .box { width: min(340px, 100%); text-align: center; }
+#areaLoading .name { margin-bottom: 14px; font-size: 20px; font-weight: 600; }
+#areaLoading .slow { margin-top: 16px; }
+#areaLoading .slow p { margin-bottom: 10px; color: var(--muted); }
+#areaLoading .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#status:has(~ #areaLoading:not([hidden])) { z-index: 15; }
+
 /* The first exercise explains itself, one step at a time */
 #coach { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); z-index: 12; width: min(400px, calc(100% - 24px)); padding: 14px 18px; border: 1px solid var(--accent); border-radius: 14px; background: rgba(17,18,20,.94); text-align: center; }
 #coach p { font-size: 17px; font-weight: 500; }
@@ -335,15 +344,15 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
 #setup .done { width: 100%; margin-top: 14px; }
 #start .tips { display: none; margin: 14px 0 0; padding: 0; list-style: none; line-height: 2; }
 #start .loading { margin-top: 10px; }
-#start .track { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; position: relative; }
-#start .fill { height: 100%; background: var(--accent); transform: scaleX(0.02); transform-origin: right; transition: transform 0.4s ease-out; }
+:is(#start, #areaLoading) .track { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; position: relative; }
+:is(#start, #areaLoading) .fill { height: 100%; background: var(--accent); transform: scaleX(0.02); transform-origin: right; transition: transform 0.4s ease-out; }
 /* A light that keeps moving even while the computer is busy, so it never looks stuck */
-#start .track::after { content: ""; position: absolute; inset: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent); animation: start-shine 1.6s linear infinite; }
+:is(#start, #areaLoading) .track::after { content: ""; position: absolute; inset: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent); animation: start-shine 1.6s linear infinite; }
 /* Ready: the bar leaves, its place stays so that the button does not jump */
 #start[data-ready] .track { visibility: hidden; }
 #start[data-ready] .step { justify-content: center; }
 @keyframes start-shine { from { transform: translateX(110%); } to { transform: translateX(-450%); } }
-#start .step { display: flex; justify-content: space-between; margin-top: 4px; color: var(--muted); font-size: 13px; }
+:is(#start, #areaLoading) .step { display: flex; justify-content: space-between; margin-top: 4px; color: var(--muted); font-size: 13px; }
 /* The challenge loads its own area only when it starts, and after today's try there is only the table */
 #start[data-tab="daily"][data-view="choose"] .loading, #start[data-over] .loading { display: none; }
 #start .slow { margin-top: 16px; }
@@ -361,7 +370,7 @@ form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid va
   #start .rows > .value .hint { flex-basis: 100%; }
   #start .tabs button { font-size: 15px; }
 }
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } #start .track::after { animation-duration: 6s; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } #start .track::after, #areaLoading .track::after { animation-duration: 6s; } }
 #page h3 { margin: 18px 0 4px; font-size: 17px; }
 #page section + section { margin-top: 24px; padding-top: 6px; border-top: 1px solid var(--line); }
 #page nav.top { margin-top: 8px; padding-top: 0; border-top: 0; }

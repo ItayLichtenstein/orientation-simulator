@@ -66,7 +66,7 @@ const state = {
 
 const look = createLook($('look'), document.querySelectorAll('[data-sensor]'), $('polarity'));
 const qs = new URLSearchParams(location.search);
-const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onPlay: (mode) => { world.startPhoto(); setGame(mode === 'training' ? null : mode); }, daily: { status: dailyStatus, over: showToday } });
+const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onRetry: () => { if (inWorld()) world.reload(); else newScenario(); }, onPlay: (mode) => { world.startPhoto(); setGame(mode === 'training' ? null : mode); }, daily: { status: dailyStatus, over: showToday } });
 const setStatus = (msg) => { $('status').textContent = msg || ''; };
 const coach = createCoach($('coach'));
 const round = createRound($('result'), { label: $('roundNow'), game: () => state.game, next: () => nextExercise(), again: () => newScenario(), home: () => goHome() });
@@ -131,7 +131,10 @@ async function groundHeight(lat, lon) {
   const ask = async () => {
     const tp = await getTerrain();
     try {
-      await Cesium.sampleTerrainMostDetailed(tp, c);
+      // The most detailed height is found level by level, some 17 requests one after another (1-3 s, and the world waits
+      // for it). One request at level 15 is less than a metre away from it, too little to see from the air
+      if (inWorld()) await Cesium.sampleTerrain(tp, 15, c).catch(() => {});
+      if (!Number.isFinite(c[0].height) || c[0].height === 0) await Cesium.sampleTerrainMostDetailed(tp, c);
     } catch {
       try { await Cesium.sampleTerrain(tp, 12, c); } catch { /* שטוח */ }
     }
@@ -458,7 +461,7 @@ function declare() {
 // behind a solid background (body.held), and the keys, the phone and the controller wait. Esc or "Continue" goes on
 // Any time in the game view: also while the next target loads (the clock waits then) and on the result card, so the
 // button never seems dead. Not on the start page or the game's summary, and not over another window
-function pause() { if (state.platform && !start.open && !round.summary && !isCovered()) $('pause').showModal(); }
+function pause() { if (state.platform && (!start.open || start.switching) && !round.summary && !isCovered()) $('pause').showModal(); }
 $('resume').addEventListener('click', () => $('pause').close());
 $('pauseBtn').addEventListener('click', pause);
 // A hidden tab pauses too, so the clock does not run while the player is elsewhere
@@ -529,6 +532,7 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'Space' && !start.open && !isCovered() && !typing(e.target)) e.preventDefault();
 }, true);
 window.addEventListener('keydown', (e) => {
+  if (start.switching && !isCovered() && !e.repeat && !e.defaultPrevented && (e.code === 'KeyP' || (e.code === 'Escape' && !$('settings').open)) && !typing(e.target)) { e.preventDefault(); pause(); return; }
   if (start.open || isCovered()) return; // the start page and the windows have their own buttons
   // Esc pauses; Esc again, or "Continue", goes on. preventDefault: the same press would also close the new window at once
   if (e.code === 'Escape') { if (!e.defaultPrevented && !$('settings').open && !state.picking && !e.repeat) { e.preventDefault(); pause(); } return; }
@@ -728,7 +732,7 @@ function step() {
   if (state.startTime === null && !state.preparing) {
     const progress = inWorld() ? world.progress() : 0;
     const loaded = inWorld() ? progress > 0.97 : scene.globe.show ? scene.globe.tilesLoaded : !!state.tileset?.tilesLoaded;
-    if (start.update({ loaded, progress, engine: !inWorld() || world.started() }, now)) { state.startTime = now - (state.game?.spent ?? 0) * 1000; if (state.game) state.game.spent = 0; coach.start(); }
+    if (start.update({ loaded, progress, engine: !inWorld() || world.started(), inPlace: !state.game }, now)) { state.startTime = now - (state.game?.spent ?? 0) * 1000; if (state.game) state.game.spent = 0; coach.start(); }
     $('timer').textContent = inWorld() ? `טוען… ${Math.round(progress * 100)}%` : 'טוען…';
   } else if (!state.stopped && state.startTime !== null) {
     const s = Math.floor((now - state.startTime) / 1000);

@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import serveWorld from './serve-world.js';
+import appRuns from './app-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = process.argv[2] && path.resolve(process.argv[2]);
@@ -18,12 +19,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
 
 // ---------- The site, the meeting place (functions/api/link.js) and the relay (relay/worker.js) in memory ----------
-const heavy = process.argv.slice(3).some((r) => ['game', 'daily'].includes(r)); // only these need the 3D engine
+const heavy = process.argv.slice(3).some((r) => ['game', 'daily', 'app'].includes(r)); // only these need the 3D engine
 const links = new Map(), rooms = new Map();
 const api = { name: 'phone-api', configureServer(server) { server.middlewares.use(async (req, res, next) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/stick') { req.url = '/stick.html'; next(); return; }
-  if (!heavy && url.pathname.startsWith('/world')) { res.statusCode = 404; res.end(); return; }
+  if (url.pathname.startsWith('/world') && (!heavy || req.method === 'POST')) { res.statusCode = 404; res.end(); return; }
   if (!url.pathname.startsWith('/api/')) { next(); return; }
   const send = (code, body) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(body)); };
   if (url.pathname !== '/api/link') { send(200, {}); return; }
@@ -78,7 +79,8 @@ async function page(url, before, width, height, scale = 2) {
   const run = async (expression) => { const r = await on('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(`${expression.slice(0, 90)}: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`); return r.result.value; };
   // Only the window on top, so the photo behind it is not in the picture
   const shot = async (name) => { if (!OUT) return; const clip = await run("(() => { const r = [...document.querySelectorAll('dialog:modal')].pop()?.getBoundingClientRect(); return r && { x: r.x, y: r.y, width: r.width, height: r.height, scale: 1 }; })()"); fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from((await on('Page.captureScreenshot', { format: 'png', ...(clip && { clip }) })).data, 'base64')); };
-  return { run, on, size, shot, close: () => cdp('Target.closeTarget', { targetId }) };
+  const picture = async (name, clip) => { if (!OUT) return; const { data } = (await on('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: await run(clip) } : {}) })); fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(data, 'base64')); }; // the whole page, or a part of it
+  return { run, on, size, shot, picture, close: () => cdp('Target.closeTarget', { targetId }) };
 }
 const until = async (p, expression, ms = 8000) => { for (let t = 0; t < ms; t += 50) { if (await p.run(expression).catch(() => false)) return true; await sleep(50); } throw new Error(`never: ${expression}`); };
 let bad = 0;
@@ -222,6 +224,7 @@ const RUNS = {
   game: () => real('game'),
   daily: () => real('daily'),
 };
+Object.assign(RUNS, appRuns({ page, until, say, click, connect, lean, tap, same, sleep, ADDRESS, COMPUTER })); // start, app: all the features together
 // From the start page: the phone is offered, connected, practised with, and only then the game starts by itself
 async function real(kind) {
   const c = await page(`${ADDRESS}/?nophoto`, COMPUTER, 1440, 900, 1);

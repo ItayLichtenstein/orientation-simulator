@@ -1,0 +1,172 @@
+// All the features together, for practice-check.mjs: `start` without the 3D engine, `app` with it (a heavy job).
+// Every step says what it saw, and a step that fails does not stop the others
+export default function appRuns({ page, until, say, click, connect, lean, tap, same, sleep, ADDRESS, COMPUTER }) {
+  const step = async (name, f) => { try { await f(); } catch (e) { say(false, name, e.message.slice(0, 300)); } };
+  const key = async (c, code, { hold = 60, repeat = 0 } = {}) => {
+    const name = { Space: ' ', ArrowLeft: 'ArrowLeft', KeyW: 'w', KeyP: 'p' }[code] ?? code;
+    const k = { key: name, code, windowsVirtualKeyCode: { Space: 32, Escape: 27, Enter: 13, ArrowLeft: 37, KeyW: 87, KeyP: 80 }[code], ...(name.length === 1 ? { text: name } : code === 'Enter' ? { text: '\r' } : {}) };
+    const down = (more) => c.on('Input.dispatchKeyEvent', { type: k.text ? 'keyDown' : 'rawKeyDown', ...k, ...more });
+    await down();
+    for (let i = 0; i < repeat; i++) { await sleep(40); await down({ autoRepeat: true }); }
+    await sleep(hold);
+    await c.on('Input.dispatchKeyEvent', { type: 'keyUp', ...k, text: undefined });
+    await sleep(150);
+  };
+  const mouse = async (c, selector) => {
+    const [x, y] = await c.run(`(() => { const r = [...document.querySelectorAll('${selector}')].find((e) => e.offsetParent).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    for (const type of ['mousePressed', 'mouseReleased']) await c.on('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+    await sleep(200);
+  };
+  const windows = (c) => c.run("[...document.querySelectorAll('dialog[open]')].map((d) => d.id).join()");
+  const clock = (c) => c.run("document.getElementById('timer').textContent");
+  const stopped = (c) => c.run('window.__sim.state.stopped');
+  const place = (c) => c.run('JSON.stringify([window.__sim.state.platform.x, window.__sim.state.platform.y])');
+  const visible = (c, selector) => c.run(`!!document.querySelector('${selector}')?.checkVisibility()`);
+  const home = async (w, h, scale = 1) => {
+    const c = await page(`${ADDRESS}/?nophoto`, COMPUTER, w, h, scale);
+    await until(c, "document.readyState === 'complete' && !!document.querySelector('#phone > .scroll') && !!window.__sim", 60000); await sleep(400);
+    return c;
+  };
+  const running = (c, ms = 120000) => until(c, "/^\\d\\d:\\d\\d$/.test(document.getElementById('timer').textContent) && document.getElementById('start').hidden && window.__sim.state.startTime !== null", ms);
+  const startNow = async (c, kind) => {
+    await until(c, "!document.querySelector('[data-play]').disabled", 120000);
+    await click(c, kind === 'training' ? '#tab-practice' : '#tab-compete'); if (kind !== 'training') await click(c, `[data-kind=${kind}]`);
+    await sleep(200); await click(c, '#startPanel [data-play]'); await sleep(300);
+  };
+
+  async function start() {
+    const c = await home(1440, 900);
+    for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) await step(`start page ${w}`, async () => {
+      await c.size(w, h, 2); await click(c, '#tab-compete'); await sleep(300);
+      const size = await c.run("[...document.querySelectorAll('.kinds [data-kind]')].map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height].join('x'); }).join(' ')");
+      say(new Set(size.split(' ')).size === 1, `${w}: game and daily are the same size`, size);
+      for (const level of ['regular', 'pro']) { await click(c, `[data-level=${level}]`); say(await c.run("(() => { const n = document.querySelector('.levelNote'); return n.scrollWidth <= n.clientWidth; })()"), `${w}: the line under "${level}" fits`); }
+      await click(c, '[data-level=regular]');
+      say(!await visible(c, '#start .droneNote'), `${w}: no word about the drone in the game`);
+      await click(c, '#tab-practice'); await sleep(200);
+      say(await c.run("document.getElementById('start').scrollWidth <= innerWidth && !document.querySelector('#startPanel input[type=checkbox]')"), `${w}: training has no checkbox and nothing is cut`);
+      say(await c.run("(() => { const n = document.querySelector('#start .moreLink'); return n.scrollWidth <= n.clientWidth; })()"), `${w}: the link of more settings fits`);
+      if (w !== 1024) await c.picture(w === 390 ? 'start-390' : 'start-v2');
+      await click(c, '#start .moreLink'); await sleep(200);
+      const pair = await same(c, '#moreSettings [data-drone]'); say(!!pair, `${w}: plane and drone are the same size`, pair);
+      say(await c.run("document.querySelector('#moreSettings [data-drone=\"0\"]').getAttribute('aria-pressed') === 'true' && (() => { const r = document.getElementById('moreSettings').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()"), `${w}: plane is chosen, and the window fits`);
+      if (w !== 1024) await c.picture(w === 390 ? 'settings-390' : 'settings-v2');
+      await click(c, '#moreSettings [data-drone="1"]');
+      say(await c.run("document.getElementById('droneOn').checked && JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => /droneOn/.test(localStorage[k])))).droneOn"), `${w}: the drone is chosen and remembered`);
+      await key(c, 'Escape'); say(await windows(c) === '' && await visible(c, '#start .droneNote'), `${w}: Esc closes it, and the page says drone mode`);
+      if (w === 390) await c.picture('start-390-drone');
+      await click(c, '#moreSettings [data-drone="0"]');
+    });
+    await c.close();
+  }
+
+  async function app() {
+    await step('slow network', async () => {
+      const c = await page('about:blank', COMPUTER, 1440, 900, 1);
+      await c.on('Network.enable'); await c.on('Network.setCacheDisabled', { cacheDisabled: true });
+      await c.on('Network.emulateNetworkConditions', { offline: false, latency: 400, downloadThroughput: 200000, uploadThroughput: 90000 });
+      await c.on('Page.navigate', { url: `${ADDRESS}/?nophoto` });
+      const seen = []; const t0 = Date.now();
+      while (Date.now() - t0 < 75000) {
+        const s = await c.run("[...document.querySelectorAll('#startStep, #start .percent, #start .slow:not([hidden]) p')].map((e) => e.textContent.trim()).join(' ') + (document.querySelector('[data-play]')?.disabled ? ' [button off]' : ' [button on]')").catch(() => 'nothing yet');
+        const short = s.replace(/\d+%/, '%'); if (seen.at(-1)?.short !== short) seen.push({ short, s, at: Math.round((Date.now() - t0) / 1000) });
+        await sleep(1000);
+      }
+      say(true, 'slow network (1.6 Mbit, 400 ms)', seen.map((x) => `\n     ${x.at}s ${x.s}`).join('')); await c.close();
+    });
+    const c = await home(1440, 900);
+    await c.run("localStorage.clear(), sessionStorage.clear()"); await c.on('Page.reload'); await sleep(2000);
+    await until(c, "document.readyState === 'complete' && !!window.__sim", 60000);
+    await step('training', async () => {
+      await startNow(c, 'training');
+      say(await windows(c) === 'phoneOffer', 'the phone is offered first', await windows(c));
+      await key(c, 'Escape'); await sleep(300); say(await windows(c) === '' && await visible(c, '#start'), 'Esc on the offer: back to the start page');
+      await startNow(c, 'training'); await running(c); await sleep(2500);
+      const p0 = await place(c); await sleep(1000);
+      say(await clock(c) === '00:00' && await visible(c, '#coach') && p0 !== await place(c), 'the clock waits for the first instructions, and the aircraft flies', await clock(c));
+      await until(c, "!document.getElementById('coachNet').hidden", 12000); say(true, 'the arrows came');
+      await key(c, 'Escape'); say(await windows(c) === 'pause', 'pause over the arrows'); await key(c, 'Escape'); say(await windows(c) === '', 'Esc closes the pause');
+      for (const id of ['brief', 'phone', 'report']) {
+        await c.run(`[...document.querySelectorAll('#bar [data-dialog=${id}]')][0].click()`); await sleep(200); const one = await windows(c);
+        await key(c, 'KeyP'); await key(c, 'Space'); const two = await windows(c);
+        await key(c, 'Escape'); say(one === id && two === id && await windows(c) === '' && !await stopped(c), `${id} over the arrows: P and Space do nothing, Esc closes only it`, [one, two, await windows(c)].join(' | '));
+      }
+      await key(c, 'ArrowLeft', { hold: 1500 }); say(!await visible(c, '#coachNet'), 'the arrows go with the first movement');
+      say(await clock(c) === '00:00', 'moved but not zoomed: still waiting');
+      await key(c, 'KeyW', { hold: 1500 }); await sleep(2500); say(await clock(c) !== '00:00', 'after both the clock runs', await clock(c));
+    });
+    await step('Space', async () => {
+      for (const selector of ['#footprint', '#pauseBtn']) { await c.run(`document.querySelector('${selector}').focus()`); await key(c, 'Space'); say(!await stopped(c), `Space on ${selector} does not declare`, await windows(c)); if (await windows(c)) await key(c, 'Escape'); await c.run('document.activeElement.blur()'); }
+      await click(c, '#bar [data-dialog=settings]'); await sleep(200);
+      const was = await c.run("document.getElementById('northOn').checked"); await c.run("document.getElementById('northOn').focus()"); await key(c, 'Space');
+      say(!await stopped(c) && was !== await c.run("document.getElementById('northOn').checked"), 'Space on a checkbox only switches it'); await key(c, 'Space');
+      await c.run("(() => { const d = document.createElement('details'); d.id = 'tryIt'; d.innerHTML = '<summary>x</summary>y'; document.getElementById('settings').append(d); d.firstChild.focus(); })()"); await key(c, 'Space');
+      say(!await stopped(c) && await c.run("document.getElementById('tryIt').open"), 'Space on a summary only opens it'); await c.run("document.getElementById('tryIt').remove()");
+      const pair = await same(c, '#settings [data-drone]'); say(!!pair, 'plane and drone in the settings are the same size', pair);
+      await key(c, 'Escape'); say(await windows(c) === '', 'Esc closes the settings and does not pause');
+      await mouse(c, '#pauseBtn'); await key(c, 'Escape'); say(await windows(c) === '', 'pause with the mouse, Esc');
+      await mouse(c, '#footprint'); await mouse(c, '#footprint'); await key(c, 'Space', { repeat: 8 }); await sleep(400);
+      say(await stopped(c) && await visible(c, '#result'), 'after the mouse Space declares, and a long press does not press the card', await c.run('document.activeElement.tagName + document.activeElement.id'));
+      await key(c, 'Enter'); await running(c, 60000); await sleep(1000); const a = await clock(c); await sleep(1500); say(!await stopped(c) && a !== await clock(c), 'Enter: the next target, the clock runs at once');
+    });
+    await step('zoom link', async () => {
+      const zoom = () => c.run("+document.querySelector('#map .leaflet-control-scale-line').textContent.replace(/[^\\d.]/g, '')");
+      await mouse(c, '#zoomLink'); await sleep(600); const a = await zoom(); await key(c, 'KeyW', { hold: 1500 }); await sleep(600); const b = await zoom();
+      say(a !== b && await c.run("document.getElementById('zoomLink').getAttribute('aria-pressed') === 'true'"), 'the map follows the camera', `${a} ${b}`);
+      await key(c, 'Escape'); await key(c, 'Escape'); say(await c.run("document.getElementById('zoomLink').getAttribute('aria-pressed') === 'true'"), 'and stays so after a pause');
+    });
+    await step('1024', async () => {
+      await c.size(1024, 768, 1); await sleep(800);
+      const cross = "(() => { const r = ['#zoomLink', '#footprint', '#map .leaflet-control-zoom', '#zoomBar', '#declare', '#coach'].map((s) => [s, document.querySelector(s)]).filter(([, e]) => e?.checkVisibility()).map(([s, e]) => [s, e.getBoundingClientRect()]); const bad = []; r.forEach(([s, a], i) => r.slice(i + 1).forEach(([t, b]) => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(s + ' ' + t); })); if (document.documentElement.scrollWidth > innerWidth) bad.push('wide'); return bad.join(); })()";
+      const at1024 = await c.run(cross); await c.size(1440, 900, 1); await sleep(500); const at1440 = await c.run(cross);
+      say(!at1024 && !at1440, 'nothing covers another at 1024 and 1440', at1024 + at1440);
+    });
+    let p;
+    await step('phone and drone', async () => {
+      await click(c, '#bar [data-dialog=phone]'); p = await connect(c);
+      say(await p.run("document.getElementById('center').textContent.trim()") === 'איפוס מצב סטיק', 'the name of the button on the phone');
+      await click(c, '.practiceGo'); await sleep(500); const t = await clock(c); await key(c, 'KeyP'); await key(c, 'Space'); await sleep(1500);
+      say(/practice/.test(await windows(c)) && t === await clock(c) && !await stopped(c), 'practice over the game: the clock waits, P and Space do nothing', await windows(c));
+      await key(c, 'Escape'); await sleep(300); say(await windows(c) === '', 'Esc closes the practice and does not pause', await windows(c));
+      await tap(p, 'center'); await click(c, '#bar [data-dialog=settings]'); await click(c, '#settings [data-drone="1"]'); await sleep(200); await key(c, 'Escape');
+      const look = async () => JSON.parse(await c.run('JSON.stringify([window.__sim.state.heading, window.__sim.state.pitch, window.__sim.state.fov])'));
+      const p0 = await place(c), a = await look(); await lean(p, 25, 20); await sleep(900); await lean(p, 0, 0); await sleep(200); const b = await look();
+      say(b[0] > a[0] && b[1] < a[1], 'drone: the phone turns right and looks down', JSON.stringify([a, b]));
+      const f = await look(); await p.run("press('in', 'pointerdown')"); await sleep(700); await p.run("press('in', 'pointerup')"); await sleep(200); say((await look())[2] < f[2], 'drone: + on the phone zooms');
+      say(p0 === await place(c), 'drone: it stayed in its place');
+      await c.picture('drone-map', "(() => { const s = window.__sim.state.platformLL; const r = document.getElementById('mapPane').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, scale: 2 }; })()");
+      await tap(p, 'fire'); await sleep(500); say(await stopped(c), 'drone: the phone declares');
+      await tap(p, 'fire'); await running(c, 60000); say(!await stopped(c), 'drone: the phone goes to the next target');
+      await click(c, '#homeBtn'); await sleep(800);
+    });
+    await step('daily', async () => {
+      if (p) { await p.run("dispatchEvent(new Event('pagehide'))"); await p.close(); await sleep(500); }
+      await c.run("localStorage.removeItem('simulator-learned')"); await c.on('Page.reload'); await sleep(2000); await until(c, "document.readyState === 'complete' && !!window.__sim", 60000);
+      say(await c.run("document.getElementById('droneOn').checked"), 'the drone is remembered');
+      await startNow(c, 'daily'); if (await windows(c) === 'phoneOffer') { await click(c, '#phoneOffer button[value=skip]'); }
+      await running(c); await sleep(3500);
+      say(await clock(c) !== '00:00' && await visible(c, '#coach'), 'daily: the clock does not wait for the instructions', await clock(c));
+      const a = await place(c); await sleep(1000); say(a !== await place(c) && !await c.run("document.getElementById('droneOn').checked || document.body.classList.contains('drone')"), 'daily: a plane, also when the training has a drone');
+    });
+    await step('Back', async () => {
+      const before = await clock(c); await c.run('history.back()').catch(() => {}); await sleep(1500); const away = await c.run('location.href');
+      await c.run('history.forward()').catch(() => {}); await sleep(4000); await until(c, "document.readyState === 'complete' && !!window.__sim", 60000);
+      say(true, 'Back during the daily challenge', JSON.stringify({ before, away, start: await visible(c, '#start'), windows: await windows(c), clock: await clock(c), line: await c.run("document.querySelector('.today').textContent") }));
+      if (await windows(c)) await key(c, 'Escape');
+      if (await visible(c, '#start')) { await startNow(c, 'daily'); if (await windows(c) === 'phoneOffer') await click(c, '#phoneOffer button[value=skip]'); await running(c); await sleep(1200); say(true, 'the challenge goes on', await clock(c)); }
+    });
+    await step('midnight', async () => {
+      const day = () => c.run("JSON.parse(localStorage.getItem('simulator-daily')).day"), first = await day();
+      await c.run("(() => { const D = Date; window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + 864e5); } static now() { return D.now() + 864e5; } }; })()");
+      for (let i = 0; i < 5; i++) { await running(c, 90000); await sleep(400); await c.run('window.__sim.declare()'); await sleep(800); if (!await stopped(c)) throw new Error('not declared'); if (i < 4) { await key(c, 'Enter'); await sleep(500); } }
+      const saved = JSON.parse(await c.run("localStorage.getItem('simulator-daily')"));
+      say(saved.day === first && saved.regular.results.length === 5, 'midnight in the middle: all five count for the day it began', `${first} ${saved.day} ${saved.regular.results.length}`);
+      await key(c, 'Enter'); await sleep(1500); say(true, 'the last card', await c.run("document.getElementById('result').innerText.replace(/\\s+/g, ' ').slice(0, 260)"));
+      await c.run("document.getElementById('homeBtn').click()"); await sleep(1500);
+      say(await c.run("document.querySelector('.today').textContent.startsWith('עוד לא') && document.querySelector('#startPanel [data-play]').textContent === 'לאתגר של היום'"), 'the start page offers the new day', await c.run("document.querySelector('.today').textContent"));
+      say(await c.run("document.getElementById('droneOn').checked && document.body.classList.contains('drone')"), 'home: the drone of the training is back');
+    });
+    await c.close();
+  }
+  return { start, app };
+}

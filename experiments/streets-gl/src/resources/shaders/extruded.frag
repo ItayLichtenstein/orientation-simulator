@@ -33,7 +33,8 @@ in vec3 vColor;
 in vec2 vUv;
 in vec3 vNormal;
 in vec3 vPosition;
-flat in int vTextureId;
+flat in int vTextureIdAndSeed;
+#define vTextureId (vTextureIdAndSeed & 255)
 flat in float vIsRoof;
 in vec2 vPhotoUV0;
 in vec2 vPhotoUV1;
@@ -458,7 +459,7 @@ vec3 getTelAvivWall(vec3 wall, vec3 weather, vec2 at, vec2 p, vec2 cell, float c
 // Walls of plaster or bare concrete. Everything is in meters, and as soft as one pixel or FACADE_SOFTNESS
 // dark = windows and the inside of balconies, for the thermal picture
 vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
-    float seed = float(vObjectId % 4096u);
+    float seed = float(vTextureIdAndSeed >> 8);
     vec3 wall = getPlaster(seed);
     glass = 0.;
     dark = 0.;
@@ -864,7 +865,7 @@ vec3 getFacadeNormal() {
     float rim = vWall.y > 0.5 ? getRim((vWall.y + 0.3125 - vUv.y) * vWall.w, metres.y, RIM_WALL) : 0.;
 
     if (bend.x + bend.y > 0.) {
-        bend *= 0.5 + 0.7 * smoothNoise(vec2(vUv.y * 2.5, float(vObjectId % 4096u))); // worn, not a straight line
+        bend *= 0.5 + 0.7 * smoothNoise(vec2(vUv.y * 2.5, float(vTextureIdAndSeed >> 8))); // worn, not a straight line
         normal += along * ALONG_SIGN * (bend.y - bend.x) * CORNER_BEND * min(1., CORNER_WIDTH / metres.x);
     }
     return normalize(normal + up * rim * RIM_BEND);
@@ -882,7 +883,7 @@ vec3 getRoofRim(vec3 color) {
 
     // Weaker on a dark roof, and not even along the side, so that it does not frame the roof
     float strength = mix(0.4, 1., smoothstep(0.08, 0.40, dot(color, vec3(0.3, 0.59, 0.11)))) * (0.65 + 0.5 * smoothNoise(vUv.yx * 0.5));
-    return mix(color, getPlaster(float(vObjectId % 4096u)) * RIM_LIGHT, rim * min(1., RIM_COLOR * strength));
+    return mix(color, getPlaster(float(vTextureIdAndSeed >> 8)) * RIM_LIGHT, rim * min(1., RIM_COLOR * strength));
 }
 
 // A line of this width at every step, as strong as the part of the pixel it fills
@@ -936,7 +937,7 @@ void drawGreenhouse(vec3 photo, vec3 around) {
     #if DRONE_MODE == 1
         // For the thermal picture: a random number per building, how far from the ridge, and the usual brightness
         outRoughnessMetalnessF0.y = encodeThermalClass(THERMAL_GREENHOUSE);
-        outGlow = vec3(hash(vec2(float(vObjectId % 4096u), 3.)), isWall ? 0.5 : curve, dot(around, vec3(0.3, 0.59, 0.11)));
+        outGlow = vec3(hash(vec2(float(vTextureIdAndSeed >> 8), 3.)), isWall ? 0.5 : curve, dot(around, vec3(0.3, 0.59, 0.11)));
     #endif
 }
 #endif
@@ -1051,7 +1052,7 @@ void main() {
         }
 
         outRoughnessMetalnessF0.y = encodeThermalClass(thermalClass);
-        outGlow = vec3(hash(vec2(float(vObjectId % 4096u), 3.)), max(facadeDark, 0.), wallHeat); // for the thermal picture: a random number per building, how much of a window is here, and how warm this part of the wall is
+        outGlow = vec3(hash(vec2(float(vTextureIdAndSeed >> 8), 3.)), max(facadeDark, 0.), wallHeat); // for the thermal picture: a random number per building, how much of a window is here, and how warm this part of the wall is
 
         #if USE_PHOTO_ROOFS == 1
             if (isThermalPicture < 0.5) {

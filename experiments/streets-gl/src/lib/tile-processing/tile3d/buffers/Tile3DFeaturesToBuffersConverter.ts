@@ -23,6 +23,9 @@ import Tile3DInstance, {
 } from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
 
+// 0-4095, from the number of the house on the map: its walls get the same design in every load, also when the border of a square cuts it
+const getSeed = (id: number): number => Math.imul(id ^ (id >>> 15), 0x9E3779B1) >>> 20;
+
 // The seed makes the choice the same in every load, so that the far trees always stand in the same places
 const getRandom = <T>(arr: T[], n: number, seed: number): T[] => {
 	const rnd = new SeededRandom(seed);
@@ -146,7 +149,7 @@ export class Tile3DFeaturesToBuffersConverter {
 
 			totalVertexCount += vertexCount;
 
-			localIdBuffers.push(Utils.fillTypedArraySequence(new Uint32Array(vertexCount), new Uint32Array([i])));
+			localIdBuffers.push(Utils.fillTypedArraySequence(new Uint32Array(vertexCount), new Uint32Array([i + getSeed(feature.idBuffer[0]) * 65536])));
 		}
 
 		const localIdBuffer = Utils.mergeTypedArrays(Uint32Array, localIdBuffers);

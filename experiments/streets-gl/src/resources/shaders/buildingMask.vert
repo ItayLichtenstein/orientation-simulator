@@ -15,7 +15,7 @@ uniform MainBlock {
 };
 
 void main() {
-	if(localId != selectedId) {
+	if((localId & 0xffffu) != selectedId) {
 		gl_Position = vec4(2, 0, 0, 1);
 		return;
 	}

@@ -5,7 +5,7 @@ in vec2 uv;
 in vec3 normal;
 in vec3 color;
 in uint textureId;
-in uint localId;
+in uint localId; // number in the square + 65536 x the seed, a number of 0-4095 that a house keeps in every load
 in uint display;
 
 out vec3 vColor;
@@ -14,7 +14,7 @@ out vec3 vNormal;
 out vec3 vPosition;
 out vec4 vClipPos;
 out vec4 vClipPosPrev;
-flat out int vTextureId;
+flat out int vTextureIdAndSeed; // the texture + 256 x the seed of the house
 flat out float vIsRoof;
 out vec2 vPhotoUV0;
 out vec2 vPhotoUV1;
@@ -122,7 +122,7 @@ void main() {
     // carries the distances to the two nearest sides of the outline (addRoof)
     vWall = vLook = vShades = vec4(0);
     vPlan = uvec4(0u);
-    float seed = float(((tileId << 16u) + localId + 1u) % 4096u);
+    float seed = float(localId >> 16u);
     float buildingShade = mix(0.94, 1.12, quickHash(vec2(seed, 79.)));
 
     if (vIsRoof > 0.5) {
@@ -286,7 +286,7 @@ void main() {
             float own = quickHash(vec2(seed, 71.));
             float shade = quickHash(vec2(seed, 67.));
             float other = part == 2 && shade < 0.7 ? fract(float(row) * 0.618) : own * (storeys > 11.5 ? 0.81 : 1.);
-            tint = other < 0.31 ? vec3(1.10, 1.10, 1.09) : other < 0.59 ? vec3(1.00, 1.005, 1.01) : other < 0.81 ? vec3(0.99, 0.945, 0.865) : other < 0.90 ? vec3(0.78, 0.785, 0.78) : vec3(0.97, 0.85, 0.68);
+            tint = other < 0.31 ? vec3(1.10, 1.10, 1.09) : other < 0.59 ? vec3(1.00, 1.005, 1.01) : other < 0.81 ? vec3(0.98, 0.955, 0.905) : other < 0.90 ? vec3(0.78, 0.785, 0.78) : vec3(0.92, 0.85, 0.757);
             tint *= vec3(TLV_TINTS[3 * design], TLV_TINTS[3 * design + 1], TLV_TINTS[3 * design + 2]) * (0.94 + 0.12 * fract(shade * 7.));
             if (design == TLV_JAFFA) { // old Jaffa: four in nine of sandstone (as in getTelAvivWall), the others white, cream, grey or pink plaster
                 tint = (quickHash(vec2(seed, 73.)) < 0.45 ? vec3(0.95, 0.86, 0.73) : own < 0.35 ? vec3(1.08, 1.07, 1.03) : own < 0.65 ? vec3(1.04, 0.96, 0.84) : own < 0.82 ? vec3(0.93, 0.92, 0.89) : vec3(1.03, 0.93, 0.85)) * (0.90 + 0.16 * shade);
@@ -322,8 +322,8 @@ void main() {
             vShades.y = tint.b;
         }
     }
-    vTextureId = int(textureId);
-    vObjectId = (tileId << 16u) + localId + 1u;
+    vTextureIdAndSeed = int(textureId + (localId >> 16u << 8u));
+    vObjectId = (tileId << 16u) + (localId & 0xffffu) + 1u;
 
     vec3 transformedPosition = position;
     vec4 cameraSpacePosition = modelViewMatrix * vec4(transformedPosition, 1.);

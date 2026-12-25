@@ -31,6 +31,8 @@ export default class TAAPass extends Pass<{
 	private taaMaterial: AbstractMaterial;
 	private fullScreenTriangle: FullScreenTriangle;
 
+	private isHistoryEmpty: boolean = true;
+
 	public constructor(manager: PassManager) {
 		super('TAAPass', manager, {
 			Source: {type: RG.InternalResourceType.Input, resource: manager.getSharedResource('HDR')},
@@ -96,7 +98,9 @@ export default class TAAPass extends Pass<{
 		const accumTexture = <AbstractTexture2D>this.getPhysicalResource('History').colorAttachments[0].texture;
 
 		this.taaMaterial.getUniform('tNew').value = colorTexture;
-		this.taaMaterial.getUniform('tAccum').value = accumTexture;
+		// After a change of size the history is black, and the picture would grow bright again only slowly
+		this.taaMaterial.getUniform('tAccum').value = this.isHistoryEmpty ? colorTexture : accumTexture;
+		this.isHistoryEmpty = false;
 		this.taaMaterial.getUniform('tMotion').value = motionTexture;
 
 		this.renderer.beginRenderPass(this.getPhysicalResource('Output'));
@@ -108,6 +112,6 @@ export default class TAAPass extends Pass<{
 	}
 
 	public setSize(width: number, height: number): void {
-
+		this.isHistoryEmpty = true;
 	}
 }

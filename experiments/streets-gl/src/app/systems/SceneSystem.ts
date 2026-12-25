@@ -259,6 +259,11 @@ export default class SceneSystem extends System {
 			instancedObject.updateMatrix();
 			instancedObject.updateMatrixWorld();
 
+			// The same tiles as at the last call (the usual case): what is on the graphics card is still right
+			if (instancedObject.isShowing(buffers, origin)) {
+				continue;
+			}
+
 			const mergedBuffer = Utils.mergeTypedArrays(Float32Array, buffers);
 			instancedObject.setInstancesInterleavedBuffer(mergedBuffer);
 		}

@@ -10,12 +10,16 @@ export default class TileBuilding {
 	}
 
 	public addParent(tile: Tile): void {
-		if(this.holder && this.holder.isBuildingVisible(this.id)) {
-			this.holder.hideBuilding(this.id);
-		}
+		const previousHolder = this.holder;
 
-		this.holder = tile;
-		this.parents.push(this.holder);
+		this.parents.push(tile);
+		this.holder = this.getPotentialHolder();
+
+		if(previousHolder === this.holder) {
+			tile.hideBuilding(this.id);
+		} else if(previousHolder && previousHolder.isBuildingVisible(this.id)) {
+			previousHolder.hideBuilding(this.id);
+		}
 	}
 
 	public removeParent(tile: Tile): void {
@@ -40,7 +44,9 @@ export default class TileBuilding {
 		}
 	}
 
+	// A building on the border of two tiles is in both, and looks a little different in each. Always the same one shows it,
+	// whichever was loaded first: the one with the larger y, then x
 	private getPotentialHolder(): Tile {
-		return this.parents[this.parents.length - 1];
+		return this.parents.reduce((a, b) => b.y > a.y || (b.y === a.y && b.x > a.x) ? b : a);
 	}
 }

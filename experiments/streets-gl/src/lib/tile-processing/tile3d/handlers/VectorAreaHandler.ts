@@ -25,6 +25,14 @@ import {
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import * as Simplify from "simplify-js";
+import {FirstCityTextureId, WindowRule} from "~/lib/tile-processing/tile3d/builders/WallsBuilder";
+import {
+	City,
+	getBuildingRandom,
+	getCity,
+	getFloorCount,
+	getTelAvivPart
+} from "~/lib/tile-processing/tile3d/handlers/facades";
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
 
 const TileSize = 611.4962158203125;
@@ -34,6 +42,8 @@ export default class VectorAreaHandler implements Handler {
 	private readonly descriptor: VectorAreaDescriptor;
 	private readonly rings: VectorAreaRing[];
 	private mercatorScale: number = 1;
+	private tileX: number = 0;
+	private tileY: number = 0;
 	private terrainMinHeight: number = 0;
 	private terrainMaxHeight: number = 0;
 	private multipolygon: Tile3DMultipolygon = null;
@@ -72,6 +82,11 @@ export default class VectorAreaHandler implements Handler {
 
 	public setMercatorScale(scale: number): void {
 		this.mercatorScale = scale;
+	}
+
+	public setTile(x: number, y: number): void {
+		this.tileX = x;
+		this.tileY = y;
 	}
 
 	private getMultipolygon(): Tile3DMultipolygon {
@@ -429,6 +444,7 @@ export default class VectorAreaHandler implements Handler {
 
 		const noDefaultRoof = builder.getAreaToOMBBRatio() < 0.75 || multipolygon.getArea() < 10;
 		const roofParams = this.getRoofParams(noDefaultRoof);
+		const facadeParams = this.getFacadeParams();
 
 		const facadeMinHeight = this.descriptor.buildingFoundation ? this.terrainMaxHeight : this.terrainMinHeight;
 		const foundationHeight = this.terrainMaxHeight - this.terrainMinHeight;
@@ -443,30 +459,35 @@ export default class VectorAreaHandler implements Handler {
 			orientation: this.descriptor.buildingRoofOrientation,
 			angle: this.descriptor.buildingRoofAngle,
 			textureId: roofParams.textureId,
-			color: roofParams.color,
+			color: this.descriptor.buildingPhotoShift ? facadeParams.color : roofParams.color, // with a photo only its rim shows it
 			scaleX: roofParams.scaleX,
 			scaleY: roofParams.scaleY,
 			isStretched: roofParams.isStretched,
 			flip: false,
-			photoShift: this.descriptor.buildingPhotoShift
+			photoShift: this.descriptor.buildingPhotoShift,
+			roofLine: this.descriptor.buildingRoofLine
 		});
 
-		// One row of windows per 5 m: fewer rows than the real floors, calmer from a drone's distance
 		const facadeHeight = this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight - this.descriptor.buildingMinHeight;
-		const facadeLevels = Math.max(1, Math.round(facadeHeight / 5 / this.mercatorScale));
-		const facadeParams = this.getFacadeParams();
+		const realHeight = facadeHeight / this.mercatorScale;
+		const hasWindows = realHeight >= 2.3;
+		const city = getCity(this.mercatorScale);
+		const floorCount = getFloorCount(city, facadeHeight, this.mercatorScale);
+		const levels = floorCount + (skirt ? 0 : 0.3125); // the wall goes on above the last floor: a parapet
+		const floorHeight = (city === City.Unknown ? realHeight : facadeHeight) / levels;
 
 		builder.addWalls({
 			terrainHeight: facadeMinHeight,
-			levels: facadeLevels,
+			levels,
+			floorHeightCode: Math.max(0, Math.min(7, Math.round((floorHeight - 1.9) / 0.35))),
 			windowWidth: facadeParams.windowWidth,
+			windowRule: this.getWindowRule(city, realHeight),
 			minHeight: this.descriptor.buildingMinHeight,
 			height: facadeHeightOverride ?? (this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight),
 			skirt: skirt,
 			color: facadeParams.color,
 			textureIdWall: facadeParams.textureIdWall,
-			textureIdWindow: facadeParams.textureIdWindow,
-			windowSeed: this.osmReference.id
+			textureIdWindow: hasWindows ? FirstCityTextureId + 8 * this.getFacadeCode(city) : facadeParams.textureIdWall
 		});
 
 		if (this.descriptor.buildingFoundation && foundationHeight > 0.5) {
@@ -479,8 +500,7 @@ export default class VectorAreaHandler implements Handler {
 				skirt: null,
 				color: facadeParams.color,
 				textureIdWall: facadeParams.textureIdWall,
-				textureIdWindow: facadeParams.textureIdWall,
-				windowSeed: this.osmReference.id
+				textureIdWindow: facadeParams.textureIdWall
 			});
 		}
 
@@ -503,6 +523,35 @@ export default class VectorAreaHandler implements Handler {
 		}
 
 		return features;
+	}
+
+	// North of Gaza a part of the buildings has fewer windows in a row
+	private getWindowRule(city: City, realHeight: number): WindowRule {
+		const random = getBuildingRandom(this.osmReference.id);
+		const isSpread = this.mercatorScale >= 1.175 && random >= 0.35;
+
+		return {
+			spread: isSpread ? (random < 0.7 ? 1.35 : 1.7) : 1,
+			spreadFrom: realHeight < 12 ? 4 : 2,
+			byDirection: city !== City.Unknown && realHeight >= 2.3
+		};
+	}
+
+	// For the shader: the city, or 10 + the part of Tel Aviv
+	private getFacadeCode(city: City): number {
+		if (city !== City.TelAviv) {
+			return city;
+		}
+
+		return 10 + getTelAvivPart({
+			nodes: this.rings[0].nodes,
+			area: this.getMultipolygon().getArea(),
+			height: this.descriptor.buildingHeight,
+			mercatorScale: this.mercatorScale,
+			id: this.osmReference.id,
+			tileX: this.tileX,
+			tileY: this.tileY
+		});
 	}
 
 	private handleGenericSurface(
@@ -713,52 +762,25 @@ export default class VectorAreaHandler implements Handler {
 	private getFacadeParams(): {
 		windowWidth: number;
 		color: number;
-		textureIdWindow: number;
 		textureIdWall: number;
 	} {
 		const material = this.descriptor.buildingFacadeMaterial;
-		let color = this.descriptor.buildingFacadeColor;
-		const hasWindows = this.descriptor.buildingWindows;
+		const color = this.descriptor.buildingFacadeColor;
 
-		const materialToTextureId: Record<VectorAreaDescriptor['buildingFacadeMaterial'], {
-			wall: number;
-			window: number;
-			width: number;
-		}> = {
-			plaster: {
-				wall: ExtrudedTextures.FacadePlasterWall,
-				window: ExtrudedTextures.FacadePlasterWindow,
-				width: 5
-			},
-			glass: {
-				wall: ExtrudedTextures.FacadeGlass,
-				window: ExtrudedTextures.FacadeGlass,
-				width: 4
-			},
-			brick: {
-				wall: ExtrudedTextures.FacadeBrickWall,
-				window: ExtrudedTextures.FacadeBrickWindow,
-				width: 4
-			},
-			wood: {
-				wall: ExtrudedTextures.FacadeWoodWall,
-				window: ExtrudedTextures.FacadeWoodWindow,
-				width: 4
-			},
-			cementBlock: {
-				wall: ExtrudedTextures.FacadeBlockWall,
-				window: ExtrudedTextures.FacadeBlockWindow,
-				width: 4
-			}
+		const materialToTextureId: Record<VectorAreaDescriptor['buildingFacadeMaterial'], number> = {
+			plaster: ExtrudedTextures.FacadePlasterWall,
+			glass: ExtrudedTextures.FacadeGlass,
+			brick: ExtrudedTextures.FacadeBrickWall,
+			wood: ExtrudedTextures.FacadeWoodWall,
+			cementBlock: ExtrudedTextures.FacadeBlockWall
 		};
 
-		const params = materialToTextureId[material] ?? materialToTextureId.plaster;
+		const textureId = materialToTextureId[material] ?? materialToTextureId.plaster;
 
 		return {
-			windowWidth: params.width * this.mercatorScale,
+			windowWidth: 4.8 * this.mercatorScale,
 			color,
-			textureIdWall: params.wall,
-			textureIdWindow: hasWindows ? params.window : params.wall
+			textureIdWall: textureId
 		};
 	}
 

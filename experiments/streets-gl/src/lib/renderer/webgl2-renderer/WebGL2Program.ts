@@ -74,12 +74,19 @@ export default class WebGL2Program {
 		this.gl.attachShader(program, fragmentShader);
 		this.gl.linkProgram(program);
 
-		if (!this.gl.getProgramParameter(program, WebGL2Constants.LINK_STATUS)) {
-			DroneState.shaderErrors++;
-			console.error(this.gl.getProgramInfoLog(program));
-		}
-
 		this.WebGLProgram = program;
+	}
+
+	// Asking for the result makes the browser wait for the compiler. So every program is sent to it first, and each one is
+	// asked about only before its first use: meanwhile the compiler works on several at once
+	public checkResult(): void {
+		this.checkShader(ShaderType.Vertex);
+		this.checkShader(ShaderType.Fragment);
+
+		if (!this.gl.getProgramParameter(this.WebGLProgram, WebGL2Constants.LINK_STATUS)) {
+			DroneState.shaderErrors++;
+			console.error(this.gl.getProgramInfoLog(this.WebGLProgram));
+		}
 	}
 
 	public recompileShaders(): void {
@@ -88,6 +95,8 @@ export default class WebGL2Program {
 		//this.gl.attachShader(this.WebGLProgram, vertexShader);
 		//this.gl.attachShader(this.WebGLProgram, fragmentShader);
 		this.gl.linkProgram(this.WebGLProgram);
+		this.checkShader(ShaderType.Vertex);
+		this.checkShader(ShaderType.Fragment);
 	}
 
 	private compileShader(shaderType: ShaderType, source: string): WebGLShader {
@@ -99,17 +108,20 @@ export default class WebGL2Program {
 		this.gl.shaderSource(shader, source);
 		this.gl.compileShader(shader);
 
+		return shader;
+	}
+
+	private checkShader(shaderType: ShaderType): void {
+		const shader = this.getShader(shaderType);
 		const compilationStatus = this.gl.getShaderParameter(shader, WebGL2Constants.COMPILE_STATUS);
 
 		if (!compilationStatus) {
 			const compilationLog = this.gl.getShaderInfoLog(shader);
-			const formattedSource = this.formatShaderSource(source);
+			const formattedSource = this.formatShaderSource(this.gl.getShaderSource(shader));
 			const shaderTypeString = shaderType === ShaderType.Vertex ? 'Vertex' : 'Fragment';
 
 			console.error(`${shaderTypeString} shader compilation error\n\n${compilationLog}\n%c${formattedSource}`, 'color: #111');
 		}
-
-		return shader;
 	}
 
 	private formatShaderSource(source: string): string {

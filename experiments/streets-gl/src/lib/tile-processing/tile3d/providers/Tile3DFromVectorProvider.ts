@@ -334,6 +334,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		for (const feature of features) {
 			feature.setMercatorScale(scale);
+			feature.setTile?.(x, y);
 		}
 	}
 

@@ -17,13 +17,15 @@ import RoofGeometryValidator from "~/lib/tile-processing/tile3d/builders/roofs/R
 import GabledRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/GabledRoofBuilder";
 import MansardRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/MansardRoofBuilder";
 import QuadrupleSaltboxRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/QuadrupleSaltboxRoofBuilder";
-import WallsBuilder from "~/lib/tile-processing/tile3d/builders/WallsBuilder";
+import WallsBuilder, {WindowRule} from "~/lib/tile-processing/tile3d/builders/WallsBuilder";
+import packRoofEdges from "~/lib/tile-processing/tile3d/builders/packRoofEdges";
+import {RoofLine} from "~/lib/tile-processing/vector/qualifiers/descriptors";
+import Config from "~/app/Config";
 import OrientedGabledRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/OrientedGabledRoofBuilder";
 import Vec3 from "~/lib/math/Vec3";
 import OnionRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/OnionRoofBuilder";
 import DomeRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/DomeRoofBuilder";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
-import SeededRandom from "~/lib/math/SeededRandom";
 import Vec2 from "~/lib/math/Vec2";
 import GambrelRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/GambrelRoofBuilder";
 import OrientedGambrelRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/OrientedGambrelRoofBuilder";
@@ -134,7 +136,8 @@ export default class Tile3DExtrudedGeometryBuilder {
 			color,
 			textureIdWindow,
 			textureIdWall,
-			windowSeed
+			windowRule,
+			floorHeightCode = 0
 		}: {
 			terrainHeight: number;
 			minHeight: number;
@@ -145,7 +148,8 @@ export default class Tile3DExtrudedGeometryBuilder {
 			color: number;
 			textureIdWindow: number;
 			textureIdWall: number;
-			windowSeed: number;
+			windowRule?: WindowRule;
+			floorHeightCode?: number; // height of a floor for the shader, in steps of 0.35 m from 1.9 m, 0-7
 		}
 	): void {
 		const noWalls = minHeight >= height;
@@ -181,7 +185,8 @@ export default class Tile3DExtrudedGeometryBuilder {
 					levels: skirtLevels,
 					windowWidth,
 					textureIdWall,
-					textureIdWindow: hasWindows ? textureIdWindow : textureIdWall
+					textureIdWindow: hasWindows ? textureIdWindow : textureIdWall,
+					windowRule
 				});
 
 				this.addAndPaintGeometry({
@@ -196,13 +201,15 @@ export default class Tile3DExtrudedGeometryBuilder {
 		}
 
 		if (!noWalls) {
-			const rng = new SeededRandom(windowSeed);
+			// The uv also carries the number of floors and their height, whole numbers above the place on the wall
+			const hasWindows = textureIdWindow !== textureIdWall;
+			const uvOffset = new Vec2(0, 0.25);
+
+			if (hasWindows) {
+				uvOffset.y += 64 * Math.min(62, Math.floor(levels)) + 65536 * floorHeightCode;
+			}
 
 			for (const ring of this.multipolygon.rings) {
-				const uvOffset = new Vec2(
-					Math.floor(rng.generate() * 256),
-					Math.floor(rng.generate() * 256)
-				);
 				const walls = WallsBuilder.build({
 					vertices: ring.nodes.slice(),
 					minHeight,
@@ -211,6 +218,7 @@ export default class Tile3DExtrudedGeometryBuilder {
 					windowWidth,
 					textureIdWall,
 					textureIdWindow,
+					windowRule,
 					uvOffset
 				});
 
@@ -370,6 +378,7 @@ export default class Tile3DExtrudedGeometryBuilder {
 		isStretched: boolean;
 		flip: boolean;
 		photoShift?: [number, number];
+		roofLine?: RoofLine;
 	}): {skirt?: RoofSkirt; facadeHeightOverride?: number} {
 		let builder: RoofBuilder;
 
@@ -445,7 +454,9 @@ export default class Tile3DExtrudedGeometryBuilder {
 			...params
 		});
 
-		if (params.photoShift) {
+		if (params.roofLine) {
+			this.applyRoofLine(roof, params.roofLine);
+		} else if (params.photoShift) {
 			// With an aerial photo, roof UVs hold the way from the vertex to its place in the photo: [east, south].
 			// Edges are pulled 4% inwards, so that the street next to the building does not leak in
 			const {x, y} = this.multipolygon.getPoleOfInaccessibility();
@@ -454,6 +465,10 @@ export default class Tile3DExtrudedGeometryBuilder {
 				roof.uv[i * 2] = params.photoShift[0] + (y - roof.position[i * 3 + 2]) * 0.04;
 				roof.uv[i * 2 + 1] = params.photoShift[1] - (x - roof.position[i * 3]) * 0.04;
 			}
+		}
+
+		if ((params.roofLine || params.photoShift) && roof.normal.every((value, i) => i % 3 !== 1 || value > 0.999)) {
+			packRoofEdges(roof.position, roof.uv);
 		}
 
 		this.addAndPaintGeometry({
@@ -469,6 +484,28 @@ export default class Tile3DExtrudedGeometryBuilder {
 			skirt: roof.addSkirt ? roof.skirt : null,
 			facadeHeightOverride: roof.facadeHeightOverride
 		};
+	}
+
+	// Every vertex takes the shift of the nearest corner of the roof line
+	private applyRoofLine(roof: RoofGeometry, roofLine: RoofLine): void {
+		for (let i = 0; i < roof.position.length / 3; i++) {
+			const east = roof.position[i * 3 + 2];
+			const south = Config.TileSize - roof.position[i * 3];
+			let nearest = roofLine[0];
+			let minDistance = Infinity;
+
+			for (const corner of roofLine) {
+				const distance = (corner[0] - east) ** 2 + (corner[1] - south) ** 2;
+
+				if (distance < minDistance) {
+					minDistance = distance;
+					nearest = corner;
+				}
+			}
+
+			roof.uv[i * 2] = nearest[2];
+			roof.uv[i * 2 + 1] = nearest[3];
+		}
 	}
 
 	private buildRoofSafe(builder: RoofBuilder, params: RoofParams): RoofGeometry {

@@ -1,7 +1,10 @@
+#define GLASS_SHADE 0.480
+#define GLASS_SUN 0.680
 // How warm a surface looks around noon, 0 = cold and dark, 1 = hot and bright. Each material gets its own even level, and
 // the photo adds the fine details on top of it: only how a dot differs from the place around it, so that shade and stains
 // of the photo do not turn into cold holes.
-// place: r = a random number per building, g = window (walls), red tiles (roofs) or plants (ground), b = usual brightness
+// place: r = a random number per building, g = window (walls), red tiles (roofs) or plants (ground), b = usual brightness, and on
+// walls how warm this part of the wall is (0.5 = as the whole wall, 0 = not known)
 float getPhotoBrightness(float value) {
 	return value * (1. + 0.65 * smoothstep(0.25, 0.56, value)); // undoes the toning down in sampleAerialPhoto
 }
@@ -44,8 +47,11 @@ float getThermalValue(float id, vec3 place, vec3 photo, float sunlight, float sh
 		value += (sunlight - 0.65) * (up < 0.98 ? 0.30 : 0.10) + random * 0.08;
 		value -= shaded * 0.05;
 	} else if (id == THERMAL_WALL) {
-		value = thermal1.x + (sunlight * 0.24 - 0.12) * shade + random * 0.10;
-		value = mix(value, thermal1.y - 0.03 + sunlight * 0.06, place.g);
+		value = thermal1.x + (sunlight * 0.23 - 0.10) * shade + random * 0.10;
+		value += (place.b > 0. ? place.b - 0.5 : 0.) * thermal2.y; // parts of the wall, see extruded.frag
+		// Seen from above, a window mirrors the street and not the cold sky: a little cooler than a wall in the sun, and hardly
+		// different from a wall in the shade
+		value = mix(value, thermal1.y - 0.03 + sunlight * 0.06, place.g * mix(GLASS_SHADE, GLASS_SUN, smoothstep(0.05, 0.45, sunlight)));
 	} else if (id == THERMAL_GLASS) {
 		value = thermal1.y - 0.03 + sunlight * 0.06;
 	} else if (id == THERMAL_METAL) {

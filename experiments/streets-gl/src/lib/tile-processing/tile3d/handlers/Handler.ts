@@ -9,6 +9,7 @@ export interface RequestedHeightParams {
 export default interface Handler {
 	setRoadGraph(graph: RoadGraph): void;
 	setMercatorScale(scale: number): void;
+	setTile?(x: number, y: number): void;
 	getFeatures(): Tile3DFeature[];
 	getRequestedHeightPositions(): RequestedHeightParams;
 }

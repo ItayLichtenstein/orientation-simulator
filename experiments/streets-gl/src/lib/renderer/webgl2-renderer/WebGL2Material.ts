@@ -13,7 +13,12 @@ import {Uniform} from "~/lib/renderer/abstract-renderer/Uniform";
 import WebGL2Texture2D from "~/lib/renderer/webgl2-renderer/WebGL2Texture2D";
 import WebGL2TextureCube from "~/lib/renderer/webgl2-renderer/WebGL2TextureCube";
 import WebGL2Texture2DArray from "~/lib/renderer/webgl2-renderer/WebGL2Texture2DArray";
+import {DroneMode} from "~/app/drone/Drone";
 import WebGL2Texture3D from "~/lib/renderer/webgl2-renderer/WebGL2Texture3D";
+
+// Effects that the drone picture does not have. Together they are half of the time that compiling takes, so they are
+// compiled only if something draws with them after all
+const LateMaterials = /^(SSAO|SSR|DoF|CoC|Bloom|Luminosity|Slippy|Aircraft|Selection|Text label)/i;
 
 export default class WebGL2Material implements AbstractMaterial {
 	private readonly renderer: WebGL2Renderer;
@@ -28,6 +33,7 @@ export default class WebGL2Material implements AbstractMaterial {
 	public readonly blend: AbstractMaterialBlendParams;
 	public program: WebGL2Program;
 	private ubos: Map<string, WebGL2UBO> = new Map();
+	private isReady: boolean = false;
 	private uniformLocations: Map<string, WebGLUniformLocation> = new Map();
 	private uniformTextureUnits: Map<string, number> = new Map();
 
@@ -56,7 +62,24 @@ export default class WebGL2Material implements AbstractMaterial {
 		this.depth = depth;
 		this.blend = blend;
 
-		this.createProgram();
+		if (!DroneMode || !LateMaterials.test(name)) {
+			this.createProgram();
+		}
+	}
+
+	// The rest of the setup needs the compiled program, so it waits for the first use (WebGL2Program.checkResult)
+	private prepare(): void {
+		if (this.isReady) {
+			return;
+		}
+
+		this.isReady = true;
+
+		if (!this.program) {
+			this.createProgram();
+		}
+
+		this.program.checkResult();
 		this.createUBOs();
 	}
 
@@ -71,6 +94,15 @@ export default class WebGL2Material implements AbstractMaterial {
 	}
 
 	public recompile(): void {
+		if (!this.isReady) {
+			// Not used yet: send the new version alone
+			if (this.program) {
+				this.createProgram();
+			}
+
+			return;
+		}
+
 		this.program.recompileShaders();
 		this.uniformLocations.clear();
 		this.createUBOs();
@@ -113,6 +145,7 @@ export default class WebGL2Material implements AbstractMaterial {
 	}
 
 	public use(): void {
+		this.prepare();
 		this.gl.useProgram(this.program.WebGLProgram);
 
 		const basicUniforms = this.getUniformsInBlock(null);

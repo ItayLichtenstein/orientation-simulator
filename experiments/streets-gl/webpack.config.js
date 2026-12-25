@@ -90,6 +90,12 @@ module.exports = (env, argv) => ([{
 				],
 				sideEffects: true
 			}, {
+				test: /react-icons[\\/]\w+[\\/]index\.esm\.js$/,
+				loader: path.resolve(__dirname, 'webpack-used-icons.js')
+			}, {
+				test: /Inter-Regular\.json$/,
+				loader: path.resolve(__dirname, 'webpack-font.js')
+			}, {
 				test: /\.[jt]sx?$/,
 				loader: 'esbuild-loader',
 				options: {

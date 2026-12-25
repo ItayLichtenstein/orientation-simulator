@@ -48,7 +48,7 @@ export default class TerrainSystem extends System {
 				zoom: 9,
 				maxStoredTiles: 100,
 				viewportSize: 4,
-				bufferSize: 1,
+				bufferSize: 0, // a tile is 66 km wide here, and the aircraft stays within a few: no spare ring to download
 				maxConcurrentRequests: 1
 			}),
 			height0: new TileAreaLoader({
@@ -64,7 +64,7 @@ export default class TerrainSystem extends System {
 				zoom: 9,
 				maxStoredTiles: 100,
 				viewportSize: 4,
-				bufferSize: 1,
+				bufferSize: 0, // a tile is 66 km wide here, and the aircraft stays within a few: no spare ring to download
 				maxConcurrentRequests: 1
 			}),
 		};

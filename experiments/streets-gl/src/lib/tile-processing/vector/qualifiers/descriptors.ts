@@ -27,6 +27,9 @@ export interface VectorPolylineDescriptor {
 	side?: 'both' | 'left' | 'right';
 }
 
+// Corners of a roof: east and south in the tile, then the shift of this corner in the aerial photo [east, south]
+export type RoofLine = [number, number, number, number][];
+
 export interface VectorAreaDescriptor {
 	label?: string;
 	type: 'building' | 'buildingPart' | 'asphalt' | 'roadwayIntersection' | 'pavement' | 'water' | 'farmland' |
@@ -55,6 +58,8 @@ export interface VectorAreaDescriptor {
 	buildingRubble?: number;
 	// Where the roof appears in the aerial photo, relative to the outline: [east, south] in Web Mercator meters
 	buildingPhotoShift?: [number, number];
+	// The same for every corner of the roof, where one shift is not enough
+	buildingRoofLine?: RoofLine;
 	ombb?: OMBBResult;
 	poi?: Vec3;
 }

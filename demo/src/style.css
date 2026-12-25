@@ -504,6 +504,7 @@ body:has(> #blocked:not([hidden])) > :is(#bar, #app) { display: none; }
 /* The guide (help window): two parts, one at a time */
 .guideTabs { display: flex; }
 .guideTabs button { flex: 1; min-height: 40px; }
+.guideTabs button:first-child { margin-inline-start: 0; } /* in line with the text under it */
 .guide ol { margin-bottom: 8px; }
 .guide ol li { margin: 12px 0; }
 .guide ol li > b { font-size: 16px; }
@@ -516,11 +517,18 @@ body:has(> #blocked:not([hidden])) > :is(#bar, #app) { display: none; }
 .keyParts > [inert] { visibility: hidden; }
 .keyParts dl { margin: 0; }
 .keyParts dl > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 42px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.keyParts dt { white-space: nowrap; }
 .keyParts dt small { color: var(--muted); font-size: 13px; }
 .keyParts dd { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 14px; margin: 0; }
 .keyParts dd > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .keyParts dd kbd { display: inline-block; min-width: 32px; margin: 0; padding: 3px 9px; border-bottom-width: 3px; background: var(--raised); font-weight: 600; text-align: center; }
-.keyParts dd > .arrows { gap: 4px; direction: ltr; }
+.keyParts dd .arrows { display: inline-flex; gap: 4px; direction: ltr; }
+.keyParts dd > .plus { gap: 14px; } /* the plus stays with the arrows when the line breaks */
+@media (max-width: 480px) { /* Shift and the four arrows in one line, on a phone too */
+  .keyParts dd:has(.plus) { column-gap: 6px; }
+  .keyParts dd > .plus { gap: 6px; }
+  .keyParts dd .arrows kbd { min-width: 28px; padding-inline: 5px; }
+}
 .keyParts ol { margin-bottom: 6px; }
 .keyParts ol li { margin: 4px 0; }
 #help .keyParts .hint { margin: 10px 0 0; }

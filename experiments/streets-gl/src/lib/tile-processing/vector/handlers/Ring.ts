@@ -2,6 +2,7 @@ import {VectorAreaRing, VectorAreaRingType} from "~/lib/tile-processing/vector/f
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import {OSMReferenceType} from "~/lib/tile-processing/vector/features/OSMReference";
 import {VectorNodeDescriptor} from "~/lib/tile-processing/vector/qualifiers/descriptors";
+import SeededRandom from "~/lib/math/SeededRandom";
 
 const removeFirstEl = (arr: VectorNode[]): VectorNode[] => {
 	return arr.slice(1);
@@ -98,6 +99,7 @@ export default class Ring {
 		const points: [number, number][] = [];
 
 		if (count > 1) {
+			const rnd = new SeededRandom(Math.floor(this.nodes[0].x * 100 + this.nodes[0].y * 10000)); // the same places in every load
 			let distance = length / (count - 1);
 			let targetNode = 0;
 			let availableDistance = 0;
@@ -133,8 +135,8 @@ export default class Ring {
 				};
 
 				if (randomness > 0) {
-					point.x += (Math.random() - 0.5) * randomness;
-					point.y += (Math.random() - 0.5) * randomness;
+					point.x += (rnd.generate() - 0.5) * randomness;
+					point.y += (rnd.generate() - 0.5) * randomness;
 				}
 
 				/*if(params.skipOutside) {

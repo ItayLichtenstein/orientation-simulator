@@ -14,6 +14,7 @@ import Tile3DProjectedGeometry from "~/lib/tile-processing/tile3d/features/Tile3
 import Tile3DHuggingGeometry from "~/lib/tile-processing/tile3d/features/Tile3DHuggingGeometry";
 import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
 import Vec3 from "~/lib/math/Vec3";
+import SeededRandom from "~/lib/math/SeededRandom";
 import Tile3DInstance, {
 	InstanceStructureSchemas,
 	LODConfig,
@@ -22,14 +23,16 @@ import Tile3DInstance, {
 } from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
 
-const getRandom = <T>(arr: T[], n: number): T[] => {
+// The seed makes the choice the same in every load, so that the far trees always stand in the same places
+const getRandom = <T>(arr: T[], n: number, seed: number): T[] => {
+	const rnd = new SeededRandom(seed);
 	let result = new Array<T>(n),
 		len = arr.length,
 		taken = new Array(len);
 	if (n > len)
 		throw new RangeError("getRandom: more elements taken than available");
 	while (n--) {
-		const x = Math.floor(Math.random() * len);
+		const x = Math.floor(rnd.generate() * len);
 		result[n] = arr[x in taken ? taken[x] : x];
 		taken[x] = --len in taken ? taken[len] : len;
 	}
@@ -325,7 +328,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			}
 
 			const newCount = Math.max(Math.round(cell.length * factor), 1);
-			cleared.push(...getRandom(cell, newCount));
+			cleared.push(...getRandom(cell, newCount, Math.floor(cell[0].x * 100 + cell[0].z * 10000)));
 		}
 
 		return cleared;

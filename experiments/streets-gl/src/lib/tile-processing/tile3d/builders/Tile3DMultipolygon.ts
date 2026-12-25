@@ -2,6 +2,7 @@ import Tile3DRing, {Tile3DRingType} from "~/lib/tile-processing/tile3d/builders/
 import earcut from "earcut";
 import AABB2D from "~/lib/math/AABB2D";
 import Vec2 from "~/lib/math/Vec2";
+import SeededRandom from "~/lib/math/SeededRandom";
 import * as OMBB from "~/lib/math/OMBB";
 import polylabel from "polylabel";
 import Vec3 from "~/lib/math/Vec3";
@@ -252,9 +253,10 @@ export default class Tile3DMultipolygon {
 
 		for (const tile of tiles) {
 			const [x, y] = tile.split(' ').map(v => +v);
+			const rnd = new SeededRandom(x * 1009 + y * 9176 + 1); // the same places in every load
 			const point = new Vec2(
-				(x + 0.75 - Math.random() * 0.5) / resolution * tileSize,
-				(y + 0.75 - Math.random() * 0.5) / resolution * tileSize,
+				(x + 0.75 - rnd.generate() * 0.5) / resolution * tileSize,
+				(y + 0.75 - rnd.generate() * 0.5) / resolution * tileSize,
 			);
 
 			let isInMultipolygon = true;

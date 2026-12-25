@@ -177,7 +177,7 @@ vec3 getTelAvivGlass(vec3 wall, float below, float state) {
 
 // Tel Aviv. A wall takes one design (TLV_ in extruded.vert): every column has one kind of opening on all its floors, only the ground floor and the top may differ.
 // kind and vPlan.w as for the other cities. Bits 28-31 are its own: 28 = all glass, 29 = a hall, 30 = balconies that jump from floor to floor, 31 = red-brown panels under the windows
-vec3 getTelAvivWall(vec3 wall, vec3 weather, vec2 at, vec2 p, vec2 cell, float column, uint kind, vec2 size, float pixel, float detail, float seed, float wallSeed, float cells, float floors, float front, out float glass, out float dark) {
+vec3 getTelAvivWall(vec3 wall, vec3 weather, vec2 at, vec2 p, vec2 cell, float column, uint kind, vec2 size, float pixel, float detail, float seed, float wallSeed, float cells, float floors, float front, bvec2 isTurn, out float glass, out float dark) {
     uint style = vPlan.w;
     float level = floor(vUv.y);
     float isBody = step(vUv.y, floors);
@@ -304,11 +304,11 @@ vec3 getTelAvivWall(vec3 wall, vec3 weather, vec2 at, vec2 p, vec2 cell, float c
     float middle = cell.x * 0.5;
 
     if (what == 1 || what == 2 || what == 5) {
-        float halfWidth = min(width * (0.7 + 0.3 * scale) * 0.5, middle - 0.22);
+        float halfWidth = min(width * scale * 0.5, middle - 0.22);
         bool isStrip = what == 5; // the stairs: one strip from bottom to top, with a light line at every floor
         float top_ = isStrip || height > 8. ? cell.y + 1. : min(sill + height, cell.y - 0.32);
         sill = isStrip ? -1. : sill;
-        vec2 sides = what == 2 ? vec2(column < 0.5 ? 0.45 : -1., column > cells - 1.5 ? cell.x - 0.45 : cell.x + 1.) : middle + vec2(-halfWidth, halfWidth);
+        vec2 sides = what == 2 ? vec2(isTurn.x ? 0.12 : column < 0.5 ? 0.45 : -1., isTurn.y ? cell.x - 0.12 : column > cells - 1.5 ? cell.x - 0.45 : cell.x + 1.) : middle + vec2(-halfWidth, halfWidth);
 
         if (p.x > sides.x - 0.75 - size.x && p.x < sides.y + 0.75 + size.x) { // the plain wall beside it needs none of this
             float opening = box(p, vec2(sides.x, sill), vec2(sides.y, top_), size) * detail;
@@ -379,11 +379,11 @@ vec3 getTelAvivWall(vec3 wall, vec3 weather, vec2 at, vec2 p, vec2 cell, float c
         bool isLeft = isTop ? column > 0.5 : before == 3 || before == 4; // it goes on there
         bool isRight = isTop ? column < cells - 1.5 : after == 3 || after == 4;
         float inset = isTop ? 0.4 : max(0.14, middle - width * 0.52);
-        vec2 sides = vec2(isLeft ? -1. : inset, cell.x + (isRight ? 1. : -inset));
+        vec2 sides = vec2(isLeft || isTurn.x ? -1. : inset, cell.x + (isRight || isTurn.y ? 1. : -inset)); // round a corner it goes on too
         if ((style >> 30 & 1u) > 0u && !isTop) { // they jump from floor to floor
             float jump = cell.x * 0.42;
             bool isOdd = mod(level, 2.) > 0.5;
-            sides += vec2(!isLeft && isOdd ? jump : 0., !isRight && !isOdd ? -jump : 0.);
+            sides += vec2(!isLeft && !isTurn.x && isOdd ? jump : 0., !isRight && !isTurn.y && !isOdd ? -jump : 0.);
         }
         float rise = 1.0 * scale;
         float ceiling = cell.y - (rail == 3u || floorLine > 0. ? 0.30 : 0.16);
@@ -406,7 +406,7 @@ vec3 getTelAvivWall(vec3 wall, vec3 weather, vec2 at, vec2 p, vec2 cell, float c
         float warm = HEAT_BALCONY;
 
         // Closed: panels of white slats, or panes in light frames. On a few floors it is still open
-        float isPane = (style & 7u) == 3u ? 0. : step(0.80, quickHash(vec2(flat_ + wallSeed, 37.)));
+        float isPane = (style & 7u) == 3u ? 0. : step(0.80, quickHash(vec2((any(isTurn) ? column : flat_) + wallSeed, 37.)));
         bool isShut = !isTop && !isJaffa && !isTower && (what == 4 ? state < ((style >> 13 & 7u) > 0u ? 0.97 : 0.91) : state > 0.90 && rail != 3u);
         if (isShut) {
             float leaf = 2. * middle / max(2., floor(middle / 0.55 + 0.5));
@@ -423,6 +423,11 @@ vec3 getTelAvivWall(vec3 wall, vec3 weather, vec2 at, vec2 p, vec2 cell, float c
             warm = mix(HEAT_SHUTTER, HEAT_WINDOW * 0.5, max(mostly, isAjar));
         }
 
+        bool isOut = (style >> 27 & 1u) > 0u;
+        float ledge = isOut ? 0.18 : 0.;
+        if (level < floors - 1.5) { // the balcony over it throws a soft shade on the wall, so its parapet stands out
+            color *= 1. - (isOut ? 0.42 : 0.20) * detail * smoothstep(cell.y - 0.95, cell.y - 0.10, p.y) * clamp((min(p.x - sides.x, sides.y - p.x) + ledge) / max(size.x, 0.25) + 0.5, 0., 1.);
+        }
         color = mix(color, shade, inside);
         dark = max(dark, inside * warm);
 
@@ -430,12 +435,10 @@ vec3 getTelAvivWall(vec3 wall, vec3 weather, vec2 at, vec2 p, vec2 cell, float c
         float split = isLeft && mod(column, 2.) < 0.5 ? p.x : isRight && mod(column, 2.) > 0.5 ? cell.x - p.x : 9.;
         color = mix(color, wall * 0.92, inside * clamp((0.10 - split) / size.x + 0.5, 0., 1.) * min(1., 0.10 / size.x + 0.3));
 
-        bool isOut = (style >> 27 & 1u) > 0u;
-        float ledge = isOut ? 0.10 : 0.;
         float parapet = box(p, vec2(sides.x - ledge, 0.), vec2(sides.y + ledge, rise), size) * detail;
         float cap = clamp((p.y - rise + 0.12) / size.y + 0.5, 0., 1.) * min(1., 0.12 / size.y);
         float foot = clamp((0.24 - p.y) / size.y + 0.5, 0., 1.) * min(1., 0.24 / size.y);
-        vec3 front_ = rail == 3u ? mix(vec3(0.42, 0.47, 0.50), wall * 1.12, max(foot, cap * 0.5)) : rail == 2u ? wall * mix(0.40, 1.05, max(foot, cap * 0.2)) : rail == 1u ? mix(wall, light, 0.45) * ((isTower ? 0.96 : 1.12) + 0.04 * cap - 0.12 * foot) : wall * (1.02 + 0.06 * cap);
+        vec3 front_ = rail == 3u ? mix(vec3(0.42, 0.47, 0.50), wall * 1.12, max(foot, cap * 0.5)) : rail == 2u ? wall * mix(0.40, 1.05, max(foot, cap * 0.2)) : rail == 1u ? mix(wall, light, 0.45) * ((isTower ? 0.98 : 1.12) + 0.10 * cap - 0.12 * foot) : wall * (1.03 + 0.12 * cap);
         front_ = isJaffa ? mix(mix(color, shade, 0.5), wall * 0.42, 0.45 + 0.4 * cap) * (1. - foot) + wall * 1.05 * foot : front_;
         color = mix(color, front_, parapet * (rail == 0u && !isOut ? 0.6 : 1.));
         dark = mix(dark, 0., parapet);
@@ -463,6 +466,8 @@ vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
     float floors = vWall.y;
     float wallSeed = seed + mod(facts, 8.) * 37.;
     vec2 corners = vec2(mod(floor(facts / 8.), 4.), mod(floor(facts / 32.), 4.));
+    vec2 turned = step(2.5, corners); // a balcony goes round this corner
+    corners -= 2. * turned;
     float bare = mod(floor(facts / 128.), 4.);
     float front = floor(facts / 512.);
     vec2 cell = vWall.zw;
@@ -545,6 +550,8 @@ vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
         cell.x *= 1. + to - from;
         kind = getColumn(column);
     }
+    bvec2 isTurn = bvec2(turned.x > 0.5 && column < 0.5, turned.y > 0.5 && column > cells - 1.5); // beside a corner that a balcony goes round: the same on both sides of the corner
+    wallSeed = any(isTurn) ? seed + 5. - column : wallSeed; // so column + wallSeed, the chance there, is the same on both walls
     if (city > 0.5 && city != 4.) { // neighbours do not have the same plaster: white, ochre, pink, grey, or as it was
         float paint = fract(seed * 0.618034);
         wall *= paint < 0.24 ? vec3(1.13, 1.15, 1.17) : paint < 0.42 ? vec3(1.05, 0.97, 0.86) : paint < 0.53 ? vec3(1.04, 0.94, 0.89) : paint < 0.70 ? vec3(0.86, 0.89, 0.92) : vec3(1);
@@ -556,7 +563,7 @@ vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
         wall = mix(vec3(dot(wall, vec3(0.3, 0.59, 0.11))), wall, 0.35) * vec3(vLook.xy, vShades.y);
         wall *= min(1., WALL_LIMIT / max(dot(wall, vec3(0.3, 0.59, 0.11)), 0.01));
         plainWall = wall * weather;
-        return getTelAvivWall(wall, weather, at, p, cell, column, kind, size, pixel, detail, seed, wallSeed, cells, floors, front, glass, dark);
+        return getTelAvivWall(wall, weather, at, p, cell, column, kind, size, pixel, detail, seed, wallSeed, cells, floors, front, isTurn, glass, dark);
     }
     #endif
 
@@ -620,7 +627,7 @@ vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
     int what = int(kind & 7u);
     float scale = clamp(cell.y / 3.1, 1., 1.4); // our floors are taller than the real ones: the windows rise and grow with them, a little less in width
     vec3 opening_ = vec3(float(kind >> 5 & 31u) * 0.15, 0.6 + float(kind >> 10 & 15u) * 0.15, float(kind >> 14)); // width, height, how high it starts
-    opening_ = vec3(opening_.xy * vec2(0.7 + 0.3 * scale, 0.4 + 0.6 * scale), scale * (opening_.z < 0.5 ? 0. : opening_.z < 1.5 ? 0.4 : opening_.z < 2.5 ? 0.95 : 1.3));
+    opening_ = vec3(opening_.xy * vec2(scale, 0.4 + 0.6 * scale), scale * (opening_.z < 0.5 ? 0. : opening_.z < 1.5 ? 0.4 : opening_.z < 2.5 ? 0.95 : 1.3));
     float state = quickHash(vec2(column + wallSeed, level + 3.));
     bool isGround = level < 0.5 && floors > 1.5;
     bool isPorch = area == 2.;
@@ -679,7 +686,7 @@ vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
         }
         float top_ = min(sill + height, cell.y - (what == 5 ? 0. : 0.30));
         height = top_ - sill;
-        vec2 sides = what == 2 ? vec2(column < 0.5 ? 0.9 : -1., column > cells - 1.5 ? cell.x - 0.9 : cell.x + 1.) : middle + vec2(-halfWidth, halfWidth);
+        vec2 sides = what == 2 ? vec2(isTurn.x ? 0.25 : column < 0.5 ? 0.9 : -1., isTurn.y ? cell.x - 0.25 : column > cells - 1.5 ? cell.x - 0.9 : cell.x + 1.) : middle + vec2(-halfWidth, halfWidth);
 
         if (p.x > sides.x - 0.35 - size.x && p.x < sides.y + 0.35 + size.x && py < top_ + 0.3 + size.y) { // the plain wall beside it needs none of this
         vec2 q = vec2(p.x, py);
@@ -732,10 +739,10 @@ vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
     // Balconies: a deep shade over a parapet, and the shade of the slab on the wall under it
     if (what == 3 || what == 4) {
         float half_ = min(opening_.x * 0.5, cell.x * 0.5 - (top == 3 ? 0.14 : opening_.x > 4.4 ? 0.06 : 0.18)); // the widest: one long balcony, only thin walls between the flats
-        vec2 sides = middle + vec2(-half_, half_);
+        vec2 sides = vec2(isTurn.x ? -0.3 : middle - half_, isTurn.y ? cell.x + 0.3 : middle + half_); // round a corner it has no wall there
         bool isOut = (vPlan.w >> 27 & 1u) > 0u; // it stands out of the wall, else it is a recess
 
-        if (abs(p.x - middle) < half_ + 0.3 + max(size.x, 0.25)) {
+        if (any(isTurn) || abs(p.x - middle) < half_ + 0.3 + max(size.x, 0.25)) {
         float isOpen = isPorch && level < 0.5 ? 1. : 0.; // a porch on the ground has no parapet
         bool isLong = opening_.x > 4.4 && what == 3; // one long balcony, its back wall is seen
         float rise = isPorch ? 0.95 : (isLong ? 1.25 : 1.1) * scale; // how high the parapet stands
@@ -754,6 +761,9 @@ vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
         }
 
         float deep = recess * detail;
+        if (isOut && level < floors - 1.5) { // the balcony over it throws a soft shade on the wall, so its parapet stands out
+            color *= 1. - 0.34 * detail * smoothstep(cell.y - 0.85, cell.y - 0.10, p.y) * clamp((min(p.x - sides.x, sides.y - p.x) + 0.12) / max(size.x, 0.25) + 0.5, 0., 1.);
+        }
         vec3 shade = wall * mix(isPorch ? 0.14 : isLong ? 0.24 : area > 1.5 ? 0.20 : 0.12, isPorch ? 0.40 : isLong ? 0.60 : area > 1.5 ? 0.48 : 0.36, (1. - smoothstep(ceiling - 1.1, ceiling, p.y)) * (0.7 + 0.3 * state)); // the back wall, darker under the slab; in Lebanon they are lighter
         float warm = HEAT_BALCONY;
 
@@ -764,9 +774,9 @@ vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
             float mine = quickHash(vec2(floor(along) + wallSeed, column * 9. + level));
             shade = wall * mix(0.17, 0.34, mine * mine) * (1. + 0.5 * state * smoothstep(rise, ceiling, p.y)); // glass that shows some sky
             if (area == 3.) { // Beirut: pale curtains, one cloth in the whole column, drawn wholly on a third of the floors
-                float cloth = quickHash(vec2(column + 3., wallSeed));
+                float cloth = quickHash(vec2(column + wallSeed, 3.));
                 float drawn = 2. * half_ * (state < 0.3 ? 0.3 : state < 0.65 ? 0.55 : 1.);
-                float from = cloth < 0.5 ? p.x - sides.x : sides.y - p.x;
+                float from = isTurn.x || !isTurn.y && cloth < 0.5 ? p.x - sides.x : sides.y - p.x; // round a corner: from the corner
                 shade = mix(shade * 1.25, grey * mix(vec3(0.76, 0.74, 0.70), vec3(0.58, 0.61, 0.63), cloth) * (0.72 + 0.28 * smoothstep(0., 0.8, ceiling - p.y)), clamp((drawn - from) / size.x + 0.5, 0., 1.));
             }
             shade = mix(shade, wall * (area == 3. ? 0.92 : 1.15), clamp((0.05 - bar) / size.x + 0.5, 0., 1.) * min(1., 0.10 / size.x));
@@ -778,7 +788,7 @@ vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
             if (hasCloth > 0.5) { // curtains and awnings on some of the balconies
                 float pick = fract(state * 23.);
                 float cloth = step(0.60, pick) * step(ceiling - (pick > 0.85 ? 1.6 : 0.7), p.y);
-                float hue = quickHash(vec2(wallSeed + 7., column + level * step(0.8, pick)));
+                float hue = quickHash(vec2(column + wallSeed, 7. + level * step(0.8, pick)));
                 vec3 dye = area < 1.5 ? (hue < 0.4 ? vec3(0.52, 0.56, 0.60) : hue < 0.7 ? vec3(0.85, 0.83, 0.78) : vec3(0.66, 0.57, 0.46))
                     : hue < 0.40 ? vec3(0.70, 0.69, 0.67) : hue < 0.70 ? vec3(0.78, 0.71, 0.60) : hue < 0.86 ? vec3(0.54, 0.60, 0.53) : vec3(0.66, 0.49, 0.38);
                 shade = mix(shade, dye * grey, cloth);
@@ -791,7 +801,9 @@ vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
         float ledge = isOut ? opening_.x > 4.4 ? 0.06 : 0.12 : 0.; // balconies that fill their columns make one long line
         float parapet = (1. - isOpen) * box(p, vec2(sides.x - ledge, 0.), vec2(sides.y + ledge, rise), size) * detail;
         float cap = clamp((p.y - rise + 0.15) / size.y + 0.5, 0., 1.) * min(1., 0.15 / size.y);
-        color = mix(color, mix(wall, block, isBare) * (rail < 1u ? 1.0 + 0.10 * cap : rail < 2u ? 1.15 + 0.10 * cap : rail < 3u ? 0.64 + 0.36 * cap : 0.70 + 0.35 * cap), parapet * (rail < 1u && !isOut ? cap : 1.));
+        // a wall of blocks beside a plastered front: the balcony they share is plastered on both sides
+        bool isShared = isBare > 0.5 && any(isTurn) && max(isAdded, mod(floor(vShades.z / 512.), 2.)) < 0.5;
+        color = mix(color, mix(wall, block, isShared ? 0. : isBare) * (rail < 1u ? 1.0 + 0.10 * cap : rail < 2u ? 1.15 + 0.10 * cap : rail < 3u ? 0.64 + 0.36 * cap : 0.70 + 0.35 * cap), parapet * (rail < 1u && !isOut && !isShared ? cap : 1.));
         float foot = clamp((0.17 - p.y) / size.y + 0.5, 0., 1.) * min(1., 0.17 / size.y);
         color *= 1. + parapet * foot * (rail > 1u ? 0.45 : 0.); // the edge of the slab is light
         dark = max(dark, deep * warm);
@@ -846,7 +858,7 @@ vec3 getFacadeNormal() {
     vec2 metres = max(fwidth(vUv), vec2(0.0001)) * vWall.zw;
     float width = max(metres.x, CORNER_WIDTH);
     vec2 ends = vec2(vUv.x, cells - vUv.x) * vWall.z;
-    vec2 bend = vec2(equal(vec2(mod(corners, 4.), mod(floor(corners / 4.), 4.)), vec2(1))) * (1. - smoothstep(vec2(0), vec2(width), ends));
+    vec2 bend = mod(vec2(corners, floor(corners / 4.)), 2.) * (1. - smoothstep(vec2(0), vec2(width), ends));
     float rim = vWall.y > 0.5 ? getRim((vWall.y + 0.3125 - vUv.y) * vWall.w, metres.y, RIM_WALL) : 0.;
 
     if (bend.x + bend.y > 0.) {

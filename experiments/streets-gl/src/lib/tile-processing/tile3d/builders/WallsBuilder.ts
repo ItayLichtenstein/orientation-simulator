@@ -14,12 +14,15 @@ export interface WallSegment {
 	start: number; // along the wall, in windows, above the packed facts about the wall
 	end: number;
 	hasWindow: boolean;
-	corners: number; // start + 4 * end: 1 = outward, 2 = inward, 0 = neither
+	corners: number; // start + 4 * end: 1 = outward, 2 = inward, 0 = neither, 3 = outward and a balcony may go round it
 	index: number; // of the wall in the outline, 0-7
 }
 
 // Texture ids from here on are not textures: 20 + 8 * city + the index of the wall. Only extruded.vert reads them
 export const FirstCityTextureId = 20;
+
+// The next wall after an outward corner looks a quarter turn further, in this direction of counting
+const TurnStep = 1;
 
 const DefaultWindowRule: WindowRule = {spread: 1, spreadFrom: 0, byDirection: false};
 
@@ -233,7 +236,36 @@ export default class WallsBuilder {
 			}
 		}
 
+		if (windowRule.byDirection && isClosed) {
+			this.markTurns(processedWalls, windowWidth, vertices);
+		}
+
 		return processedWalls;
+	}
+
+	// Corners where a balcony can go round: both walls are straight and 5.5 m long (a column is 4.8 m) and look to two
+	// neighbouring sides of the house. Both walls hear of it, so the shader puts the same thing on both sides
+	private static markTurns(walls: WallSegment[], windowWidth: number, vertices: Vec2[]): void {
+		const MinLength = windowWidth * 5.5 / 4.8;
+		const getSide = (wall: WallSegment): number => Math.floor(wall.start / 4096) % 4;
+		// not a piece of a curved wall
+		const isAlone = (i: number): boolean => walls[(i + 1) % walls.length].index !== walls[i].index &&
+			walls[(i + walls.length - 1) % walls.length].index !== walls[i].index;
+		const lengths = vertices.map((vertex, i) => Vec2.distance(vertex, vertices[(i + 1) % vertices.length]));
+
+		walls.forEach((wall, i) => {
+			const j = (i + 1) % walls.length;
+			const next = walls[j];
+
+			if (
+				(wall.corners >> 2) === 1 && (next.corners & 3) === 1 && isAlone(i) && isAlone(j) &&
+				wall.hasWindow && next.hasWindow && lengths[i] >= MinLength && lengths[j] >= MinLength &&
+				getSide(next) === (getSide(wall) + TurnStep) % 4
+			) {
+				wall.corners += 8;
+				next.corners += 2;
+			}
+		});
 	}
 
 	private static getLongestSegmentDirection(vertices: Vec2[], segmentNormals: Vec3[]): number {

@@ -15,6 +15,7 @@ export interface BuildingStand {
 	height: number; // of the roof above the base
 	buried: number; // part of the height that is under the ground everywhere
 	bottom: number; // of the plain wall below the base, or the same as the base if there is none
+	blank: number; // how much of that plain wall can be seen, at the lowest ground
 }
 
 export interface WallPoints {
@@ -75,13 +76,10 @@ export function getBuildingStand(heights: Float64Array, lengths: number[], build
 		const buried = isInAir ? 0 : BuriedWall;
 		const visible = isInAir ? height : Math.max(height, rise + MissedGround + OneFloor);
 
-		return {base: lowest - buried, height: visible + buried, buried, bottom: lowest - buried};
+		return {base: lowest - buried, height: visible + buried, buried, bottom: lowest - buried, blank: 0};
 	}
 
-	return {
-		base: Math.max(getMiddle(heights, lengths), highest + MissedGround + Math.min(OneFloor, height) - height),
-		height,
-		buried: 0,
-		bottom: lowest - FoundationDepth
-	};
+	const base = Math.max(getMiddle(heights, lengths), highest + MissedGround + Math.min(OneFloor, height) - height);
+
+	return {base, height, buried: 0, bottom: lowest - FoundationDepth, blank: base - lowest};
 }

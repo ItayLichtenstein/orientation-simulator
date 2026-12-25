@@ -480,7 +480,7 @@ export default class VectorAreaHandler implements Handler {
 		const roofParams = this.getRoofParams(noDefaultRoof);
 		const facadeParams = this.getFacadeParams();
 
-		const {base, height: buildingHeight, buried, bottom} = this.stand;
+		const {base, height: buildingHeight, buried, bottom, blank} = this.stand;
 
 		const {skirt, facadeHeightOverride} = builder.addRoof({
 			terrainHeight: base,
@@ -509,27 +509,33 @@ export default class VectorAreaHandler implements Handler {
 		const levels = floorCount + (skirt ? 0 : 0.3125); // the wall goes on above the last floor: a parapet
 		const floorHeight = (city === City.Unknown ? realHeight : facadeHeight) / levels;
 
+		// On a slope: full floors below the first one get windows like the rest, what is left under them stays plain
+		const floorSize = facadeHeight / levels;
+		const lowerFloors = skirt || !hasWindows || this.descriptor.buildingMinHeight > 0 ? 0 : Math.max(0, Math.floor(blank / floorSize));
+		const lowerHeight = lowerFloors * floorSize;
+		const wallBase = base - lowerHeight;
+
 		builder.addWalls({
-			terrainHeight: base,
-			levels,
+			terrainHeight: wallBase,
+			levels: levels + lowerFloors,
 			floorHeightCode: getFloorHeightCode(city, facadeHeight - buried, floorCount, floorHeight),
 			windowWidth: facadeParams.windowWidth,
 			windowRule: this.getWindowRule(city, realHeight),
 			minHeight: this.descriptor.buildingMinHeight,
-			height: facadeHeightOverride ?? (buildingHeight - this.descriptor.buildingRoofHeight),
+			height: (facadeHeightOverride ?? (buildingHeight - this.descriptor.buildingRoofHeight)) + lowerHeight,
 			skirt: skirt,
 			color: facadeParams.color,
 			textureIdWall: facadeParams.textureIdWall,
 			textureIdWindow: hasWindows ? FirstCityTextureId + 8 * this.getFacadeCode(city) : facadeParams.textureIdWall
 		});
 
-		if (bottom < base && this.descriptor.buildingMinHeight === 0) {
+		if (bottom < wallBase && this.descriptor.buildingMinHeight === 0) {
 			builder.addWalls({
 				terrainHeight: bottom,
-				levels: (base - bottom) / 4,
+				levels: (wallBase - bottom) / 4,
 				windowWidth: facadeParams.windowWidth,
 				minHeight: 0,
-				height: base - bottom,
+				height: wallBase - bottom,
 				skirt: null,
 				color: facadeParams.color,
 				textureIdWall: facadeParams.textureIdWall,

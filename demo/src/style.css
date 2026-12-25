@@ -505,7 +505,25 @@ body:has(> #blocked:not([hidden])) > :is(#bar, #app) { display: none; }
 .guideTabs { display: flex; }
 .guideTabs button { flex: 1; min-height: 40px; }
 .guide ol { margin-bottom: 8px; }
-.guide ol li { margin: 10px 0; }
+.guide ol li { margin: 12px 0; }
+.guide ol li > b { font-size: 16px; }
+#help .guide li p { margin: 2px 0 0; }
+.guide li kbd { margin: 0 1px; }
+/* The keys: a device is chosen, and only its keys show */
+.guide h3 { margin: 20px 0 8px; }
+.keyParts { display: grid; margin-top: 10px; }
+.keyParts > div { grid-area: 1 / 1; min-width: 0; }
+.keyParts > [inert] { visibility: hidden; }
+.keyParts dl { margin: 0; }
+.keyParts dl > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 42px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.keyParts dt small { color: var(--muted); font-size: 13px; }
+.keyParts dd { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 14px; margin: 0; }
+.keyParts dd > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.keyParts dd kbd { display: inline-block; min-width: 32px; margin: 0; padding: 3px 9px; border-bottom-width: 3px; background: var(--raised); font-weight: 600; text-align: center; }
+.keyParts dd > .arrows { gap: 4px; direction: ltr; }
+.keyParts ol { margin-bottom: 6px; }
+.keyParts ol li { margin: 4px 0; }
+#help .keyParts .hint { margin: 10px 0 0; }
 .anchors { margin: 4px 0 0; }
 .anchors .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .anchors .cap { display: block; margin-bottom: 4px; font-size: 12px; color: var(--muted); text-align: center; }

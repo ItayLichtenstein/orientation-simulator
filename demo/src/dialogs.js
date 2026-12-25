@@ -43,7 +43,7 @@ export function setupDialogs() {
     const show = dialog.showModal;
     dialog.showModal = () => { show.call(dialog); dialog.focus({ preventScroll: true }); };
   }
-  // The guide: one of its two parts at a time
+  // The guide: one of its two parts at a time, and in it the keys of one device at a time
   for (const tabs of document.querySelectorAll('.guideTabs')) {
     for (const tab of tabs.children) tab.tabIndex = tab.classList.contains('active') ? 0 : -1;
     tabs.addEventListener('keydown', (e) => { // arrows move between the tabs, as on the start page
@@ -54,11 +54,13 @@ export function setupDialogs() {
       if (next) { next.focus(); next.click(); }
     });
     tabs.addEventListener('click', (e) => {
-      const tab = e.target.closest('[data-guide]');
+      const tab = e.target.closest('[role=tab]');
       if (!tab) return;
       for (const b of tabs.children) { b.classList.toggle('active', b === tab); b.setAttribute('aria-selected', b === tab); b.tabIndex = b === tab ? 0 : -1; }
-      for (const part of tabs.parentNode.querySelectorAll('section.guide')) part.hidden = part.dataset.guide !== tab.dataset.guide;
-      tabs.closest('.scroll').scrollTop = 0;
+      if (tab.dataset.guide) {
+        for (const part of tabs.parentNode.querySelectorAll('section.guide')) part.hidden = part.dataset.guide !== tab.dataset.guide;
+        tabs.closest('.scroll').scrollTop = 0;
+      } else for (const b of tabs.children) $(b.getAttribute('aria-controls')).inert = b !== tab; // the keys: style.css hides the others and keeps the height
     });
   }
   document.addEventListener('click', (e) => {

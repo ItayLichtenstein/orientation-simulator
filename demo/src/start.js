@@ -201,7 +201,7 @@ export function createStart(root, { areas, preset, startMode, look, play, onPlay
     if (typeof saved[other.id] === 'boolean') other.checked = saved[other.id];
     box.checked = other.checked;
     box.addEventListener('change', () => { if (other.checked !== box.checked) other.click(); });
-    other.addEventListener('change', () => { box.checked = other.checked; if (!document.body.classList.contains('game')) save(); }); // a game has its own values, not to be remembered
+    other.addEventListener('change', () => { if (document.body.classList.contains('game')) return; box.checked = other.checked; save(); }); // a game has its own values, not to be remembered
   }
   if ([...startMode.options].some((o) => o.value === saved.start)) startMode.value = saved.start;
   look.setMode(saved.mode === 3 ? 3 : 2); // always opens in thermal; black hot stays for whoever chose it

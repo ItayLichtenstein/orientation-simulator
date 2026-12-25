@@ -1009,13 +1009,13 @@ function updateMap() {
   planeMarker.bringToFront(); tgtMarker.bringToFront();
   // A target outside the circle: both are on the map from the start
   if (hovering()) { // it never comes into the view by itself, so it is there from the start
-    map.setView([t.lat, t.lon], MAP_START_ZOOM);
+    map.setView([t.lat, t.lon], MAP_START_ZOOM, { animate: false }); // the next line asks for the new bounds
     if (!map.getBounds().pad(-0.08).contains([p.lat, p.lon])) map.fitBounds(L.latLngBounds([[t.lat, t.lon], [p.lat, p.lon]]).pad(0.15), { animate: false });
-    return;
+  } else {
+    const round = o && orbitCircle.getBounds();
+    if (!round || round.contains([t.lat, t.lon])) map.setView([t.lat, t.lon], MAP_START_ZOOM);
+    else map.fitBounds(round.extend([t.lat, t.lon]).pad(0.08), { animate: false });
   }
-  const round = o && orbitCircle.getBounds();
-  if (!round || round.contains([t.lat, t.lon])) map.setView([t.lat, t.lon], MAP_START_ZOOM);
-  else map.fitBounds(round.extend([t.lat, t.lon]).pad(0.08), { animate: false });
   stopGlide();
   zoomLink.byHand(map.getZoom()); // a new target starts from this view, also while attached
 }
@@ -1083,7 +1083,7 @@ presetSel.addEventListener('change', () => {
 });
 // Leaving in the middle of the challenge does not stop the time for good: it goes on from the same second
 const keepClock = () => { if (state.game?.mode === 'daily' && state.startTime !== null && !state.stopped && !start.open) state.game.keep((performance.now() - state.startTime) / 1000); };
-setInterval(keepClock, 500);
+setInterval(() => { if (!document.hidden) keepClock(); }, 500); // a hidden tab draws nothing, so nothing takes the pause off the time there
 
 // New scenario: a new random house in the same area (or the same map-picked target)
 let lastArea = 0; // where to go on after a target picked on the map

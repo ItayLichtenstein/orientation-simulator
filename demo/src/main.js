@@ -5,6 +5,7 @@ import { createEffectStage } from './effects.js';
 import { showBuildings3D } from './buildings3d.js';
 import { createWorld } from './world.js';
 import { createLook } from './look.js';
+import { createQuality, STEPS } from './quality.js';
 import { createStart } from './start.js';
 import { createRound, points, sendToFriends } from './round.js';
 import { createCoach } from './coach.js';
@@ -68,6 +69,7 @@ const state = {
 };
 
 const look = createLook($('look'), document.querySelectorAll('[data-sensor]'), $('polarity'));
+const quality = createQuality(document.querySelectorAll('[data-quality]'));
 const qs = new URLSearchParams(location.search);
 const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onRetry: () => { if (inWorld()) world.reload(); else newScenario(); }, onPlay: (mode) => { if (!history.state?.game) history.pushState({ game: true }, ''); world.startPhoto(); setGame(mode === 'training' ? null : mode); }, daily: { status: dailyStatus, over: showToday } });
 const OFFLINE = 'אין חיבור לאינטרנט. מה שכבר נטען ממשיך לעבוד';
@@ -775,9 +777,14 @@ function step() {
 }
 (function worldLoop() {
   if (inWorld()) {
-    step();
     // Nobody looks at the picture behind the start page or a window, so the graphics card rests. Loading goes on as usual
-    world.setPaused((start.choosing && world.progress() > 0.97) || (state.startTime !== null && isCovered()) || round.summary);
+    const paused = !!((start.choosing && world.progress() > 0.97) || (state.startTime !== null && isCovered()) || round.summary);
+    world.setLight(STEPS[quality.frame(performance.now(), {
+      playing: state.startTime !== null && !state.stopped && !start.open && !paused, drawing: !paused && world.started(), loading: state.startTime === null,
+      turning: !!(state.slew || state.zoomAnim), fov: state.fov, ready: () => world.progress() > 0.79, // the houses are here. The photos may still come
+    })]);
+    step();
+    world.setPaused(paused);
   }
   requestAnimationFrame(worldLoop);
 })();
@@ -1309,4 +1316,4 @@ await applyMapSource(startMap);
 await newScenario();
 
 // לבדיקות מהקונסול של הדפדפן בלבד
-window.__sim = { state, declare, pointTo, newScenario, headingPitch, updateMap, offsetLL, groundPoint, Cesium };
+window.__sim = { state, quality, declare, pointTo, newScenario, headingPitch, updateMap, offsetLL, groundPoint, Cesium };

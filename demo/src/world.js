@@ -8,6 +8,8 @@ const WORLD = import.meta.env.VITE_WORLD || '/world';
 const NO_PHOTO = new URLSearchParams(location.search).has('nophoto');
 // texfix=0: the old texture binding, under which squares of the photo could keep a picture of another place (to compare)
 const TEX_FIX = new URLSearchParams(location.search).get('texfix') === '0' ? '&texfix=0' : '';
+const LEAST_WIDTH = 360; // a small window keeps enough dots to know a house
+const FADE = 14; // frames
 export function createWorld(container) {
   let frame = null;
   let loaded = null; // which data the frame holds
@@ -25,6 +27,7 @@ export function createWorld(container) {
   let broken = null; // why the engine did not start
   let target = null; // red dot after declaring: {lat, lon, h}
   let photoOn = false, photoSent = null;
+  let light = { scale: 1 }, sized = 1; // a lighter picture for a slow computer (quality.js)
 
   return {
     // world: {set, photo} from areas.json
@@ -37,6 +40,8 @@ export function createWorld(container) {
     },
     start(url) {
       broken = null;
+      sized = 1;
+      try { sessionStorage.removeItem('world-pixel-scale'); } catch { /* private window */ }
       frame = document.createElement('iframe');
       frame.className = 'world';
       frame.tabIndex = -1;
@@ -46,6 +51,9 @@ export function createWorld(container) {
       frame.addEventListener('load', () => {
         if (frame !== mine) return;
         const inside = frame.contentWindow;
+        // The engine has a fallback of its own, only down and also in the middle of a zoom. It rests while its page is hidden,
+        // so it is told so: quality.js decides alone. Nothing else in the engine asks this
+        Object.defineProperty(inside.document, 'hidden', { value: true, configurable: true });
         const keep = (e) => { if (frame === mine && !api()) broken ??= [e.reason?.message ?? e.message, e.reason?.stack].filter(Boolean).join(' ').replace(/https?:\/\/[^\s)]*\//g, '').slice(0, 300); };
         inside.addEventListener('unhandledrejection', keep);
         inside.addEventListener('error', keep);
@@ -60,6 +68,34 @@ export function createWorld(container) {
       frame = loaded = areaSent = target = null;
     },
     setTarget(t) { target = t; },
+    setLight(step) { light = step; },
+    // Fewer dots: the frame itself is smaller, and is stretched over the same place. The engine sees the same shape and field
+    fit(width) {
+      const scale = Math.max(light.scale, Math.min(1, LEAST_WIDTH / width));
+      if (scale === sized) return;
+      sized = scale;
+      const mine = frame, inside = mine.contentWindow;
+      const resize = () => {
+        const small = scale < 1, { style } = mine;
+        style.width = style.height = small ? `round(up, ${scale * 100}%, 1px)` : '';
+        style.right = small ? 'auto' : ''; // the page is right to left, and the frame grows from its left corner
+        style.transformOrigin = small ? '0 0' : '';
+        style.transform = small ? `scale(${1 / scale})` : '';
+      };
+      // After a change of size the engine starts dark and is bright again in some 15 frames. The last picture lies over it and
+      // fades away meanwhile. It can be copied only right after the engine has drawn it, in the same frame
+      inside.requestAnimationFrame(() => {
+        if (frame !== mine) return;
+        const from = inside.document.getElementById('canvas');
+        const cover = Object.assign(document.createElement('canvas'), { className: 'world', width: from.width, height: from.height });
+        cover.getContext('2d').drawImage(from, 0, 0);
+        mine.after(cover);
+        resize();
+        let left = FADE;
+        const fade = () => { cover.style.opacity = left / FADE; if (left-- > 0 && frame === mine) requestAnimationFrame(fade); else cover.remove(); };
+        requestAnimationFrame(fade);
+      });
+    },
     // Starts the engine again from nothing. The browser may take the graphics card away from it when memory runs out
     reload() {
       const url = loaded;
@@ -83,9 +119,10 @@ export function createWorld(container) {
       if (areaSent !== area) { world.setArea(...area); areaSent = area; }
       if (photoOn && photoSent !== frame) { world.startPhoto?.(); photoSent = frame; }
       const { clientWidth: w, clientHeight: h } = container;
+      if (w) this.fit(w);
       const vertical = w > h ? 2 * Math.atan(Math.tan(fov / 2) * h / w) : fov;
       world.setView({ lat, lon, height, heading, pitch, fov: vertical });
-      world.setSensor(look.mode, { ...look.values, resolution: Math.round(resPx) });
+      world.setSensor(look.mode, { ...look.values, resolution: Math.round(resPx), ...(light.flat && { soften: 0 }) });
       const spot = target && world.project(target.lat, target.lon, target.h);
       marker.hidden = !spot;
       if (spot) { marker.style.left = `${spot[0] * 100}%`; marker.style.top = `${spot[1] * 100}%`; }

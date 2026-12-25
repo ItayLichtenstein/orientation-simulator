@@ -66,6 +66,7 @@ float bendThermal(float value, float low, float high) {
 #define NEGATIVE_BUSY_FROM 0.08 // how different the places around are from each other: from here a roof is busy, and from the next one fully
 #define NEGATIVE_BUSY_TO 0.18
 #define NEGATIVE_ALONE 0.55 // added strength of a small thing that stands alone on a busy roof
+const vec2 NEGATIVE_PLACES[9] = vec2[](vec2(0.95534, 0.29552), vec2(-0.95533, -0.29553), vec2(0.31043, 1.36515), vec2(-0.31042, -1.36515), vec2(-1.32048, 1.22325), vec2(1.32049, -1.22324), vec2(1.64951, 2.07865), vec2(-4.53865, -0.72503), vec2(4.95290, -3.26758)); // around a dot, meters. Written out: the angles took time in every dot
 float getNegativeRoof(vec3 place, float calm, float distanceToCamera) {
 	vec2 size = vec2(textureSize(tColor, 0));
 	// Dots of the picture in one meter, along the ground and away from the camera
@@ -73,22 +74,26 @@ float getNegativeRoof(vec3 place, float calm, float distanceToCamera) {
 	vec3 near = vec3(calm, calm * calm, 1.); // sum, sum of squares, count
 	vec3 whole = vec3(getPhotoBrightness(place.b), 0., 1.);
 
-	for (int i = 0; i < 9; i++) {
-		// Six places of the photo 1 to 1.8 m away, and three of its wide brightness up to 6 m away, all on this roof only
-		bool isNear = i < 6;
-		float angle = isNear ? float(i / 2) * 1.0472 + 0.3 + float(i % 2) * 3.1416 : float(i - 6) * 2.4 + 0.9;
-		float away = isNear ? 1. + 0.4 * float(i / 2) : 6.5 * sqrt((float(i - 6) + 0.5) / 3.);
-		vec2 uv = vUv + vec2(cos(angle), sin(angle)) * away * meter / size;
-		vec3 other = texture(tGlow, uv).rgb;
+	vec2 dots = meter / size;
 
-		if (abs(other.r - place.r) < 0.003 && decodeThermalClass(texture(tRoughnessMetalness, uv).y) == THERMAL_ROOF) {
-			float value = getPhotoBrightness(isNear ? dot(texture(tColor, uv).rgb, vec3(0.3, 0.59, 0.11)) : other.b);
+	// Six places of the photo 1 to 1.8 m away, on this roof only
+	for (int i = 0; i < 6; i++) {
+		vec2 uv = vUv + NEGATIVE_PLACES[i] * dots;
 
-			if (isNear) {
-				near += vec3(value, value * value, 1.);
-			} else {
-				whole += vec3(value, value * value, 1.);
-			}
+		if (abs(textureLod(tGlow, uv, 0.).r - place.r) < 0.003 && decodeThermalClass(textureLod(tRoughnessMetalness, uv, 0.).y) == THERMAL_ROOF) {
+			float value = getPhotoBrightness(dot(textureLod(tColor, uv, 0.).rgb, vec3(0.3, 0.59, 0.11)));
+			near += vec3(value, value * value, 1.);
+		}
+	}
+
+	// And three of its wide brightness, up to 6 m away
+	for (int i = 6; i < 9; i++) {
+		vec2 uv = vUv + NEGATIVE_PLACES[i] * dots;
+		vec3 other = textureLod(tGlow, uv, 0.).rgb;
+
+		if (abs(other.r - place.r) < 0.003 && decodeThermalClass(textureLod(tRoughnessMetalness, uv, 0.).y) == THERMAL_ROOF) {
+			float value = getPhotoBrightness(other.b);
+			whole += vec3(value, value * value, 1.);
 		}
 	}
 

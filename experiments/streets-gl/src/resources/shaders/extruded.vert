@@ -94,6 +94,8 @@ uint setEnds(uint plan, uint ends, int columns, float number, vec2 corners, floa
     return plan;
 }
 
+#define PLAIN_LEVELS 3. // a wall may go on so far below its floors (VectorAreaHandler)
+
 void main() {
     if(display > 0u) {
         gl_Position = vec4(2, 0, 0, 1);
@@ -139,7 +141,11 @@ void main() {
         vShades.w = buildingShade;
         vUv = (floor(uv / 4096.) - 1.) * (kind > 3.5 ? vec2(1. / 16., 1. / 64.) : vec2(1. / 1024., 1. / 16.)); // meters; across a tunnel 0-2
     } else if (textureId > 11u) {
-        vUv = mod(uv, 64.) - 0.25;
+        // A corner under the floors, in the plain part of a wall on a slope: its height is below 0, so it took one off the number of floors
+        // above it. Only houses of less than 60 floors have it (VectorAreaHandler), a tower may reach these heights itself
+        float under = step(61., mod(uv.y, 64.)) * step(mod(uv.y, 4096.), 3839.99) * PLAIN_LEVELS;
+        vec2 uv = uv + vec2(0, under);
+        vUv = mod(uv, 64.) - vec2(0.25, 0.25 + under);
         float cells = floor(mod(uv.x, 4096.) / 64.);
         float number = floor(mod(uv.x, 32768.) / 4096.); // which wall of the building
         float corners = floor(mod(uv.y, 65536.) / 4096.); // start + 4 * end: 1 = outward, 2 = inward

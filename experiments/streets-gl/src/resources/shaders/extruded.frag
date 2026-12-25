@@ -481,7 +481,8 @@ vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
     float toEnd = cells * cell.x - at.x;
 
     // Weather: large faint patches, streaks that run down from the roof, dust near the ground
-    float below = floors > 0. ? (floors + 0.3125 - vUv.y) * cell.y : 9.;
+    bool isPlain = floors < 0.5 || vUv.y < 0.; // under the floors, on a slope
+    float below = !isPlain ? (floors + 0.3125 - vUv.y) * cell.y : 9.;
     // Stains of paint and dust have the warmth of the wall: in the thermal picture, with its hard curve, they were clouds
     float isPainted = 1. - isThermalPicture;
     float isKhanYunis = step(4.5, mod(vShades.z, 8.)) * step(mod(vShades.z, 8.), 5.5);
@@ -497,7 +498,7 @@ vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
     }
 
     vec3 weather = vec3(1. + ((patches * 0.10 + grain * 0.09) * (1. - 0.7 * isKhanYunis) - streaks * 0.16) * age);
-    weather *= mix(vec3(1), vec3(0.80, 0.75, 0.68), exp(-max(at.y, 0.) / 0.9) * 0.75 * step(0.5, floors));
+    weather *= mix(vec3(1), vec3(0.80, 0.75, 0.68), exp(-max(at.y, 0.) / 0.9) * (isPlain ? 0. : 0.75));
 
     wallHeat = 0.5 + patches * 0.045 + (smoothstep(0., 11., at.y) - 0.6) * 0.02; // patches, and more sun higher up
 
@@ -509,7 +510,7 @@ vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
     float rim = getRim(below, footprint.y, RIM_WALL) * RIM_COLOR;
     weather = mix(weather, vec3(RIM_LIGHT), rim);
 
-    if (floors < 0.5) {
+    if (isPlain) {
         return wall * weather;
     }
 

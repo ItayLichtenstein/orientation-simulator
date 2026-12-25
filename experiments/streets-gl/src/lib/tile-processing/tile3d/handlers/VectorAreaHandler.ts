@@ -39,6 +39,7 @@ import {BuildingStand, getBuildingStand, getWallPoints} from "~/lib/tile-process
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
 
 const TileSize = 611.4962158203125;
+const MaxPlainLevels = 2.9; // of a wall below its floors. PLAIN_LEVELS in extruded.vert leaves room for them
 
 export default class VectorAreaHandler implements Handler {
 	private readonly osmReference: OSMReference;
@@ -515,6 +516,13 @@ export default class VectorAreaHandler implements Handler {
 		const lowerHeight = lowerFloors * floorSize;
 		const wallBase = base - lowerHeight;
 
+		// The plain wall under the floors is the same wall, only longer. A second wall for it, under nearly every house of a
+		// hilly city, was a third of all the triangles of the houses
+		const height = (facadeHeightOverride ?? (buildingHeight - this.descriptor.buildingRoofHeight)) + lowerHeight;
+		const plainHeight = this.descriptor.buildingMinHeight === 0 ? Math.max(0, wallBase - bottom) : 0;
+		const isOneWall = hasWindows && height > 0 && levels + lowerFloors < 60 &&
+			plainHeight / height * (levels + lowerFloors) < MaxPlainLevels;
+
 		builder.addWalls({
 			terrainHeight: wallBase,
 			levels: levels + lowerFloors,
@@ -522,20 +530,21 @@ export default class VectorAreaHandler implements Handler {
 			windowWidth: facadeParams.windowWidth,
 			windowRule: this.getWindowRule(city, realHeight),
 			minHeight: this.descriptor.buildingMinHeight,
-			height: (facadeHeightOverride ?? (buildingHeight - this.descriptor.buildingRoofHeight)) + lowerHeight,
+			height,
+			plainHeight: isOneWall ? plainHeight : 0,
 			skirt: skirt,
 			color: facadeParams.color,
 			textureIdWall: facadeParams.textureIdWall,
 			textureIdWindow: hasWindows ? FirstCityTextureId + 8 * this.getFacadeCode(city) : facadeParams.textureIdWall
 		});
 
-		if (bottom < wallBase && this.descriptor.buildingMinHeight === 0) {
+		if (plainHeight > 0 && !isOneWall) {
 			builder.addWalls({
 				terrainHeight: bottom,
-				levels: (wallBase - bottom) / 4,
+				levels: plainHeight / 4,
 				windowWidth: facadeParams.windowWidth,
 				minHeight: 0,
-				height: wallBase - bottom,
+				height: plainHeight,
 				skirt: null,
 				color: facadeParams.color,
 				textureIdWall: facadeParams.textureIdWall,

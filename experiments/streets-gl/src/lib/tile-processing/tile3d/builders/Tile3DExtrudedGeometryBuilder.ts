@@ -139,6 +139,7 @@ export default class Tile3DExtrudedGeometryBuilder {
 			textureIdWall,
 			windowRule,
 			floorHeightCode = 0,
+			plainHeight = 0,
 			isFoundation = false
 		}: {
 			terrainHeight: number;
@@ -152,6 +153,7 @@ export default class Tile3DExtrudedGeometryBuilder {
 			textureIdWall: number;
 			windowRule?: WindowRule;
 			floorHeightCode?: number; // height of a floor for the shader, 0-7 (getFloorHeightCode)
+			plainHeight?: number; // the wall goes on so far below its floors, without windows
 			isFoundation?: boolean; // a wall below the floors of a building, whose footprint is already there
 		}
 	): void {
@@ -212,12 +214,15 @@ export default class Tile3DExtrudedGeometryBuilder {
 				uvOffset.y += 64 * Math.min(62, Math.floor(levels)) + 65536 * floorHeightCode;
 			}
 
+			const plainLevels = plainHeight / (height - minHeight) * levels;
+			uvOffset.y -= plainLevels;
+
 			for (const ring of this.multipolygon.rings) {
 				const walls = WallsBuilder.build({
 					vertices: ring.nodes.slice(),
-					minHeight,
+					minHeight: minHeight - plainHeight,
 					height: height,
-					levels,
+					levels: levels + plainLevels,
 					windowWidth,
 					textureIdWall,
 					textureIdWindow,

@@ -927,6 +927,19 @@ void drawGreenhouse(vec3 photo, vec3 around) {
 }
 #endif
 
+// Roofs of Tel Aviv, only by day. The photo has a yellow tint there, the same amount in dark and in light, and toneDownPhoto presses
+// its light roofs into one grey: the tint is taken out and the steps between dark and light are opened again, with a soft top so
+// that no roof burns out, and shade gets no darker than in step with the rest. The same rule at every dot, so nothing is drawn, and plants stay green
+#if HAS_TEL_AVIV == 1
+vec3 getTelAvivRoof(vec3 photo) {
+    const vec3 weights = vec3(0.3, 0.59, 0.11);
+    vec3 color = max(photo + vec3(-0.010, -0.007, 0.014) * smoothstep(0.1, 0.45, dot(photo, weights)), 0.);
+    float light = dot(color, weights);
+    float gain = pow(max(light, 0.36) / 0.50, 1.3);
+    return color * gain * pow(1. + pow(light * gain / 0.66, 8.), -0.125);
+}
+#endif
+
 void main() {
     outMotion = getMotionVector(vClipPos, vClipPosPrev);
     outObjectId = vObjectId;
@@ -980,6 +993,11 @@ void main() {
             if (isGreenhouse) {
                 drawGreenhouse(roofPhoto, roofAround);
                 return;
+            }
+            #endif
+            #if HAS_TEL_AVIV == 1
+            if (isThermalPicture < 0.5 && vIsRoof > 0.5 && vIsRoof < 1.5) {
+                outColor.rgb = getTelAvivRoof(outColor.rgb);
             }
             #endif
             if (vWall.x > 0.5) {

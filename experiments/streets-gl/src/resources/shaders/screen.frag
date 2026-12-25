@@ -60,6 +60,19 @@ vec4 getSoftEdge(vec2 uv, vec3 center) {
 	return vec4(color / 17., smoothstep(start, start * 4., edge));
 }
 
+// How the thermal camera turns warmth into grey: dark and hard. Things as warm as SCENE_MIDDLE become SCREEN_MIDDLE, the
+// slope there is the contrast, and both ends bend softly, so that shade does not become a black hole
+#define SCENE_MIDDLE .40
+#define SCREEN_MIDDLE .33
+#define SCREEN_LOW .075
+#define SCREEN_HIGH .96
+
+vec3 getThermalGrey(vec3 warmth, float contrast) {
+	vec3 away = (warmth - SCENE_MIDDLE) * contrast;
+	vec3 room = mix(vec3(SCREEN_MIDDLE - SCREEN_LOW), vec3(SCREEN_HIGH - SCREEN_MIDDLE), step(0., away));
+	return SCREEN_MIDDLE + room * tanh(away / room);
+}
+
 // The picture as the sensor delivers it, day or thermal: a limited number of soft pixels, sharpened edges,
 // its own contrast, and grain
 vec3 getSensorPicture(vec2 uv) {
@@ -86,7 +99,7 @@ vec3 getSensorPicture(vec2 uv) {
 		value = mix(value, vec3(0.70, 0.74, 0.78), sensorColor.y);
 	}
 
-	value = 0.5 + (value - (isThermal ? 0.47 : 0.5)) * sensor.y + sensorLook.x;
+	value = (isThermal ? getThermalGrey(value, sensor.y) : 0.5 + (value - 0.5) * sensor.y) + sensorLook.x;
 
 	vec2 cell = floor(uv / pixel);
 	float grain = sensorHash(cell + floor(sensorTime * 25.) * 17.) + sensorHash(cell * 1.7 + floor(sensorTime * 25.) * 31.) - 1.;

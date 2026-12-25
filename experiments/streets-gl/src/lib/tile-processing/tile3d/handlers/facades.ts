@@ -41,8 +41,9 @@ export function getFloorCount(city: City, height: number, mercatorScale: number)
 
 	switch (city) {
 		case City.Gaza:
-		case City.KhanYunis: // as in the census
+		case City.KhanYunis: // as in the census, and from four floors on one row of windows less (the user's choice, 25.12)
 			floors = (height - 1) / 3.7;
+			if (Math.round(floors) > 3) floors -= 1;
 			break;
 		case City.SouthLebanon:
 			floors = (height - 1.2) / 3.7;
@@ -58,6 +59,20 @@ export function getFloorCount(city: City, height: number, mercatorScale: number)
 	}
 
 	return Math.min(62, Math.max(1, Math.round(floors)));
+}
+
+// The height of a floor for the shader, 0 to 7 in steps of 0.35 m. In Gaza and Khan Yunis three rows of windows and more may
+// be up to 5.3 m apart. There a code over 3 with three rows also says that the house has four floors (extruded.vert, isBlock)
+export function getFloorHeightCode(city: City, height: number, floorCount: number, floorHeight: number): number {
+	if ((city !== City.Gaza && city !== City.KhanYunis) || floorCount < 3) {
+		return Math.max(0, Math.min(7, Math.round((floorHeight - 1.9) / 0.35)));
+	}
+
+	const code = Math.max(0, Math.min(7, Math.round((floorHeight - 2.98) / 0.35)));
+
+	if (floorCount > 3) return code;
+
+	return Math.round((height - 1) / 3.7) > 3 ? Math.max(4, code) : Math.min(3, code);
 }
 
 export function getTelAvivPart(

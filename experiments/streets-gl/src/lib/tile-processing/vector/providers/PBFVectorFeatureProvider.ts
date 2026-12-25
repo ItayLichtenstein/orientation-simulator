@@ -1,4 +1,5 @@
 import fetchAgain from "~/lib/tile-processing/fetchAgain";
+import mayExist from "~/lib/tile-processing/vector/providers/existingSquares";
 import {BasePath} from "~/app/drone/Drone";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import Pbf from 'pbf';
@@ -106,8 +107,8 @@ export default class PBFVectorFeatureProvider implements FeatureProvider<VectorF
 		const size = 40075016.68 / (1 << zoom);
 		const url = PBFVectorFeatureProvider.getTileURL(x, y, zoom);
 		// Our own copy first; areas we did not save come from the Streets GL server
-		const local = await fetchAgain(`${BasePath}/tiles/${zoom}/${x}/${y}`);
-		const response = local.ok ? local : await fetchAgain(url, {
+		const local = await mayExist('tiles', x, y) ? await fetchAgain(`${BasePath}/tiles/${zoom}/${x}/${y}`) : null;
+		const response = local?.ok ? local : await fetchAgain(url, {
 			method: 'GET'
 		});
 

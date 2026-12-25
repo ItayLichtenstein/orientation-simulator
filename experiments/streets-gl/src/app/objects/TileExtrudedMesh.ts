@@ -4,6 +4,46 @@ import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer"
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import Vec3 from "~/lib/math/Vec3";
 import {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
+import {FirstCityTextureId} from "~/lib/tile-processing/tile3d/builders/WallsBuilder";
+import {FirstGreenhouseTextureId} from "~/lib/tile-processing/tile3d/builders/GreenhouseBuilder";
+
+const FirstWallTextureId = 12; // before it are the roofs
+
+// What the shader of the buildings needs for a tile (HAS_... in extruded.frag)
+export enum TileContents {
+	TelAviv = 1,
+	OtherWindows = 2,
+	Greenhouses = 4
+}
+
+function getContents(textureIds: Uint8Array): TileContents {
+	const has = new Uint8Array(256);
+	let contents = 0;
+
+	for (let i = 0; i < textureIds.length; i++) {
+		has[textureIds[i]] = 1;
+	}
+
+	for (let id = FirstWallTextureId; id < has.length; id++) {
+		if (!has[id]) {
+			continue;
+		}
+
+		// As extruded.vert reads it: 8 x (the city, or 10 + part of Tel Aviv) + the number of the wall
+		const city = (id - FirstCityTextureId) >> 3;
+
+		if (id >= FirstGreenhouseTextureId) {
+			contents |= TileContents.Greenhouses;
+		} else if (city === 4 || city > 9) {
+			contents |= TileContents.TelAviv;
+		} else if (city >= 0 || id % 2 === 0) { // of the walls before the cities the odd ones have no windows
+			contents |= TileContents.OtherWindows;
+		}
+	}
+
+	// Two usual programs and a few rare ones, not one for every combination
+	return contents === 0 || contents === TileContents.Greenhouses ? contents | TileContents.OtherWindows : contents;
+}
 
 interface MeshDisplayBufferPatch {
 	start: number;
@@ -13,10 +53,13 @@ interface MeshDisplayBufferPatch {
 
 export default class TileExtrudedMesh extends RenderableObject3D {
 	public mesh: AbstractMesh = null;
+	public readonly contents: TileContents;
 	private meshDisplayBufferPatches: MeshDisplayBufferPatch[] = [];
 
 	public constructor(private buffers: Tile3DBuffersExtruded) {
 		super();
+
+		this.contents = getContents(buffers.textureIdBuffer);
 
 		const box = buffers.boundingBox;
 

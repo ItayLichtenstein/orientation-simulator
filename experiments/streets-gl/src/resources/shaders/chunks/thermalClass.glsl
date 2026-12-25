@@ -9,5 +9,6 @@
 #define THERMAL_PAVING 8.
 #define THERMAL_METAL 9.
 #define THERMAL_RUBBLE 10.
+#define THERMAL_GREENHOUSE 11.
 #define encodeThermalClass(id) ((id) / 16.)
 #define decodeThermalClass(value) floor((value) * 16. + 0.5)

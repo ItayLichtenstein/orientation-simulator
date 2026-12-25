@@ -50,6 +50,8 @@ uniform CSM {
 #include <thermalClass>
 
 #if THERMAL == 1
+	#define CALM_METERS .22
+	#define CALM_RANGE .035
 	#include <getThermalValue>
 #endif
 
@@ -58,6 +60,36 @@ uniform CSM {
 #include <atmosphere>
 #include <reconstructPositionFromDepth>
 
+#if THERMAL == 1
+// The photo was enlarged and packed: its grain and small stains would become spots that look like things. Dots around that
+// are almost as bright are averaged, so weak marks go flat and the edges of real things stay
+float getCalmBrightness(float distanceToCamera, float id) {
+	float middle = getPhotoBrightness(dot(texture(tColor, vUv).rgb, vec3(0.3, 0.59, 0.11)));
+
+	if (id == THERMAL_WALL || id == THERMAL_GLASS || id == THERMAL_TREE || id == THERMAL_METAL) {
+		return middle;
+	}
+
+	vec2 size = vec2(textureSize(tColor, 0));
+	// One dot of the photo, in dots of the picture
+	float reach = clamp(CALM_METERS / (distanceToCamera * projectionMatrixInverse[1][1] * 2. / size.y), 0.8, 14.);
+	float sum = middle;
+	float weights = 1.;
+
+	for (int i = 0; i < 8; i++) {
+		float angle = float(i) * 0.7854 + 0.39;
+		bool isNear = i % 2 == 0;
+		vec2 uv = vUv + vec2(cos(angle), sin(angle)) * (isNear ? 1. : 2.) * reach / size;
+		float value = getPhotoBrightness(dot(texture(tColor, uv).rgb, vec3(0.3, 0.59, 0.11)));
+		float away = (value - middle) / CALM_RANGE;
+		float weight = exp(-away * away) * (isNear ? 1. : 0.7);
+		sum += value * weight;
+		weights += weight;
+	}
+
+	return sum / weights;
+}
+#endif
 
 struct Light {
 	vec3 direction;
@@ -408,10 +440,13 @@ void main() {
 			occlusion = texture(tSSAO, vUv).r;
 		#endif
 
+		float thermalClass = decodeThermalClass(roughnessMetalness.y);
+		vec3 place = texture(tGlow, vUv).rgb;
 		float thermal = getThermalValue(
-			decodeThermalClass(roughnessMetalness.y),
-			texture(tGlow, vUv).rgb,
+			thermalClass,
+			place,
 			texture(tColor, vUv).rgb,
+			getCalmBrightness(-position.z, thermalClass),
 			max(dot(worldNormal, -CSMLightDirectionAndIntensity.xyz), 0.) * shadowFactor,
 			shadowFactor,
 			occlusion,

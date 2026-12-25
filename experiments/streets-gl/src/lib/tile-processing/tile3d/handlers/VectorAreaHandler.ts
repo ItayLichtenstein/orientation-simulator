@@ -31,8 +31,10 @@ import {
 	getBuildingRandom,
 	getCity,
 	getFloorCount,
+	getFloorHeightCode,
 	getTelAvivPart
 } from "~/lib/tile-processing/tile3d/handlers/facades";
+import getSlope from "~/lib/tile-processing/tile3d/handlers/getSlope";
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
 
 const TileSize = 611.4962158203125;
@@ -46,6 +48,7 @@ export default class VectorAreaHandler implements Handler {
 	private tileY: number = 0;
 	private terrainMinHeight: number = 0;
 	private terrainMaxHeight: number = 0;
+	private getGround: (x: number, z: number) => number = () => this.terrainMinHeight; // under a greenhouse
 	private multipolygon: Tile3DMultipolygon = null;
 	private instances: Tile3DInstance[] = [];
 
@@ -135,6 +138,10 @@ export default class VectorAreaHandler implements Handler {
 
 					this.terrainMinHeight = minHeight;
 					this.terrainMaxHeight = maxHeight;
+
+					if (this.descriptor.buildingGreenhouse) {
+						this.getGround = getSlope(positions, heights);
+					}
 				}
 			};
 		}
@@ -442,6 +449,18 @@ export default class VectorAreaHandler implements Handler {
 			return [builder.getGeometry()];
 		}
 
+		if (this.descriptor.buildingGreenhouse) {
+			builder.addGreenhouse({
+				greenhouse: this.descriptor.buildingGreenhouse,
+				height: this.descriptor.buildingHeight,
+				mercatorScale: this.mercatorScale,
+				photoShift: this.descriptor.buildingPhotoShift,
+				getGround: this.getGround
+			});
+
+			return [builder.getGeometry(), builder.getTerrainMaskGeometry()];
+		}
+
 		const noDefaultRoof = builder.getAreaToOMBBRatio() < 0.75 || multipolygon.getArea() < 10;
 		const roofParams = this.getRoofParams(noDefaultRoof);
 		const facadeParams = this.getFacadeParams();
@@ -479,7 +498,7 @@ export default class VectorAreaHandler implements Handler {
 		builder.addWalls({
 			terrainHeight: facadeMinHeight,
 			levels,
-			floorHeightCode: Math.max(0, Math.min(7, Math.round((floorHeight - 1.9) / 0.35))),
+			floorHeightCode: getFloorHeightCode(city, facadeHeight, floorCount, floorHeight),
 			windowWidth: facadeParams.windowWidth,
 			windowRule: this.getWindowRule(city, realHeight),
 			minHeight: this.descriptor.buildingMinHeight,

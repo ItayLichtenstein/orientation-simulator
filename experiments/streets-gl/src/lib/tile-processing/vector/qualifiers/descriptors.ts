@@ -30,6 +30,10 @@ export interface VectorPolylineDescriptor {
 // Corners of a roof: east and south in the tile, then the shift of this corner in the aerial photo [east, south]
 export type RoofLine = [number, number, number, number][];
 
+// A greenhouse: direction of its tunnels in degrees from north clockwise, its cover (0 = clear plastic, 1 = netting, 2 = white), then
+// the lines between the tunnels, as parts of the width of the outline toward direction + 90 (0-1)
+export type Greenhouse = [number, number, ...number[]];
+
 export interface VectorAreaDescriptor {
 	label?: string;
 	type: 'building' | 'buildingPart' | 'asphalt' | 'roadwayIntersection' | 'pavement' | 'water' | 'farmland' |
@@ -60,6 +64,7 @@ export interface VectorAreaDescriptor {
 	buildingPhotoShift?: [number, number];
 	// The same for every corner of the roof, where one shift is not enough
 	buildingRoofLine?: RoofLine;
+	buildingGreenhouse?: Greenhouse;
 	ombb?: OMBBResult;
 	poi?: Vec3;
 }

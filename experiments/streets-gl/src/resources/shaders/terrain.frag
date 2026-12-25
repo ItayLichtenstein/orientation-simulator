@@ -230,7 +230,8 @@ void main() {
             vec3 surroundings = vec3(0, 0, dot(outColor.rgb, vec3(0.3, 0.59, 0.11)));
         #endif
         outGlow = vec3(0.5, surroundings.x, surroundings.z);
-        outRoughnessMetalnessF0.y = encodeThermalClass(waterFactor > 0.5 ? THERMAL_WATER : THERMAL_GROUND);
+        // Not waterFactor: that one leaves out the squares that draw their own water, and in this mode they draw none
+        outRoughnessMetalnessF0.y = encodeThermalClass(waterSample > 0.5 ? THERMAL_WATER : THERMAL_GROUND);
     #endif
 
     outMotion = getMotionVector(vClipPos, vClipPosPrev);

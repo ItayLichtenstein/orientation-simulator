@@ -1,9 +1,10 @@
 import fetchAgain from "~/lib/tile-processing/fetchAgain";
 import {VectorTile} from "~/lib/tile-processing/vector/providers/pbf/VectorTile";
+import mayExist from "~/lib/tile-processing/vector/providers/existingSquares";
 import {BasePath, DataSet, IsBakeWorker} from "~/app/drone/Drone";
 import findTrees from "~/lib/tile-processing/vector/providers/findTrees";
 import measurePhotoShifts, {PhotoBuilding} from "~/lib/tile-processing/vector/providers/measurePhotoShifts";
-import {RoofLine} from "~/lib/tile-processing/vector/qualifiers/descriptors";
+import {Greenhouse, RoofLine} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 
 type HeightPoint = [number, number, number];
 
@@ -258,6 +259,7 @@ interface PreparedData {
 	roofFrom?: Record<number, [number, number]>; // instead of shift, where a taller building hides the roof in the photo (scripts-clean-ground.py)
 	roofLine?: Record<number, RoofLine>; // the roof as seen in the photo, corner by corner, where one shift is not enough
 	wall?: Record<number, number>; // colors of walls, taken from photos
+	greenhouse?: Record<number, Greenhouse>; // drawn as a row of plastic tunnels (GreenhouseBuilder.ts). Only from a list that was checked by eye, never from the OSM tag
 	rubble: Record<number, number>;
 	trees: number[]; // east, south, height
 	added?: ([number, number][] | [number, number][][])[]; // buildings that are missing in OSM: an outline, or an outline and its holes
@@ -286,13 +288,17 @@ function getPreparedURL(tileX: number, tileY: number, zoom: number): string {
 }
 
 async function applyPreparedData(tile: VectorTile.Tile, buildings: BuildingFeatures, tileX: number, tileY: number, zoom: number): Promise<boolean> {
+	if (!await mayExist(`data/${DataSet}`, tileX, tileY)) {
+		return false;
+	}
+
 	const response = await fetchAgain(getPreparedURL(tileX, tileY, zoom));
 
 	if (!response.ok) {
 		return false;
 	}
 
-	const {height, shift, rubble, trees, added, outline, roofFrom, roofLine, wall}: PreparedData = await response.json();
+	const {height, shift, rubble, trees, added, outline, roofFrom, roofLine, wall, greenhouse}: PreparedData = await response.json();
 
 	if (added) {
 		buildings.push(...addBuildings(tile, added, tileX, tileY));
@@ -324,6 +330,10 @@ async function applyPreparedData(tile: VectorTile.Tile, buildings: BuildingFeatu
 
 		if (wall?.[i]) {
 			feature.tags.color = wall[i];
+		}
+
+		if (greenhouse?.[i]) {
+			feature.tags.greenhouse = <any>greenhouse[i];
 		}
 
 		if (roofLine?.[i]) {

@@ -19,7 +19,8 @@ import MansardRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/Mans
 import QuadrupleSaltboxRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/QuadrupleSaltboxRoofBuilder";
 import WallsBuilder, {WindowRule} from "~/lib/tile-processing/tile3d/builders/WallsBuilder";
 import packRoofEdges from "~/lib/tile-processing/tile3d/builders/packRoofEdges";
-import {RoofLine} from "~/lib/tile-processing/vector/qualifiers/descriptors";
+import GreenhouseBuilder from "~/lib/tile-processing/tile3d/builders/GreenhouseBuilder";
+import {Greenhouse, RoofLine} from "~/lib/tile-processing/vector/qualifiers/descriptors";
 import Config from "~/app/Config";
 import OrientedGabledRoofBuilder from "~/lib/tile-processing/tile3d/builders/roofs/OrientedGabledRoofBuilder";
 import Vec3 from "~/lib/math/Vec3";
@@ -149,7 +150,7 @@ export default class Tile3DExtrudedGeometryBuilder {
 			textureIdWindow: number;
 			textureIdWall: number;
 			windowRule?: WindowRule;
-			floorHeightCode?: number; // height of a floor for the shader, in steps of 0.35 m from 1.9 m, 0-7
+			floorHeightCode?: number; // height of a floor for the shader, 0-7 (getFloorHeightCode)
 		}
 	): void {
 		const noWalls = minHeight >= height;
@@ -360,6 +361,38 @@ export default class Tile3DExtrudedGeometryBuilder {
 			textureId: ExtrudedTextures.RoofConcrete,
 			heightOffset: terrainHeight
 		});
+	}
+
+	public addGreenhouse(
+		{
+			greenhouse,
+			height,
+			mercatorScale,
+			photoShift,
+			getGround
+		}: {
+			greenhouse: Greenhouse;
+			height: number;
+			mercatorScale: number;
+			photoShift: [number, number];
+			getGround: (x: number, z: number) => number;
+		}
+	): void {
+		const geometry = new GreenhouseBuilder({
+			multipolygon: this.multipolygon,
+			greenhouse,
+			height,
+			mercatorScale,
+			photoShift,
+			getGround
+		}).build();
+
+		this.addAndPaintGeometry({
+			...geometry,
+			color: 0xffffff,
+			heightOffset: 0
+		});
+		this.addMaskGeometry(this.multipolygon.getFootprint({height: 0, flip: false}).positions);
 	}
 
 	public addRoof(params: {

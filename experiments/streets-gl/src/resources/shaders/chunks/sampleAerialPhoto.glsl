@@ -1,5 +1,6 @@
 #define PHOTO_TILE_PIXELS 256.
 #define PHOTO_SPARE_TILES 2.
+#define ROOF_AROUND 5. // meters, the "usual" brightness of a place for the thermal picture
 
 float getPhotoMask(vec2 uv, float scale) {
     vec2 d = abs(uv - 0.5);
@@ -80,12 +81,15 @@ vec3 sampleAerialPhotoAround(float meters, vec2 away, vec3 fallback) {
 
 // What the thermal picture needs to know about the place: plants, red tiles, usual brightness
 // Call it after sampleAerialPhoto
-vec3 getThermalSurroundingsAway(vec3 photo, vec2 away) {
-    vec3 around = sampleAerialPhotoAround(4., away, photo);
+vec3 getThermalKind(vec3 around) {
     float sum = around.r + around.g + around.b + 0.08; // in the dark the color is only noise, and counts less
     float plants = smoothstep(0.02, 0.10, (2. * around.g - around.r - around.b) / sum);
     float redTiles = smoothstep(0.08, 0.18, (around.r - around.b) / sum) * smoothstep(1.10, 1.26, around.r / (around.g + 0.001));
     return vec3(plants, redTiles, dot(around, vec3(0.3, 0.59, 0.11)));
+}
+
+vec3 getThermalSurroundingsAway(vec3 photo, vec2 away) {
+    return getThermalKind(sampleAerialPhotoAround(ROOF_AROUND, away, photo));
 }
 
 vec3 getThermalSurroundings(vec3 photo) {

@@ -5,13 +5,14 @@ import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
 import {AerialRoofsEnabled} from "~/app/terrain/AerialPhoto";
 import ResourceLoader from "~/app/world/ResourceLoader";
+import {TileContents} from "~/app/objects/TileExtrudedMesh";
 
 export default class ExtrudedMeshMaterialContainer extends MaterialContainer {
-	public constructor(renderer: AbstractRenderer) {
+	public constructor(renderer: AbstractRenderer, contents: TileContents) {
 		super(renderer);
 
 		this.material = this.renderer.createMaterial({
-			name: 'Extruded mesh material',
+			name: `Extruded mesh material ${contents}`, // every program has its own name: a mesh keeps the places of its attributes by it
 			uniforms: [
 				{
 					name: 'photoTransform0',
@@ -69,6 +70,11 @@ export default class ExtrudedMeshMaterialContainer extends MaterialContainer {
 					type: RendererTypes.UniformType.Float1,
 					value: new Float32Array(1)
 				}, {
+					name: 'isThermalPicture',
+					block: 'PerMaterial',
+					type: RendererTypes.UniformType.Float1,
+					value: new Float32Array(1)
+				}, {
 					name: 'tMap',
 					block: null,
 					type: RendererTypes.UniformType.Texture2DArray,
@@ -88,6 +94,9 @@ export default class ExtrudedMeshMaterialContainer extends MaterialContainer {
 				}
 			],
 			defines: {
+				HAS_TEL_AVIV: contents & TileContents.TelAviv ? '1' : '0',
+				HAS_OTHER_WINDOWS: contents & TileContents.OtherWindows ? '1' : '0',
+				HAS_GREENHOUSES: contents & TileContents.Greenhouses ? '1' : '0',
 				DRONE_MODE: DroneMode ? '1' : '0',
 				USE_PHOTO_ROOFS: AerialRoofsEnabled ? '1' : '0'
 			},

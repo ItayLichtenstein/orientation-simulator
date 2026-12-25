@@ -21,6 +21,7 @@ import TerrainMaterialContainer from "../materials/TerrainMaterialContainer";
 import TreeMaterialContainer from "../materials/TreeMaterialContainer";
 import Vec2 from "~/lib/math/Vec2";
 import VehicleSystem from "../../systems/VehicleSystem";
+import {TileContents} from "../../objects/TileExtrudedMesh";
 import AircraftMaterialContainer from "../materials/AircraftMaterialContainer";
 import AbstractTexture2D from "~/lib/renderer/abstract-renderer/AbstractTexture2D";
 import MathUtils from "~/lib/math/MathUtils";
@@ -77,7 +78,7 @@ export default class GBufferPass extends Pass<{
 }> {
 	private readonly photos: AerialPhoto[] = [];
 	private readonly hiddenGround: HiddenGround;
-	private extrudedMeshMaterial: AbstractMaterial;
+	private readonly extrudedMeshMaterials: Map<TileContents, AbstractMaterial> = new Map();
 	private projectedMeshMaterial: AbstractMaterial;
 	private huggingMeshMaterial: AbstractMaterial;
 	private skyboxMaterial: AbstractMaterial;
@@ -156,9 +157,9 @@ export default class GBufferPass extends Pass<{
 		this.huggingMeshMaterial.getUniform<UniformTexture2DArray>('tMap').value =
 			<AbstractTexture2DArray>this.manager.texturePool.get('projectedMesh');
 
-		this.extrudedMeshMaterial = new ExtrudedMeshMaterialContainer(this.renderer).material;
-		this.extrudedMeshMaterial.getUniform<UniformTexture2DArray>('tMap').value =
-			<AbstractTexture2DArray>this.manager.texturePool.get('extrudedMesh');
+		// The usual ones are sent to the compiler now, the rest with the first tile that needs them
+		this.getExtrudedMeshMaterial(TileContents.OtherWindows);
+		this.getExtrudedMeshMaterial(TileContents.TelAviv);
 
 		this.aircraftMaterial = new AircraftMaterialContainer(this.renderer).material;
 		this.aircraftMaterial.getUniform<UniformTexture2DArray>('tMap').value =
@@ -227,33 +228,58 @@ export default class GBufferPass extends Pass<{
 		skybox.draw();
 	}
 
+	private getExtrudedMeshMaterial(contents: TileContents): AbstractMaterial {
+		let material = this.extrudedMeshMaterials.get(contents);
+
+		if (!material) {
+			material = new ExtrudedMeshMaterialContainer(this.renderer, contents).material;
+			material.getUniform<UniformTexture2DArray>('tMap').value =
+				<AbstractTexture2DArray>this.manager.texturePool.get('extrudedMesh');
+			this.extrudedMeshMaterials.set(contents, material);
+		}
+
+		return material;
+	}
+
 	private renderExtrudedMeshes(): void {
 		const windowLightThreshold = this.manager.systemManager.getSystem(MapTimeSystem).windowLightThreshold;
 		const camera = this.manager.sceneSystem.objects.camera;
-		const tiles = this.manager.sceneSystem.objects.tiles;
+		const groups: Map<AbstractMaterial, Tile[]> = new Map();
 
-		this.setPhotoTextures(this.extrudedMeshMaterial);
-		this.renderer.useMaterial(this.extrudedMeshMaterial);
-
-		this.extrudedMeshMaterial.getUniform('projectionMatrix', 'PerMaterial').value = new Float32Array(camera.jitteredProjectionMatrix.values);
-		this.extrudedMeshMaterial.getUniform<UniformFloat1>('windowLightThreshold', 'PerMaterial').value[0] = windowLightThreshold;
-		this.extrudedMeshMaterial.updateUniformBlock('PerMaterial');
-
-		for (const tile of tiles) {
-			if (!tile.extrudedMesh || !tile.extrudedMesh.inCameraFrustum(camera)) {
+		for (const tile of this.manager.sceneSystem.objects.tiles) {
+			if (!tile.extrudedMesh) {
 				continue;
 			}
 
-			const mvMatrix = Mat4.multiply(camera.matrixWorldInverse, tile.matrixWorld);
-			const mvMatrixPrev = Mat4.multiply(this.cameraMatrixWorldInversePrev, tile.matrixWorld);
+			// Also for a tile outside the picture: its program is ready when the camera turns there
+			const material = this.getExtrudedMeshMaterial(tile.extrudedMesh.contents);
 
-			this.extrudedMeshMaterial.getUniform('modelViewMatrix', 'PerMesh').value = new Float32Array(mvMatrix.values);
-			this.extrudedMeshMaterial.getUniform('modelViewMatrixPrev', 'PerMesh').value = new Float32Array(mvMatrixPrev.values);
-			this.extrudedMeshMaterial.getUniform<UniformFloat1>('tileId', 'PerMesh').value[0] = tile.localId;
-			this.setPhotoTransforms(this.extrudedMeshMaterial, tile.position.x, tile.position.z);
-			this.extrudedMeshMaterial.updateUniformBlock('PerMesh');
+			if (tile.extrudedMesh.inCameraFrustum(camera)) {
+				groups.set(material, [...(groups.get(material) ?? []), tile]);
+			}
+		}
 
-			tile.extrudedMesh.draw();
+		for (const [material, tiles] of groups) {
+			this.setPhotoTextures(material);
+			this.renderer.useMaterial(material);
+
+			material.getUniform('projectionMatrix', 'PerMaterial').value = new Float32Array(camera.jitteredProjectionMatrix.values);
+			material.getUniform<UniformFloat1>('windowLightThreshold', 'PerMaterial').value[0] = windowLightThreshold;
+			material.getUniform<UniformFloat1>('isThermalPicture', 'PerMaterial').value[0] = DroneMode && DroneState.thermal ? 1 : 0;
+			material.updateUniformBlock('PerMaterial');
+
+			for (const tile of tiles) {
+				const mvMatrix = Mat4.multiply(camera.matrixWorldInverse, tile.matrixWorld);
+				const mvMatrixPrev = Mat4.multiply(this.cameraMatrixWorldInversePrev, tile.matrixWorld);
+
+				material.getUniform('modelViewMatrix', 'PerMesh').value = new Float32Array(mvMatrix.values);
+				material.getUniform('modelViewMatrixPrev', 'PerMesh').value = new Float32Array(mvMatrixPrev.values);
+				material.getUniform<UniformFloat1>('tileId', 'PerMesh').value[0] = tile.localId;
+				this.setPhotoTransforms(material, tile.position.x, tile.position.z);
+				material.updateUniformBlock('PerMesh');
+
+				tile.extrudedMesh.draw();
+			}
 		}
 	}
 

@@ -1,66 +1,95 @@
 #define GLASS_SHADE 0.480
 #define GLASS_SUN 0.680
-// How warm a surface looks around noon, 0 = cold and dark, 1 = hot and bright. Each material gets its own even level, and
-// the photo adds the fine details on top of it: only how a dot differs from the place around it, so that shade and stains
-// of the photo do not turn into cold holes.
+// How warm a surface looks around noon to a cooled thermal camera (white hot), 0 = cold and dark, 1 = hot and bright.
+// What is bright in the sun is bright here, shade is cooler. A material has its own level, and the photo gives the
+// differences inside it: in full how a dot differs from the place around it, and weaker how the place differs from others.
 // place: r = a random number per building, g = window (walls), red tiles (roofs) or plants (ground), b = usual brightness, and on
 // walls how warm this part of the wall is (0.5 = as the whole wall, 0 = not known)
 float getPhotoBrightness(float value) {
 	return value * (1. + 0.65 * smoothstep(0.25, 0.56, value)); // undoes the toning down in sampleAerialPhoto
 }
 
-float getThermalValue(float id, vec3 place, vec3 photo, float sunlight, float shadow, float occlusion, float up, float distanceToCamera) {
-	float brightness = getPhotoBrightness(dot(photo, vec3(0.3, 0.59, 0.11)));
-	float usual = getPhotoBrightness(place.b);
-	float fine = brightness - usual;
-	fine *= thermal2.y / (1. + 1.2 * abs(fine)); // strong differences are softened, without flat stains
-	float broad = (0.42 - clamp(usual, 0.2, 0.7)) * thermal2.y; // dark things in the sun are warmer
-	float random = (place.r - 0.5) * thermal2.y;
+#define ROOF_LEVEL .313
+#define ROOF_TILES .02
+#define ROOF_BROAD .56
+#define ROOF_USUAL .50
+#define ROOF_FINE 1.30
+#define ROOF_DARK .90 // shade of things on the roof: cooler, but it does not swallow what lies in it
+#define ROOF_LOW .15
+#define WALL_SHADE .30
+#define WALL_SUN .69
+#define WALL_USUAL .52
+#define TREE_LEVEL .12
+#define TREE_SHADE .505
+#define TREE_SUN .32
+#define GROUND_LEVEL .397
+#define GROUND_BROAD .41
+#define GROUND_USUAL .47
+#define GROUND_FINE .63
+#define GROUND_SHADE .172 // in the shade the ground is even: what was bright in the sun is hardly brighter there
+#define GROUND_SHADE_PHOTO .115
+#define WATER_LEVEL .24
+#define GREENHOUSE_LEVEL .36 // a thin film holds no heat: close to the air and the ground, not to a roof
+#define GREENHOUSE_ARCH .045 // the ridge is warmer, the valley between two tunnels cooler
+#define GREENHOUSE_SUN .22
+
+// Bends the value towards the ends softly, so that nothing inside a place becomes plain black or white
+float bendThermal(float value, float low, float high) {
+	float middle = (low + high) * 0.5;
+	float half_ = (high - low) * 0.5;
+	return middle + half_ * tanh((value - middle) / half_);
+}
+
+// calm = brightness of the photo without its grain, see getCalmBrightness
+float getThermalValue(float id, vec3 place, vec3 photo, float calm, float sunlight, float shadow, float occlusion, float up, float distanceToCamera) {
+	float detail = thermal2.y;
 	float shade = thermal2.z;
+	float usual = getPhotoBrightness(place.b);
+	float fine = calm - usual;
 	float shaded = (1. - shadow) * shade;
-	float dark = smoothstep(0.16, 0.05, usual) * shade; // shade that is part of the photo itself
 	float value = 0.5;
 
-	if (id == THERMAL_GROUND || id == THERMAL_PAVING || id == THERMAL_RUBBLE) {
-		value = thermal0.w + broad * 0.20 - fine * 0.42; // paving (squares, parking lots) is ground: no patch of its own
-		value = mix(value, thermal1.z + 0.11 + fine * 0.30, place.g);
-		value -= dark * 0.05 + shaded * 0.05;
-
-		if (id == THERMAL_RUBBLE) {
-			// A pile of rubble is a little warmer than the ground around it (broken concrete holds the heat), with a soft
-			// hint of its slopes: toward the sun a little warmer still
-			value += 0.08 + (sunlight - shadow * max(-CSMLightDirectionAndIntensity.y, 0.)) * 0.16;
-		}
-	} else if (id == THERMAL_ROAD) {
-		// Asphalt is one even warm band. The marks and the cars are only a little different
-		value = thermal0.z + broad * 0.08 - fine * 0.26;
-		value = mix(value, thermal1.z + 0.16, place.g * 0.45);
-		value -= dark * 0.04 + shaded * 0.07;
-	} else if (id == THERMAL_ROOF) {
-		// A roof keeps the heat level of a roof (concrete and whitewash; red tiles warmer, more so toward the sun), as a
-		// thermal camera sees it, and takes from the photo only its details: how each dot differs from the roof right
-		// around it (parapets, stains, things standing on it). Not the brightness of the photo itself. The details are
-		// turned over, dark in the photo is light here: what stands dark on a light roof (solar panels, water heaters)
-		// comes out warm, as in a thermal camera
-		float detail = -clamp(brightness - usual, -0.35, 0.35) * 0.62 * thermal2.y;
-		value = mix(thermal0.x - 0.04, thermal0.y, place.g) + detail;
-		value += (sunlight - 0.65) * (up < 0.98 ? 0.30 : 0.10) + random * 0.08;
-		value -= shaded * 0.05;
+	if (id == THERMAL_ROOF) {
+		value = ROOF_LEVEL + (thermal0.x - 0.6) + place.g * (thermal0.y - 0.76 + ROOF_TILES);
+		value += (ROOF_BROAD * (usual - ROOF_USUAL) + (fine > 0. ? ROOF_FINE : ROOF_DARK) * fine) * detail;
+		value += (sunlight - 0.74) * (up < 0.98 ? 0.30 : 0.10) * shade - shaded * 0.08;
+		value = bendThermal(value, ROOF_LOW, 0.92);
 	} else if (id == THERMAL_WALL) {
-		value = thermal1.x + (sunlight * 0.23 - 0.10) * shade + random * 0.10;
-		value += (place.b > 0. ? place.b - 0.5 : 0.) * thermal2.y; // parts of the wall, see extruded.frag
-		// Seen from above, a window mirrors the street and not the cold sky: a little cooler than a wall in the sun, and hardly
-		// different from a wall in the shade
-		value = mix(value, thermal1.y - 0.03 + sunlight * 0.06, place.g * mix(GLASS_SHADE, GLASS_SUN, smoothstep(0.05, 0.45, sunlight)));
+		// The colour of the wall as the sun lights it, with its windows and balconies
+		float lit = pow(calm, 0.70) * (WALL_SHADE + WALL_SUN * pow(mix(0.5, max(sunlight, 0.0001), min(shade, 1.)), 0.55));
+		value = 0.40 + (thermal1.x - 0.42) + 1.05 * (lit - WALL_USUAL) * detail + (place.r - 0.5) * 0.04;
+		value = bendThermal(value, 0.09, 0.72);
 	} else if (id == THERMAL_GLASS) {
-		value = thermal1.y - 0.03 + sunlight * 0.06;
+		value = 0.20 + (thermal1.y - 0.26) + sunlight * 0.06;
 	} else if (id == THERMAL_METAL) {
 		value = 0.20 + sunlight * 0.10; // reflects the cold sky
+	} else if (id == THERMAL_GREENHOUSE) {
+		// place.g = 0 on the ridge, 1 in a valley, 0.5 on a wall
+		value = GREENHOUSE_LEVEL + GREENHOUSE_ARCH * (1. - 2. * smoothstep(0., 1., place.g)) + (place.r - 0.5) * 0.03;
+		value += (0.16 * (usual - GROUND_USUAL) + 0.25 * fine) * detail + (sunlight - 0.74) * GREENHOUSE_SUN * shade - shaded * 0.08;
+		value = bendThermal(value, 0.13, 0.76);
 	} else if (id == THERMAL_TREE) {
-		// The sunny side and the clumps of leaves are seen
-		value = thermal1.z + 0.01 + sunlight * 0.07 + (brightness - 0.16) * 0.28 * thermal2.y;
-	} else if (id == THERMAL_WATER) {
-		value = thermal1.w;
+		value = TREE_LEVEL + (thermal1.z - 0.26) + (pow(calm, 0.47) * (TREE_SHADE + TREE_SUN * mix(0.6, sunlight, min(shade, 1.))) - 0.15) * 0.70 * detail;
+	} else {
+		value = GROUND_LEVEL + (GROUND_BROAD * (usual - GROUND_USUAL) + GROUND_FINE * fine) * detail;
+
+		if (id == THERMAL_ROAD) {
+			value += thermal0.z - 0.63;
+		} else {
+			value += thermal0.w - 0.5;
+		}
+		if (id == THERMAL_RUBBLE) {
+			value += (sunlight - shadow * max(-CSMLightDirectionAndIntensity.y, 0.)) * 0.16;
+		}
+
+		value = mix(value, GROUND_SHADE + GROUND_SHADE_PHOTO * calm, clamp(shaded, 0., 1.));
+		value = bendThermal(value, 0.13, 0.76);
+
+		if (id == THERMAL_WATER) {
+			// The map knows the water, not the shades of green in it. Its outline is rough: sand stays sand, and surf is seen a little
+			float water = WATER_LEVEL + (thermal1.w - 0.14) + 0.10 * (calm - 0.25) * detail;
+			value = mix(water, value, smoothstep(0.42, 0.56, calm));
+		}
 	}
 
 	value *= mix(0.88, 1., occlusion);
@@ -71,5 +100,5 @@ float getThermalValue(float id, vec3 place, vec3 photo, float sunlight, float sh
 	// Far ground fades into the sky at the horizon, which also hides where the photo ends
 	value = mix(value, thermal2.x * 1.1, smoothstep(12000., 36000., distanceToCamera));
 
-	return clamp(value, 0.02, 0.98);
+	return clamp(value, 0.02, 0.98); // the camera turns it into a picture, see screen.frag
 }

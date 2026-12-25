@@ -28,6 +28,7 @@ export default function getBuildingParams(
 	buildingFoundation: boolean;
 	buildingPhotoShift: [number, number];
 	buildingRoofLine: VectorAreaDescriptor['buildingRoofLine'];
+	buildingGreenhouse: VectorAreaDescriptor['buildingGreenhouse'];
 	buildingRubble: number;
 } {
 	const fallbackLevels = 1;
@@ -104,6 +105,7 @@ export default function getBuildingParams(
 		buildingFoundation: hasFoundation,
 		buildingRubble: <number>tags.rubble ?? null,
 		buildingPhotoShift: tags.photoShiftX === undefined ? null : [<number>tags.photoShiftX, <number>tags.photoShiftY],
-		buildingRoofLine: <any>tags.roofLine ?? null
+		buildingRoofLine: <any>tags.roofLine ?? null,
+		buildingGreenhouse: <any>tags.greenhouse ?? null
 	};
 }

@@ -43,6 +43,7 @@ import {InstanceTextureIdList} from "~/app/render/textures/createInstanceTexture
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import {AircraftPartTextures} from "~/app/render/textures/createAircraftTexture";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
+import isLight from "~/app/Light";
 
 const SharpPhotoWidth = 1400; // meters of ground across the picture
 
@@ -260,6 +261,12 @@ export default class GBufferPass extends Pass<{
 		}
 
 		for (const [material, tiles] of groups) {
+			if (isLight('front')) {
+				const distance = ({position}: Tile): number => Math.hypot(position.x - camera.position.x, position.z - camera.position.z);
+
+				tiles.sort((a, b) => distance(a) - distance(b));
+			}
+
 			this.setPhotoTextures(material);
 			this.renderer.useMaterial(material);
 

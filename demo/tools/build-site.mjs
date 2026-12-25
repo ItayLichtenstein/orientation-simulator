@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 const DEMO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.resolve(DEMO, '../experiments');
@@ -12,6 +13,7 @@ const SITE = path.join(DEMO, 'dist');
 const hash = createHash('sha256');
 const prepared = path.join(DATA, 'world-data/data');
 for (const f of fs.readdirSync(prepared, { recursive: true }).sort()) if (f.endsWith('.json') || f.endsWith('.png')) hash.update(f).update(fs.readFileSync(path.join(prepared, f)));
+hash.update('squares: gzip'); // so an open page with an engine that cannot read them keeps its own folder
 const WORLD = `world-${hash.digest('hex').slice(0, 8)}`; // a new name whenever the data changes (src/world.js)
 
 execFileSync('python3', [path.join(DEMO, 'tools/daily/guard.py')], { stdio: 'inherit' });
@@ -23,6 +25,13 @@ for (const folder of ['streets-gl/build', 'streets-gl/variants/cities', 'world-d
   fs.cpSync(path.join(DATA, folder), path.join(SITE, WORLD), { recursive: true, filter: (f) => !path.basename(f).startsWith('.') });
 }
 fs.copyFileSync(path.join(DATA, 'streets-gl/build/index.html'), path.join(SITE, WORLD, 'index.html'));
+// The map squares are packed here, half the size: the web server packs only kinds of files it knows. The engine sees by the first bytes whether a square is packed (PBFVectorFeatureProvider)
+const squares = path.join(SITE, WORLD, 'tiles');
+for (const f of fs.readdirSync(squares, { recursive: true, withFileTypes: true })) {
+  if (!f.isFile()) continue;
+  const file = path.join(f.parentPath, f.name), body = fs.readFileSync(file);
+  if (body[0] !== 0x1f || body[1] !== 0x8b) fs.writeFileSync(file, gzipSync(body, { level: 9 }));
+}
 fs.writeFileSync(path.join(SITE, '_headers'), [
   '/*', '  X-Robots-Tag: noindex', '  X-Content-Type-Options: nosniff',
   "  Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",

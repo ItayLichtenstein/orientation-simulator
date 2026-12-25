@@ -166,6 +166,11 @@ function isInsideRing(x: number, y: number, ring: [number, number][]): boolean {
 const MetersPerFloor = 3.1;
 // About 1 ton per built square meter (UNEP), at roughly 1.4 tons per cubic meter of loose rubble
 const RubblePerFloor = 0.7;
+// The pile of a tower spreads wide instead of growing: above 2.5 m the height is squeezed towards 3.6 m, so that no pile passes 1.5 floors (4.65 m)
+const getRubbleHeight = (height: number): number => {
+	const pile = Math.max(1, height / MetersPerFloor) * RubblePerFloor;
+	return pile <= 2.5 ? pile : 2.5 + 1.1 * (1 - Math.exp((2.5 - pile) / 1.6));
+};
 
 // Buildings that have a destroyed mark inside their outline, or up to 6 m from their center, turn into rubble
 function markDestroyed(tile: VectorTile.Tile, tileX: number, tileY: number, size: number, data: HeightData): void {
@@ -196,7 +201,7 @@ function markDestroyed(tile: VectorTile.Tile, tileX: number, tileY: number, size
 							}
 
 							const height = findHeight(data.grid, (minX + maxX) / 2, (minY + maxY) / 2, true) ?? 7;
-							feature.tags.rubble = Math.max(1, height / MetersPerFloor) * RubblePerFloor;
+							feature.tags.rubble = getRubbleHeight(height);
 							return true;
 						}
 					}

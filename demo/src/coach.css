@@ -48,8 +48,64 @@ body.phoneOn #coachNet svg { border-radius: 50%; }
 #brief li:nth-child(-n+3) { grid-column: span 2; }
 #brief b { display: block; margin-top: 12px; font-size: 18px; font-weight: 600; }
 #brief small { display: block; text-wrap: balance; color: var(--muted); font-size: 14px; line-height: 1.35; }
-#brief .buttons { display: grid; grid-template-columns: repeat(2, 180px); justify-content: center; gap: 10px; margin-top: 18px; }
-@media (max-width: 700px) { #brief ol { grid-template-columns: repeat(2, 1fr); } #brief li { padding-top: 18px; } }
+#brief > .foot.buttons { flex: none; margin: 0; padding: 0 var(--px) 30px; }
+#brief > .scroll { --fb: 16px; }
 #brief li svg:not(.icon) { height: 72px; margin-block: auto; }
 #brief li:nth-child(3) svg { height: 125px; }
 #brief li:nth-child(n+3) small { min-height: 2.7em; }
+/* The card fits whole in the window: the more the window is low or narrow, the tighter the card. It scrolls only when the
+   window is smaller than the tightest one, and then the title and the two buttons stay */
+/* A low window: the same card with less air */
+@media (max-height: 719px), (max-width: 900px) and (max-height: 780px) {
+  #brief { --pt: 14px; max-height: calc(100dvh - 24px); }
+  #brief > .scroll { --ft: 6px; --fb: 12px; }
+  #brief > .foot.buttons { padding-bottom: 18px; }
+  #brief .goal { margin-bottom: 10px; }
+  #brief li { padding: 14px 8px 10px; }
+  #brief b { margin-top: 8px; }
+  #brief li svg:not(.icon) { height: 64px; }
+  #brief li:nth-child(3) svg { height: clamp(92px, 100dvh - 508px, 125px); }
+}
+/* Lower still, and wide (a phone on its side, a small browser window): all five in one row */
+@media (min-width: 600px) and (max-height: 599px) {
+  #brief { --pt: 8px; --px: 16px; width: min(1100px, calc(100vw - 24px)); max-height: calc(100dvh - 12px); }
+  #brief > .scroll { --ft: 2px; --fb: 8px; }
+  #brief > .foot.buttons { padding-bottom: 10px; }
+  #brief > .foot.buttons button { min-height: 44px; }
+  #brief .goal { margin-bottom: 6px; font-size: 16px; line-height: 1.3; }
+  #brief ol { grid-template-columns: 1.3fr .62fr 1.45fr .9fr .9fr; gap: 6px; }
+  #brief li { grid-column: auto !important; padding: 10px 6px 8px; }
+  #brief li::before { top: 2px; inset-inline-start: 8px; }
+  #brief b { margin-top: 6px; font-size: 16px; line-height: 1.25; }
+  #brief small { line-height: 1.25; }
+  #brief li svg:not(.icon) { height: clamp(48px, 100dvh - 334px, 72px); }
+  #brief li:nth-child(3) svg { height: clamp(74px, 100dvh - 310px, 125px); }
+  #brief li:nth-child(n+3) small { min-height: 0; }
+}
+/* A phone: one step under the other, the picture beside the words. The pictures grow with the height of the screen */
+@media (max-width: 599px), (max-width: 700px) and (min-height: 600px) {
+  #brief { width: calc(100vw - 16px); max-width: 600px; --pt: 12px; --px: 10px; --from: 650px; --p: clamp(42px, 42px + (100dvh - var(--from)) * .14, 72px); max-height: calc(100dvh - 16px); }
+  #brief > .scroll { --ft: 4px; --fb: 10px; }
+  #brief > .foot.buttons { flex-wrap: nowrap; padding: 0 18px 14px; } /* clear of the corner bracket */
+  #brief > .foot.buttons button { flex: 1 1 0; min-height: 44px; }
+  #brief .goal { margin-bottom: 8px; font-size: 16px; line-height: 1.3; letter-spacing: -.01em; }
+  #brief ol { display: flex; flex-direction: column; gap: 6px; }
+  #brief li { display: grid; grid-template-columns: 84px 1fr; column-gap: 10px; align-items: center; align-content: center; padding-block: 5px; padding-inline: 26px 6px; text-align: start; }
+  #brief li::before { top: 5px; inset-inline-start: 10px; }
+  #brief b { align-self: end; margin: 0; font-size: 16px; line-height: 1.3; }
+  #brief small { align-self: start; line-height: 1.3; text-wrap: wrap; }
+  #brief li:nth-child(n+3) small { min-height: 0; }
+  #brief li svg:not(.icon) { grid-row: span 2; height: var(--p); margin: 0 auto; }
+  /* Moving: a wide picture with its name beside it, and the words under both */
+  #brief li:first-child { grid-template-columns: auto 1fr; }
+  #brief li:first-child svg { grid-row: auto; height: min(var(--p) + 4px, 58px); }
+  #brief li:first-child b { align-self: center; }
+  #brief li:first-child small { grid-column: 1 / -1; margin-top: 2px; }
+  #brief li:is(:first-child, :nth-child(3)) small { margin-inline-start: -19px; }
+  /* The anchor: the two views need the whole width */
+  #brief li:nth-child(3) { display: block; }
+  #brief li:nth-child(3) b { margin-inline-start: -19px; }
+  #brief li:nth-child(3) svg { height: auto; width: min(100%, clamp(210px, 210px + (100dvh - var(--from)) * .6, 342px)); margin-bottom: 4px; }
+}
+/* From this width most lines are whole, so there is room for larger pictures on lower screens too */
+@media (min-width: 385px) and (max-width: 700px) { #brief { --from: 600px; } }

@@ -35,11 +35,12 @@ export function setupDialogs() {
   // A window opens without a frame around its first button. The frame comes with the Tab key, for whoever uses the keyboard
   for (const dialog of document.querySelectorAll('dialog')) {
     dialog.tabIndex = -1;
-    // Everything under the title goes into one part that scrolls (style.css, .scroll)
+    // Everything under the title goes into one part that scrolls (style.css, .scroll). Buttons marked .foot stay under it, always seen
+    const foot = dialog.querySelector(':scope > .foot');
     const scroll = document.createElement('div');
     scroll.className = 'scroll';
-    scroll.append(...[...dialog.childNodes].filter((node) => !(node.nodeName === 'HEADER' && node.parentNode === dialog)));
-    dialog.append(scroll);
+    scroll.append(...[...dialog.childNodes].filter((node) => !(node.nodeName === 'HEADER' && node.parentNode === dialog) && node !== foot));
+    dialog.append(scroll, ...(foot ? [foot] : []));
     const show = dialog.showModal;
     dialog.showModal = () => { show.call(dialog); dialog.focus({ preventScroll: true }); };
   }

@@ -15,12 +15,12 @@ export enum City {
 // Parts of Tel Aviv that were built alike
 export enum TelAvivPart {
 	OldCenter = 1, // and the north
-	Housing = 2, // of the 1950-70s
+	Housing = 2, // of the 1950-70s. 9 to 15 are housing too: with 2 the eight kinds of rows, each of one design
 	Newer = 3,
 	HomeTower = 4,
 	OfficeTower = 5,
 	OldJaffa = 6,
-	Industry = 7,
+	Industry = 7, // with 12 floors and more: the white grids of the Azrieli towers
 	SmallHouse = 8
 }
 
@@ -114,16 +114,21 @@ export function getTelAvivPart(
 	const isCenter = (lat > 32.0575 && lon < ayalonLon) || (lat > 32.0535 && lon > 34.763 && lon < 34.776);
 
 	if (floors > 11) {
-		return Math.abs(lon - ayalonLon) < 0.007 && random < 0.5 ? TelAvivPart.OfficeTower : TelAvivPart.HomeTower;
+		if (lat > 32.0733 && lat < 32.0756 && lon > 34.7905 && lon < 34.7935) return TelAvivPart.Industry; // everyone knows these three
+
+		return Math.abs(lon - ayalonLon) < 0.007 && random < 0.68 ? TelAvivPart.OfficeTower : TelAvivPart.HomeTower;
 	}
 
 	if (lat > 32.0505 && lat < 32.056 && lon < 34.756 && floors < 6) return TelAvivPart.OldJaffa;
 	if (realArea > 1200 && floors < 4) return TelAvivPart.Industry;
-	if (floors > 7) return !isCenter && random < 0.33 ? TelAvivPart.Housing : TelAvivPart.Newer;
+	// A row of housing blocks that stand together is of one design, the next row of another
+	const row = TelAvivPart.Housing + [0, 7, 8, 9, 10, 11, 12, 13][Math.floor(getBuildingRandom(Math.floor(lat * 750) * 31 + Math.floor(lon * 640) * 17) * 8)];
+
+	if (floors > 7) return !isCenter && random < 0.6 ? row : TelAvivPart.Newer;
 	if (floors < 3 && realArea < 250) return TelAvivPart.SmallHouse;
 
 	if (isCenter) {
-		if (isLong && realArea > 350 && floors > 2) return TelAvivPart.Housing;
+		if (isLong && realArea > 350 && floors > 2) return row;
 
 		return floors === 7 && random < 0.5 ? TelAvivPart.Newer : TelAvivPart.OldCenter;
 	}
@@ -131,7 +136,7 @@ export function getTelAvivPart(
 	const isLowHouse = floors < 4;
 
 	if (lon < 34.758 && lat > 32.044) return isLowHouse ? TelAvivPart.SmallHouse : TelAvivPart.OldCenter;
-	if (realArea > 170 || isLong) return TelAvivPart.Housing;
+	if (realArea > 170 || isLong) return row;
 
 	return isLowHouse ? TelAvivPart.SmallHouse : TelAvivPart.OldCenter;
 }

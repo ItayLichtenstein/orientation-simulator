@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Stops the upload when the map data has changed under a house of the daily challenge since it was checked.
-Every house has to be in the data, at the same place, with the same height and the same roof in the photo."""
+Every house has to be in the data, at the same place, with the same height and the same roof in the photo.
+`h` is the height of the roof over the ground at the mark, as the engine shows it; on a slope it differs from the height in the data, and then `dataH` holds that one."""
 import json, math, pathlib, sys
 from datetime import date
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
@@ -29,7 +30,7 @@ for page in plan['days']:
         count += 1
         x, y = h['t'][1] / 180 * K, math.asinh(math.tan(math.radians(h['t'][0]))) / math.pi * K
         near = min(houses(area['world']['set'], int((x + K) / SIZE), int((K - y) / SIZE)), key=lambda b: metres(b[0], h['t']), default=None)
-        if not near or metres(near[0], h['t']) > 0.5 or abs(near[1] - h['h']) > 0.5 or metres(near[2], h['mark']) > 1: bad.append(f"{area['name']} {h['t']}")
+        if not near or metres(near[0], h['t']) > 0.5 or abs(near[1] - h.get('dataH', h['h'])) > 0.5 or metres(near[2], h['mark']) > 1: bad.append(f"{area['name']} {h['t']}")
 if bad: sys.exit('The map changed under houses of the daily challenge. Check them again (tools/daily/README.md):\n' + '\n'.join(bad))
 left = (date.fromisoformat(plan['first']) - date.today()).days + len(plan['days'])
 print(f'daily challenge: {count} houses are where they were checked, {left} days until houses come back')

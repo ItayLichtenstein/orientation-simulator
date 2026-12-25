@@ -15,5 +15,7 @@ day, with an area and ten houses, five for each level. No house comes twice unti
    Steps 4 and 6 test only geometry, so they never need the photo.
 
 `guard.py` runs on every upload (`build-site.mjs`). If the map data moved under one of the houses, the upload stops.
+In the plan `h` is where the red mark goes (the roof over the ground at the mark, in the engine). `dataH` is the height in the
+map data, written when it is another number, and the guard compares that one.
 It also says how many days are left, and warns in the last 30. To go on, make more houses and add pages at the end of the
 plan. Never change a page whose day has begun.

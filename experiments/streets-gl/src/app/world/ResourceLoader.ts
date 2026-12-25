@@ -15,12 +15,13 @@ export interface ResourceRequest {
 	type: ResourceType;
 }
 
-// From the air the photo covers roofs and ground and the walls are computed, so in drone mode only trees need pictures
-const DroneImages = ['noise', 'treeVolumeNormal', 'treeBeechDiffuse', 'treeFirDiffuse', 'treeLinden0Diffuse', 'treeLinden1Diffuse', 'treeOakDiffuse'];
+// From the air the photo covers roofs, ground and trees, and the walls and leaves are computed (tree.frag reads no picture in
+// drone mode), so almost no pictures are needed
+const DroneImages = ['noise'];
 
 function createPlainImage(name: string): HTMLCanvasElement {
 	const canvas = document.createElement('canvas');
-	canvas.width = canvas.height = name.startsWith('tree') ? 512 : 4;
+	canvas.width = canvas.height = 4;
 
 	const context = canvas.getContext('2d');
 	context.fillStyle = name.endsWith('Normal') ? '#8080ff' : name.endsWith('Mask') ? '#e60000' : name.endsWith('Glow') || name.startsWith('starmap') ? '#000' : '#999';

@@ -6,14 +6,31 @@ import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer"
 import {AerialRoofsEnabled} from "~/app/terrain/AerialPhoto";
 import ResourceLoader from "~/app/world/ResourceLoader";
 import {TileContents} from "~/app/objects/TileExtrudedMesh";
+import tablesToTexture, {createTablesTexture} from "~/app/render/shaders/tablesToTexture";
+import {Uniform} from "~/lib/renderer/abstract-renderer/Uniform";
+import AbstractTexture2D from "~/lib/renderer/abstract-renderer/AbstractTexture2D";
+
+const Vertex = tablesToTexture(Shaders.extruded.vertex, 'tTables');
 
 export default class ExtrudedMeshMaterialContainer extends MaterialContainer {
+	private static tables: AbstractTexture2D;
+
 	public constructor(renderer: AbstractRenderer, contents: TileContents) {
 		super(renderer);
+
+		if (Vertex.data) {
+			ExtrudedMeshMaterialContainer.tables ??= createTablesTexture(renderer, Vertex.data);
+		}
 
 		this.material = this.renderer.createMaterial({
 			name: `Extruded mesh material ${contents}`, // every program has its own name: a mesh keeps the places of its attributes by it
 			uniforms: [
+				...(Vertex.data ? [<Uniform>{
+					name: 'tTables',
+					block: null,
+					type: RendererTypes.UniformType.Texture2D,
+					value: ExtrudedMeshMaterialContainer.tables
+				}] : []),
 				{
 					name: 'photoTransform0',
 					block: 'PerMesh',
@@ -120,7 +137,7 @@ export default class ExtrudedMeshMaterialContainer extends MaterialContainer {
 					dstFactor: RendererTypes.BlendFactor.Zero
 				}
 			},
-			vertexShaderSource: Shaders.extruded.vertex,
+			vertexShaderSource: Vertex.source,
 			fragmentShaderSource: Shaders.extruded.fragment
 		});
 	}

@@ -69,9 +69,14 @@ export default class TileExtrudedMesh extends RenderableObject3D {
 		);
 	}
 
-	// Three corners of three numbers for every triangle
+	// Three numbers for every corner
 	public get positions(): Float32Array {
 		return this.buffers.positionBuffer;
+	}
+
+	// Three corners for every triangle
+	public get indices(): Uint32Array {
+		return this.buffers.indexBuffer;
 	}
 
 	public addDisplayBufferPatch(patch: MeshDisplayBufferPatch): void {
@@ -85,6 +90,8 @@ export default class TileExtrudedMesh extends RenderableObject3D {
 	public updateMesh(renderer: AbstractRenderer): void {
 		if (!this.mesh) {
 			this.mesh = renderer.createMesh({
+				indexed: true,
+				indices: this.buffers.indexBuffer,
 				attributes: [
 					renderer.createAttribute({
 						name: 'position',
@@ -165,7 +172,7 @@ export default class TileExtrudedMesh extends RenderableObject3D {
 				this.mesh.getAttribute(name).buffer.forget();
 			}
 
-			this.buffers = {positionBuffer: this.buffers.positionBuffer} as Tile3DBuffersExtruded;
+			this.buffers = {positionBuffer: this.buffers.positionBuffer, indexBuffer: this.buffers.indexBuffer} as Tile3DBuffersExtruded;
 		}
 
 		for (const {start, size, value} of this.meshDisplayBufferPatches) {

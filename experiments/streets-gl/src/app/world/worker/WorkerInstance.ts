@@ -3,6 +3,7 @@ import {Tile3DFeaturesToBuffersConverter} from "~/lib/tile-processing/tile3d/buf
 import {WorkerMessage} from "~/app/world/worker/WorkerMessage";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils";
+import shareVertices from "~/lib/tile-processing/tile3d/buffers/shareVertices";
 import MathUtils from "~/lib/math/MathUtils";
 import {SkeletonBuilder} from 'straight-skeleton';
 
@@ -59,6 +60,7 @@ class WorkerInstance {
 
 		collectionPromise.then(collection => {
 			const buffers = Tile3DFeaturesToBuffersConverter.convert(collection);
+			shareVertices(buffers.extruded);
 			//Tile3DFeaturesToBuffersConverter.tileToWorld(buffers, WorkerInstance.TileZoom);
 
 			this.sendBuffers(x, y, buffers);

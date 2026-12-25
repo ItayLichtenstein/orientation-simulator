@@ -180,6 +180,7 @@ export default class DroneSystem extends System {
 
 				const distance = DroneSystem.intersectTriangles(
 					tile.extrudedMesh.positions,
+					tile.extrudedMesh.indices,
 					[origin.x - tile.position.x, origin.y, origin.z - tile.position.z],
 					[direction.x, direction.y, direction.z]
 				);
@@ -203,13 +204,14 @@ export default class DroneSystem extends System {
 	}
 
 	// Distance along the ray to the nearest triangle (Möller–Trumbore)
-	private static intersectTriangles(p: Float32Array, o: number[], d: number[]): number {
+	private static intersectTriangles(p: Float32Array, index: Uint32Array, o: number[], d: number[]): number {
 		let best = Infinity;
 
-		for (let i = 0; i < p.length; i += 9) {
+		for (let n = 0; n < index.length; n += 3) {
+			const i = index[n] * 3, j = index[n + 1] * 3, k = index[n + 2] * 3;
 			const ax = p[i], ay = p[i + 1], az = p[i + 2];
-			const ux = p[i + 3] - ax, uy = p[i + 4] - ay, uz = p[i + 5] - az;
-			const vx = p[i + 6] - ax, vy = p[i + 7] - ay, vz = p[i + 8] - az;
+			const ux = p[j] - ax, uy = p[j + 1] - ay, uz = p[j + 2] - az;
+			const vx = p[k] - ax, vy = p[k + 1] - ay, vz = p[k + 2] - az;
 			const hx = d[1] * vz - d[2] * vy, hy = d[2] * vx - d[0] * vz, hz = d[0] * vy - d[1] * vx;
 			const det = ux * hx + uy * hy + uz * hz;
 

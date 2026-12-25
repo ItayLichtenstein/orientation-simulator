@@ -33,6 +33,8 @@ export default class TerrainRing extends RenderableObject3D {
 			const buffers = this.getBuffers();
 
 			this.mesh = renderer.createMesh({
+				indexed: true,
+				indices: buffers.index,
 				attributes: [
 					renderer.createAttribute({
 						name: 'position',
@@ -59,11 +61,11 @@ export default class TerrainRing extends RenderableObject3D {
 		}
 	}
 
-	private getBuffers(): {position: Float32Array; uv: Float32Array} {
+	private getBuffers(): {position: Float32Array; uv: Float32Array; index: Uint32Array} {
 		const start = Math.floor((this.segmentCount - this.holeSegmentCount) / 2);
 		const end = this.segmentCount - start;
 
-		const buffers = TerrainRing.createSquareGridGeometryWithHoleNonIndexed(
+		const buffers = TerrainRing.createSquareGridGeometryWithHole(
 			this.size,
 			this.segmentCount,
 			this.holeSegmentCount > 0,
@@ -73,133 +75,64 @@ export default class TerrainRing extends RenderableObject3D {
 
 		return {
 			position: buffers.positions,
-			uv: buffers.uvs
+			uv: buffers.uvs,
+			index: buffers.index
 		};
 	}
 
-	private static createSquareGridGeometryWithHoleNonIndexed(
+	// Every corner of the grid once, and three of them for every triangle. The diagonals change sides like on a chessboard
+	private static createSquareGridGeometryWithHole(
 		gridSize: number,
 		segmentCount: number,
 		hole: boolean,
 		holeFromSegment: number = 0,
 		holeToSegment: number = 0
-	): {positions: Float32Array; uvs: Float32Array} {
-		const totalSegmentCount: number = segmentCount * segmentCount - (holeToSegment - holeFromSegment) ** 2 + 1;
-		const positions: Float32Array = new Float32Array(totalSegmentCount * 24 * 3);
-		const uvs: Float32Array = new Float32Array(totalSegmentCount * 24 * 2);
-		const step: number = gridSize / segmentCount * 0.5;
-		const uvStep: number = 0.5 / segmentCount;
+	): {positions: Float32Array; uvs: Float32Array; index: Uint32Array} {
+		const cells = segmentCount * 2;
+		const places: Map<number, number> = new Map();
+		const positions: number[] = [];
+		const uvs: number[] = [];
+		const index: number[] = [];
 
-		let i = 0;
-		let j = 0;
-		for (let y = 0; y < segmentCount * 2; y++) {
-			for (let x = 0; x < segmentCount * 2; x++) {
-				const sx = (x / 2);
-				const sy = (y / 2);
+		const getCorner = (x: number, y: number): number => {
+			const key = y * (cells + 1) + x;
+
+			if (!places.has(key)) {
+				places.set(key, places.size);
+				positions.push(
+					x * (gridSize / segmentCount * 0.5) - gridSize / 2,
+					0,
+					gridSize - y * (gridSize / segmentCount * 0.5) - gridSize / 2
+				);
+				uvs.push(x * (0.5 / segmentCount), y * (0.5 / segmentCount));
+			}
+
+			return places.get(key);
+		};
+
+		for (let y = 0; y < cells; y++) {
+			for (let x = 0; x < cells; x++) {
+				const sx = x / 2;
+				const sy = y / 2;
 
 				if (hole && sx >= holeFromSegment && sx <= holeToSegment && sy >= holeFromSegment && sy <= holeToSegment) {
 					continue;
 				}
 
+				const [a, b, c, d] = [getCorner(x, y), getCorner(x + 1, y), getCorner(x, y + 1), getCorner(x + 1, y + 1)];
+
 				if ((x + y) % 2 === 0) {
-					positions[i] = x * step;
-					positions[i + 1] = 0;
-					positions[i + 2] = y * step;
-
-					positions[i + 3] = (x + 1) * step;
-					positions[i + 4] = 0;
-					positions[i + 5] = y * step;
-
-					positions[i + 6] = (x + 1) * step;
-					positions[i + 7] = 0;
-					positions[i + 8] = (y + 1) * step;
-
-					positions[i + 9] = x * step;
-					positions[i + 10] = 0;
-					positions[i + 11] = y * step;
-
-					positions[i + 12] = (x + 1) * step;
-					positions[i + 13] = 0;
-					positions[i + 14] = (y + 1) * step;
-
-					positions[i + 15] = x * step;
-					positions[i + 16] = 0;
-					positions[i + 17] = (y + 1) * step;
-
-					uvs[j] = x * uvStep;
-					uvs[j + 1] = y * uvStep;
-
-					uvs[j + 2] = (x + 1) * uvStep;
-					uvs[j + 3] = y * uvStep;
-
-					uvs[j + 4] = (x + 1) * uvStep;
-					uvs[j + 5] = (y + 1) * uvStep;
-
-					uvs[j + 6] = x * uvStep;
-					uvs[j + 7] = y * uvStep;
-
-					uvs[j + 8] = (x + 1) * uvStep;
-					uvs[j + 9] = (y + 1) * uvStep;
-
-					uvs[j + 10] = x * uvStep;
-					uvs[j + 11] = (y + 1) * uvStep;
+					index.push(a, b, d, a, d, c);
 				} else {
-					positions[i] = x * step;
-					positions[i + 1] = 0;
-					positions[i + 2] = y * step;
-
-					positions[i + 3] = (x + 1) * step;
-					positions[i + 4] = 0;
-					positions[i + 5] = y * step;
-
-					positions[i + 6] = x * step;
-					positions[i + 7] = 0;
-					positions[i + 8] = (y + 1) * step;
-
-					positions[i + 9] = (x + 1) * step;
-					positions[i + 10] = 0;
-					positions[i + 11] = y * step;
-
-					positions[i + 12] = (x + 1) * step;
-					positions[i + 13] = 0;
-					positions[i + 14] = (y + 1) * step;
-
-					positions[i + 15] = x * step;
-					positions[i + 16] = 0;
-					positions[i + 17] = (y + 1) * step;
-
-					uvs[j] = x * uvStep;
-					uvs[j + 1] = y * uvStep;
-
-					uvs[j + 2] = (x + 1) * uvStep;
-					uvs[j + 3] = y * uvStep;
-
-					uvs[j + 4] = x * uvStep;
-					uvs[j + 5] = (y + 1) * uvStep;
-
-					uvs[j + 6] = (x + 1) * uvStep;
-					uvs[j + 7] = y * uvStep;
-
-					uvs[j + 8] = (x + 1) * uvStep;
-					uvs[j + 9] = (y + 1) * uvStep;
-
-					uvs[j + 10] = x * uvStep;
-					uvs[j + 11] = (y + 1) * uvStep;
+					index.push(a, b, c, b, d, c);
 				}
-
-				i += 18;
-				j += 12;
 			}
 		}
 
-		for (let i = 0; i < positions.length; i += 3) {
-			positions[i] -= gridSize / 2;
-			positions[i + 2] = gridSize - positions[i + 2] - gridSize / 2;
-		}
-
 		return {
-			positions,
-			uvs
+			positions: new Float32Array(positions),
+			uvs: new Float32Array(uvs),
+			index: new Uint32Array(index)
 		};
 	}
 }

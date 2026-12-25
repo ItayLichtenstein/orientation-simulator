@@ -16,6 +16,7 @@ export interface Tile3DBuffersExtruded {
 	idBuffer: Uint32Array;
 	offsetBuffer: Uint32Array;
 	localIdBuffer: Uint32Array;
+	indexBuffer?: Uint32Array; // three corners for every triangle, after shareVertices()
 	boundingBox: BoundingBox;
 }
 

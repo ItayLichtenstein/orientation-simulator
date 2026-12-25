@@ -1,7 +1,6 @@
 #include <versionPrecision>
 
-in vec3 position;
-in vec2 uv;
+in vec2 position; // column and row in the grid of this ring
 
 out vec4 vClipPos;
 out vec4 vClipPosPrev;
@@ -49,10 +48,13 @@ uniform sampler2DArray tRingHeight;
 uniform sampler2D tBiomeMap;
 
 void main() {
-    vPhotoUV0 = photoTransform0.xy + vec2(position.z, -position.x) * photoTransform0.z;
-    vPhotoUV1 = photoTransform1.xy + vec2(position.z, -position.x) * photoTransform1.z;
-    vPhotoUV2 = photoTransform2.xy + vec2(position.z, -position.x) * photoTransform2.z;
-    vHidden = hiddenTransform.xy + vec2(position.z, -position.x) * hiddenTransform.z;
+    vec2 uv = position / segmentCount;
+    vec3 groundPosition = vec3(uv.x - 0.5, 0, 0.5 - uv.y) * size;
+
+    vPhotoUV0 = photoTransform0.xy + vec2(groundPosition.z, -groundPosition.x) * photoTransform0.z;
+    vPhotoUV1 = photoTransform1.xy + vec2(groundPosition.z, -groundPosition.x) * photoTransform1.z;
+    vPhotoUV2 = photoTransform2.xy + vec2(groundPosition.z, -groundPosition.x) * photoTransform2.z;
+    vHidden = hiddenTransform.xy + vec2(groundPosition.z, -groundPosition.x) * hiddenTransform.z;
 	vBiomeColor = texture(tBiomeMap, biomeCoordinates).rgb * 1.5;
 
 	vCenter = vec3(0);
@@ -73,7 +75,7 @@ void main() {
 	vMaskUV = vec2(vMaskUV.y, 1. - vMaskUV.x);
 	vWaterUV = vec2(1. - uv.y, uv.x);
 
-	vMixFactor = max(abs(cameraPosition.x - position.x), abs(cameraPosition.y - position.z));
+	vMixFactor = max(abs(cameraPosition.x - groundPosition.x), abs(cameraPosition.y - groundPosition.z));
 
 	#if USE_HEIGHT == 1
 		float height = texelFetch(tRingHeight, ivec3(uv * segmentCount + 0.5 / segmentCount, levelId), 0).r;
@@ -81,7 +83,7 @@ void main() {
 		float height = 0.;
 	#endif
 
-	vec3 transformedPosition = position.xyz + vec3(0, height, 0);
+	vec3 transformedPosition = groundPosition + vec3(0, height, 0);
 	vec4 cameraSpacePosition = modelViewMatrix * vec4(transformedPosition, 1.0);
 	vec4 cameraSpacePositionPrev = modelViewMatrixPrev * vec4(transformedPosition, 1.0);
 

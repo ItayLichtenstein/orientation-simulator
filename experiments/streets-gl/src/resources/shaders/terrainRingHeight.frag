@@ -52,7 +52,7 @@ void main() {
 
     vec2 dst = abs(cameraPosition - position);
     float morphFactor = max(dst.x, dst.y) / (size / 2.) * 2. - 1.;
-    morphFactor = (morphFactor - 0.1) * 1.25;
+    morphFactor = (morphFactor - 0.6) / 0.3; // late: buildings stand on the ground as it is before this
     morphFactor = clamp(smoothstep(0., 1., morphFactor), 0., 1.);
 
     vec2 heightTexSize = vec2(textureSize(tHeight, 0));

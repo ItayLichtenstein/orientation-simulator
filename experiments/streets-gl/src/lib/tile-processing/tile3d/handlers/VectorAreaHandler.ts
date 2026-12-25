@@ -35,6 +35,7 @@ import {
 	getTelAvivPart
 } from "~/lib/tile-processing/tile3d/handlers/facades";
 import getSlope from "~/lib/tile-processing/tile3d/handlers/getSlope";
+import {BuildingStand, getBuildingStand, getWallPoints} from "~/lib/tile-processing/tile3d/handlers/buildingStand";
 import {SurfaceBuilderOrientation} from "~/lib/tile-processing/tile3d/builders/SurfaceBuilder";
 
 const TileSize = 611.4962158203125;
@@ -48,6 +49,7 @@ export default class VectorAreaHandler implements Handler {
 	private tileY: number = 0;
 	private terrainMinHeight: number = 0;
 	private terrainMaxHeight: number = 0;
+	private stand: BuildingStand = null;
 	private getGround: (x: number, z: number) => number = () => this.terrainMinHeight; // under a greenhouse
 	private multipolygon: Tile3DMultipolygon = null;
 	private instances: Tile3DInstance[] = [];
@@ -117,6 +119,19 @@ export default class VectorAreaHandler implements Handler {
 
 	public getRequestedHeightPositions(): RequestedHeightParams {
 		if (this.descriptor.type === 'building' || this.descriptor.type === 'buildingPart') {
+			if (!this.descriptor.buildingRubble && !this.descriptor.buildingGreenhouse) {
+				const {positions, lengths} = getWallPoints(this.rings);
+
+				return {
+					positions: new Float64Array(positions),
+					callback: (heights: Float64Array): void => {
+						this.stand = getBuildingStand(
+							heights, lengths, this.descriptor.buildingHeight, this.descriptor.buildingMinHeight > 0
+						);
+					}
+				};
+			}
+
 			const positions: number[] = [];
 
 			for (const ring of this.rings) {
@@ -465,14 +480,13 @@ export default class VectorAreaHandler implements Handler {
 		const roofParams = this.getRoofParams(noDefaultRoof);
 		const facadeParams = this.getFacadeParams();
 
-		const facadeMinHeight = this.descriptor.buildingFoundation ? this.terrainMaxHeight : this.terrainMinHeight;
-		const foundationHeight = this.terrainMaxHeight - this.terrainMinHeight;
+		const {base, height: buildingHeight, buried, bottom} = this.stand;
 
 		const {skirt, facadeHeightOverride} = builder.addRoof({
-			terrainHeight: facadeMinHeight,
+			terrainHeight: base,
 			type: roofParams.type,
-			buildingHeight: this.descriptor.buildingHeight,
-			minHeight: this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight,
+			buildingHeight,
+			minHeight: buildingHeight - this.descriptor.buildingRoofHeight,
 			height: this.descriptor.buildingRoofHeight,
 			direction: this.descriptor.buildingRoofDirection,
 			orientation: this.descriptor.buildingRoofOrientation,
@@ -487,39 +501,40 @@ export default class VectorAreaHandler implements Handler {
 			roofLine: this.descriptor.buildingRoofLine
 		});
 
-		const facadeHeight = this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight - this.descriptor.buildingMinHeight;
+		const facadeHeight = buildingHeight - this.descriptor.buildingRoofHeight - this.descriptor.buildingMinHeight;
 		const realHeight = facadeHeight / this.mercatorScale;
 		const hasWindows = realHeight >= 2.3;
 		const city = getCity(this.mercatorScale);
-		const floorCount = getFloorCount(city, facadeHeight, this.mercatorScale);
+		const floorCount = getFloorCount(city, facadeHeight - buried, this.mercatorScale);
 		const levels = floorCount + (skirt ? 0 : 0.3125); // the wall goes on above the last floor: a parapet
 		const floorHeight = (city === City.Unknown ? realHeight : facadeHeight) / levels;
 
 		builder.addWalls({
-			terrainHeight: facadeMinHeight,
+			terrainHeight: base,
 			levels,
-			floorHeightCode: getFloorHeightCode(city, facadeHeight, floorCount, floorHeight),
+			floorHeightCode: getFloorHeightCode(city, facadeHeight - buried, floorCount, floorHeight),
 			windowWidth: facadeParams.windowWidth,
 			windowRule: this.getWindowRule(city, realHeight),
 			minHeight: this.descriptor.buildingMinHeight,
-			height: facadeHeightOverride ?? (this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight),
+			height: facadeHeightOverride ?? (buildingHeight - this.descriptor.buildingRoofHeight),
 			skirt: skirt,
 			color: facadeParams.color,
 			textureIdWall: facadeParams.textureIdWall,
 			textureIdWindow: hasWindows ? FirstCityTextureId + 8 * this.getFacadeCode(city) : facadeParams.textureIdWall
 		});
 
-		if (this.descriptor.buildingFoundation && foundationHeight > 0.5) {
+		if (bottom < base && this.descriptor.buildingMinHeight === 0) {
 			builder.addWalls({
-				terrainHeight: this.terrainMinHeight,
-				levels: foundationHeight / 4,
+				terrainHeight: bottom,
+				levels: (base - bottom) / 4,
 				windowWidth: facadeParams.windowWidth,
 				minHeight: 0,
-				height: this.terrainMaxHeight - this.terrainMinHeight,
+				height: base - bottom,
 				skirt: null,
 				color: facadeParams.color,
 				textureIdWall: facadeParams.textureIdWall,
-				textureIdWindow: facadeParams.textureIdWall
+				textureIdWindow: facadeParams.textureIdWall,
+				isFoundation: true
 			});
 		}
 
@@ -530,7 +545,7 @@ export default class VectorAreaHandler implements Handler {
 
 		if (this.descriptor.label) {
 			const pole = this.getMultipolygon().getPoleOfInaccessibility();
-			const height = facadeMinHeight + this.descriptor.buildingHeight + 5;
+			const height = base + buildingHeight + 5;
 			const labelFeature: Tile3DLabel = {
 				type: 'label',
 				position: [pole.x, height, pole.y],
@@ -565,7 +580,7 @@ export default class VectorAreaHandler implements Handler {
 		return 10 + getTelAvivPart({
 			nodes: this.rings[0].nodes,
 			area: this.getMultipolygon().getArea(),
-			height: this.descriptor.buildingHeight,
+			height: this.stand.height - this.stand.buried,
 			mercatorScale: this.mercatorScale,
 			id: this.osmReference.id,
 			tileX: this.tileX,

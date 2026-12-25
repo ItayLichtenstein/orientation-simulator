@@ -115,6 +115,11 @@ export default class WebGL2Mesh implements AbstractMesh {
 		}
 	}
 
+	public drawRange(start: number, count: number): void {
+		this.bindVAO(this.renderer.boundMaterial);
+		this.gl.drawArrays(WebGL2Constants.TRIANGLES, start, count);
+	}
+
 	public getAttribute(name: string): WebGL2Attribute {
 		return this.attributes.get(name);
 	}

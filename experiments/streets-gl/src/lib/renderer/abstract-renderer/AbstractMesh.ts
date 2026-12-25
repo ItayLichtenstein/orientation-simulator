@@ -17,5 +17,6 @@ export default interface AbstractMesh {
 	addAttribute(attribute: AbstractAttribute): void;
 	setIndices(indices: Uint32Array): void;
 	draw(): void;
+	drawRange(start: number, count: number): void; // a part of the vertices, of a mesh without indices or instances
 	delete(): void;
 }

@@ -33,10 +33,10 @@ const Config = {
 	CameraFOVZoomFactor: 2,
 	CSMShadowCameraNear: 1,
 	CSMShadowCameraFar: 20000,
-	TerrainRingCount: 6,
-	TerrainRingSegmentCount: 64,
-	TerrainRingSizeZoom: 13,
-	TerrainRingSize: 40075016.68 / (1 << 13),
+	TerrainRingCount: 5,
+	TerrainRingSegmentCount: 128, // the first ring is the ground that the buildings stand on, exactly, up to 2.7 km from the camera
+	TerrainRingSizeZoom: 12,
+	TerrainRingSize: 40075016.68 / (1 << 12),
 	TerrainMaskResolution: 32,
 	TerrainNormalMixRange: [10000, 14500],
 	TerrainUsageTextureSize: DroneMode ? 16 : 512, // paths painted on the ground. The photo covers them

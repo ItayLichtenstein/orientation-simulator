@@ -290,13 +290,12 @@ export default class TerrainTexturesPass extends Pass<{
 		const buffer = new Uint8Array(tileMaskTexture.width * tileMaskTexture.height);
 		const start = terrainSystem.maskOrigin;
 
-		for (let x = 0; x < tileMaskTexture.width; x++) {
-			for (let y = 0; y < tileMaskTexture.height; y++) {
-				const tile = tileSystem.getTile(x + start.x, y + start.y);
+		for (const tile of tileSystem.tiles.values()) {
+			const x = tile.x - start.x;
+			const y = tile.y - start.y;
 
-				if (tile) {
-					buffer[x + y * tileMaskTexture.width] = tile.projectedMesh ? 255 : 0;
-				}
+			if (x >= 0 && y >= 0 && x < tileMaskTexture.width && y < tileMaskTexture.height && tile.projectedMesh) {
+				buffer[x + y * tileMaskTexture.width] = 255;
 			}
 		}
 
@@ -496,12 +495,14 @@ export default class TerrainTexturesPass extends Pass<{
 		const buffer = new Uint8Array(tileMaskTexture.width * tileMaskTexture.height);
 		const start = terrainSystem.maskOrigin;
 
-		for (let x = 0; x < tileMaskTexture.width; x++) {
-			for (let y = 0; y < tileMaskTexture.height; y++) {
-				const tile = tileSystem.getTile(x + start.x, y + start.y);
-				const isEmpty = !tile || tile.terrainMaskSliceIndex === null;
+		buffer.fill(255); // no square
 
-				buffer[x + y * tileMaskTexture.width] = isEmpty ? 255 : tile.terrainMaskSliceIndex;
+		for (const tile of tileSystem.tiles.values()) {
+			const x = tile.x - start.x;
+			const y = tile.y - start.y;
+
+			if (x >= 0 && y >= 0 && x < tileMaskTexture.width && y < tileMaskTexture.height && tile.terrainMaskSliceIndex !== null) {
+				buffer[x + y * tileMaskTexture.width] = tile.terrainMaskSliceIndex;
 			}
 		}
 

@@ -1,4 +1,5 @@
 import {BakeAreas, DataSet} from "~/app/drone/Drone";
+import {HeavyParts} from "~/app/Light";
 import Vec2 from "~/lib/math/Vec2";
 import {WorkerMessage} from "~/app/world/worker/WorkerMessage";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
@@ -21,7 +22,7 @@ export default class MapWorker {
 
 	public constructor(terrainHeightCallback: (positions: Float64Array) => Float64Array) {
 		this.terrainHeightCallback = terrainHeightCallback;
-		this.worker = new Worker(new URL('./WorkerInstance.ts', import.meta.url), {name: `${DataSet}${BakeAreas ? '|bake' : ''}`});
+		this.worker = new Worker(new URL('./WorkerInstance.ts', import.meta.url), {name: `${DataSet}|${BakeAreas ? 'bake' : ''}|${HeavyParts}`});
 
 		this.worker.addEventListener('message', (e: MessageEvent) => this.processMessage(e));
 	}

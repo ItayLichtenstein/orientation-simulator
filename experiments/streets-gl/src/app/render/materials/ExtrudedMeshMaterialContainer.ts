@@ -6,11 +6,12 @@ import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer"
 import {AerialRoofsEnabled} from "~/app/terrain/AerialPhoto";
 import ResourceLoader from "~/app/world/ResourceLoader";
 import {TileContents} from "~/app/objects/TileExtrudedMesh";
+import isLight from "~/app/Light";
 import tablesToTexture, {createTablesTexture} from "~/app/render/shaders/tablesToTexture";
 import {Uniform} from "~/lib/renderer/abstract-renderer/Uniform";
 import AbstractTexture2D from "~/lib/renderer/abstract-renderer/AbstractTexture2D";
 
-const Vertex = tablesToTexture(Shaders.extruded.vertex, 'tTables');
+const Vertex = isLight('tables') ? tablesToTexture(Shaders.extruded.vertex, 'tTables') : {source: Shaders.extruded.vertex, data: null};
 
 export default class ExtrudedMeshMaterialContainer extends MaterialContainer {
 	private static tables: AbstractTexture2D;

@@ -71,6 +71,8 @@ export const DroneState = {
 		shadow: 1,
 		harsh: 0 // 1 = an area whose photo has a low sun and much rubble, see getThermalValue.glsl
 	} as Record<string, number>,
+	// The first picture of a place is on its way: whatever it does not need waits (DroneSystem.updateHurry)
+	isHurry: false,
 	// Where practice takes place, in world coordinates. This area loads first
 	anchor: null as {x: number; z: number},
 	// The ground point in the center of the picture

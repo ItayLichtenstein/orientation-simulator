@@ -5,7 +5,7 @@ const Window = 6;
 
 // The houses arrive as separate triangles, so a wall of four corners has six. Equal corners are kept once, and an index says
 // which three make every triangle. The picture is the same to the dot: a third less work for the graphics card, and less memory
-export default function shareVertices(buffers: Tile3DBuffersExtruded): void {
+export default function shareVertices(buffers: Tile3DBuffersExtruded, isOn: boolean = true): void {
 	const {positionBuffer, uvBuffer, normalBuffer, textureIdBuffer, colorBuffer, localIdBuffer, offsetBuffer} = buffers;
 	const count = localIdBuffer.length;
 	const index = new Uint32Array(count);
@@ -39,7 +39,7 @@ export default function shareVertices(buffers: Tile3DBuffersExtruded): void {
 
 		let same = -1;
 
-		for (let k = kept - 1; k >= 0 && k >= kept - Window; k--) {
+		for (let k = kept - 1; isOn && k >= 0 && k >= kept - Window; k--) {
 			if (isSame(source[k], i)) {
 				same = k;
 				break;

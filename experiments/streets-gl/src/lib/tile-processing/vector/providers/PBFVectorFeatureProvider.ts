@@ -80,6 +80,16 @@ const PBFTagTypesMap: TagTypesMap = {
 	lampSupport: TagTypes.String
 } as const;
 
+declare const DecompressionStream: new (format: string) => any; // not in the types of this TypeScript yet
+
+// Our own squares may be stored compressed (gzip), which is half the size: a web server does not compress files of an unknown kind
+async function unpack(data: ArrayBuffer): Promise<ArrayBuffer> {
+	const start = new Uint8Array(data, 0, Math.min(2, data.byteLength));
+
+	return start[0] === 0x1f && start[1] === 0x8b ?
+		new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : data;
+}
+
 export default class PBFVectorFeatureProvider implements FeatureProvider<VectorFeatureCollection> {
 	public constructor() {
 	}
@@ -116,7 +126,7 @@ export default class PBFVectorFeatureProvider implements FeatureProvider<VectorF
 			throw new Error(`Failed to fetch tile: ${response.status}`);
 		}
 
-		const pbf = new Pbf(await response.arrayBuffer());
+		const pbf = new Pbf(await unpack(await response.arrayBuffer()));
 		const obj = proto.read(pbf) as PBFTile;
 
 		const tile = PBFTileDecoder.decode(obj, PBFTagTypesMap, size);

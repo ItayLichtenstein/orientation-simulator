@@ -1,5 +1,6 @@
 import {load} from '@loaders.gl/core';
 import {GLTFLoader} from '@loaders.gl/gltf';
+import isLight from "~/app/Light";
 import {BasePath, DroneMode} from "~/app/drone/Drone";
 
 export enum ResourceType {
@@ -17,11 +18,11 @@ export interface ResourceRequest {
 
 // From the air the photo covers roofs, ground and trees, and the walls and leaves are computed (tree.frag reads no picture in
 // drone mode), so almost no pictures are needed
-const DroneImages = ['noise'];
+const DroneImages = ['noise', ...(isLight('pictures') ? [] : ['treeVolumeNormal', 'treeBeechDiffuse', 'treeFirDiffuse', 'treeLinden0Diffuse', 'treeLinden1Diffuse', 'treeOakDiffuse'])];
 
 function createPlainImage(name: string): HTMLCanvasElement {
 	const canvas = document.createElement('canvas');
-	canvas.width = canvas.height = 4;
+	canvas.width = canvas.height = name.startsWith('tree') && !isLight('pictures') ? 512 : 4;
 
 	const context = canvas.getContext('2d');
 	context.fillStyle = name.endsWith('Normal') ? '#8080ff' : name.endsWith('Mask') ? '#e60000' : name.endsWith('Glow') || name.startsWith('starmap') ? '#000' : '#999';

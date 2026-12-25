@@ -1,3 +1,4 @@
+import isLight from "~/app/Light";
 import System from "~/app/System";
 import SceneSystem from "~/app/systems/SceneSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
@@ -26,11 +27,12 @@ export interface DroneHit {
 	onBuilding: boolean;
 }
 
-const StartRadius = 700;
+const HurryTime = 20000; // ms
 const MaxPickDistance = 12000;
 
 export default class DroneSystem extends System {
 	private view: DroneView = null;
+	private hurrySince: number = null;
 	private anchorLat: number = 0;
 
 	public postInit(): void {
@@ -87,6 +89,8 @@ export default class DroneSystem extends System {
 			return;
 		}
 
+		this.updateHurry();
+
 		const {camera} = this.systemManager.getSystem(SceneSystem).objects;
 		const {lat, lon, height, heading, pitch, fov} = this.view;
 		const {x, y: z} = MathUtils.degrees2meters(lat, lon);
@@ -130,6 +134,16 @@ export default class DroneSystem extends System {
 		);
 	}
 
+	// While the first picture of a place is not ready, only what it needs is downloaded. Never longer than HurryTime, so that a
+	// file that does not come holds nothing back
+	private updateHurry(): void {
+		const isReady = this.getProgress() > 0.97;
+		const now = performance.now();
+
+		this.hurrySince = isReady ? null : this.hurrySince ?? now;
+		DroneState.isHurry = isLight('order') && !isReady && now - this.hurrySince < HurryTime;
+	}
+
 	// 0 to 1: how much of the practice area is ready. At 1 the trainee can start, and the rest keeps loading
 	private getProgress(): number {
 		if (!DroneState.anchor) {
@@ -137,7 +151,7 @@ export default class DroneSystem extends System {
 		}
 
 		const {tiles} = this.systemManager.getSystem(TileSystem);
-		const positions = TileSystem.getTilesAround(DroneState.anchor.x, DroneState.anchor.z, StartRadius);
+		const positions = TileSystem.getFirstTiles();
 		const loaded = positions.filter(({x, y}) => tiles.get(`${x},${y}`)?.isSettled).length;
 
 		return (loaded / positions.length) * 0.8 + AerialPhoto.getReadyShare() * 0.2;

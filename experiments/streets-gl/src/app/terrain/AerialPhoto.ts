@@ -156,6 +156,10 @@ export default class AerialPhoto {
 			// The first time, the center is shown as soon as it arrives
 			await loadUntil(Math.floor(queue.length * 0.8));
 			await this.show(originX, originY, needed);
+
+			while (DroneState.isHurry && isCurrent()) {
+				await new Promise(resolve => setTimeout(resolve, 100)); // the rest waits for the houses of the first picture
+			}
 		}
 
 		await loadUntil(0);

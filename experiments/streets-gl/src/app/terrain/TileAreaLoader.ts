@@ -1,4 +1,5 @@
 import Vec2 from "~/lib/math/Vec2";
+import {DroneState} from "~/app/drone/Drone";
 import MathUtils from "~/lib/math/MathUtils";
 import TileSource from "./tile-source/TileSource";
 import TileSourceFactory from "~/app/terrain/tile-source/factory/TileSourceFactory";
@@ -103,6 +104,11 @@ export default class TileAreaLoader<T extends TileSource<any>> {
 				const tileY = y + min.y;
 
 				if (!this.getTile(tileX, tileY)) {
+					// The first picture needs only the four in the middle, 8 km each or more
+					if (DroneState.isHurry && (x < 1 || y < 1 || x > this.viewportSize - 2 || y > this.viewportSize - 2)) {
+						continue;
+					}
+
 					const dstToCenter = Vec2.getLength(new Vec2(x - this.viewportSize / 2, y - this.viewportSize / 2));
 
 					queue.push({

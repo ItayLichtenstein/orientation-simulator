@@ -1,13 +1,14 @@
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
 import AbstractTexture2DArray from "~/lib/renderer/abstract-renderer/AbstractTexture2DArray";
 import ResourceLoader from "~/app/world/ResourceLoader";
+import isLight from "~/app/Light";
 import {DroneMode} from "~/app/drone/Drone";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 
 export default function createTreeTexture(renderer: AbstractRenderer): AbstractTexture2DArray {
 	return renderer.createTexture2DArray({
-		width: DroneMode ? 4 : 512,
-		height: DroneMode ? 4 : 512,
+		width: DroneMode && isLight('pictures') ? 4 : 512,
+		height: DroneMode && isLight('pictures') ? 4 : 512,
 		depth: 5 * 2,
 		anisotropy: 16,
 		data: [

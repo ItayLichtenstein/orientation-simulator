@@ -1,3 +1,4 @@
+import isLight from "~/app/Light";
 import RenderableObject3D from "./RenderableObject3D";
 import AbstractMesh from "~/lib/renderer/abstract-renderer/AbstractMesh";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
@@ -97,8 +98,8 @@ export default class TerrainRing extends RenderableObject3D {
 		const getCorner = (x: number, y: number): number => {
 			const key = y * (cells + 1) + x;
 
-			if (!places.has(key)) {
-				places.set(key, places.size);
+			if (!places.has(key) || !isLight('corners')) {
+				places.set(key, positions.length / 3);
 				positions.push(
 					x * (gridSize / segmentCount * 0.5) - gridSize / 2,
 					0,

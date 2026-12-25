@@ -1,3 +1,4 @@
+import isLight from "~/app/Light";
 import Tile from "../objects/Tile";
 import Frustum from "~/lib/core/Frustum";
 import Vec2 from "~/lib/math/Vec2";
@@ -216,8 +217,16 @@ export default class TileSystem extends System {
 
 		this.queue.length = 0;
 
+		// The first picture is on its way: no other squares meanwhile
+		const first = DroneMode && DroneState.isHurry && DroneState.anchor ?
+			new Set(TileSystem.getFirstTiles().map(({x, y}) => `${x},${y}`)) : null;
+
 		for (const tilePosition of frustumTiles) {
 			if (!this.getTile(tilePosition.x, tilePosition.y)) {
+				if (first && !first.has(`${tilePosition.x},${tilePosition.y}`)) {
+					continue;
+				}
+
 				this.addTile(tilePosition.x, tilePosition.y);
 				continue;
 			}
@@ -257,7 +266,7 @@ export default class TileSystem extends System {
 		const tiles: Map<string, Vec2> = new Map();
 
 		for (const tile of [
-			...TileSystem.getTilesAround(anchor.x, anchor.z, 700),
+			...TileSystem.getFirstTiles(),
 			...seen,
 			...TileSystem.getTilesAround(anchor.x, anchor.z, 2200)
 		]) {
@@ -265,6 +274,21 @@ export default class TileSystem extends System {
 		}
 
 		return [...tiles.values()].slice(0, Config.MaxConcurrentTiles - 10);
+	}
+
+	// What has to be here before the player starts: the practice area, and the middle of what the camera looks at
+	public static getFirstTiles(): Vec2[] {
+		const {anchor, lookAt} = DroneState;
+		const tiles: Map<string, Vec2> = new Map();
+
+		for (const tile of [
+			...TileSystem.getTilesAround(anchor.x, anchor.z, 700),
+			...(lookAt && isLight('order') ? TileSystem.getTilesAround(lookAt.x, lookAt.z, 900) : [])
+		]) {
+			tiles.set(`${tile.x},${tile.y}`, tile);
+		}
+
+		return [...tiles.values()];
 	}
 
 	public static getTilesAround(x: number, z: number, radius: number): Vec2[] {

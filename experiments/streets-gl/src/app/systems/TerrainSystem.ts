@@ -1,3 +1,5 @@
+import isLight from "~/app/Light";
+import {DroneMode} from "~/app/drone/Drone";
 import System from "../System";
 import SceneSystem from "./SceneSystem";
 import MathUtils from "~/lib/math/MathUtils";
@@ -56,7 +58,7 @@ export default class TerrainSystem extends System {
 				zoom: 12,
 				maxStoredTiles: 100,
 				viewportSize: 4,
-				bufferSize: 1,
+				bufferSize: DroneMode && isLight('order') ? 0 : 1, // 12 km from the camera at least, farther than it sees
 				maxConcurrentRequests: 1
 			}),
 			height1: new TileAreaLoader({

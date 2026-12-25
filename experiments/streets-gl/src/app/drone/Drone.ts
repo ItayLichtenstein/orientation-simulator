@@ -68,7 +68,8 @@ export const DroneState = {
 		water: 0.14,
 		sky: 0.12,
 		detail: 1,
-		shadow: 1
+		shadow: 1,
+		harsh: 0 // 1 = an area whose photo has a low sun and much rubble, see getThermalValue.glsl
 	} as Record<string, number>,
 	// Where practice takes place, in world coordinates. This area loads first
 	anchor: null as {x: number; z: number},

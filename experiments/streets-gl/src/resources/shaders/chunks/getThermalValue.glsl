@@ -15,9 +15,12 @@ float getPhotoBrightness(float value) {
 #define ROOF_USUAL .50
 #define ROOF_FINE 1.30
 #define ROOF_DARK .90 // shade of things on the roof: cooler, but it does not swallow what lies in it
-#define ROOF_LOW .15
+#define ROOF_LOW .175
+#define ROOF_LOW_HARSH .27
+#define PHOTO_HARSH .80 // see harsh: this share of the differences inside a roof and in the ground
 #define WALL_SHADE .30
 #define WALL_SUN .69
+#define WALL_SHADE_FLOOR .20 // a wall in the shade still gets heat from the sky and the ground: apart from the shaded ground at its foot
 #define WALL_USUAL .52
 #define TREE_LEVEL .12
 #define TREE_SHADE .505
@@ -26,8 +29,13 @@ float getPhotoBrightness(float value) {
 #define GROUND_BROAD .41
 #define GROUND_USUAL .47
 #define GROUND_FINE .63
-#define GROUND_SHADE .172 // in the shade the ground is even: what was bright in the sun is hardly brighter there
-#define GROUND_SHADE_PHOTO .115
+#define GROUND_LOW .17
+#define GROUND_LOW_HARSH .20
+#define GROUND_SHADE .225 // in the shade the ground is even: what was bright in the sun is hardly brighter there
+#define GROUND_SHADE_PHOTO .074
+#define ROAD_HARSH .13 // see harsh: a road is warmer than the ground, more even, and is followed through the shade
+#define ROAD_HARSH_PHOTO .45
+#define ROAD_HARSH_SHADE .04
 #define WATER_LEVEL .24
 #define GREENHOUSE_LEVEL .36 // a thin film holds no heat: close to the air and the ground, not to a roof
 #define GREENHOUSE_ARCH .045 // the ridge is warmer, the valley between two tunnels cooler
@@ -44,6 +52,7 @@ float bendThermal(float value, float low, float high) {
 float getThermalValue(float id, vec3 place, vec3 photo, float calm, float sunlight, float shadow, float occlusion, float up, float distanceToCamera) {
 	float detail = thermal2.y;
 	float shade = thermal2.z;
+	float harsh = thermal2.w; // 1 = the photo of this area has a low sun and rubble: full of black spots that are not cold things
 	float usual = getPhotoBrightness(place.b);
 	float fine = calm - usual;
 	float shaded = (1. - shadow) * shade;
@@ -51,12 +60,14 @@ float getThermalValue(float id, vec3 place, vec3 photo, float calm, float sunlig
 
 	if (id == THERMAL_ROOF) {
 		value = ROOF_LEVEL + (thermal0.x - 0.6) + place.g * (thermal0.y - 0.76 + ROOF_TILES);
-		value += (ROOF_BROAD * (usual - ROOF_USUAL) + (fine > 0. ? ROOF_FINE : ROOF_DARK) * fine) * detail;
+		value += (ROOF_BROAD * (usual - ROOF_USUAL) + (fine > 0. ? ROOF_FINE : ROOF_DARK) * fine * mix(1., PHOTO_HARSH, harsh)) * detail;
 		value += (sunlight - 0.74) * (up < 0.98 ? 0.30 : 0.10) * shade - shaded * 0.08;
-		value = bendThermal(value, ROOF_LOW, 0.92);
+		value = bendThermal(value, mix(ROOF_LOW, ROOF_LOW_HARSH, harsh), 0.92);
 	} else if (id == THERMAL_WALL) {
 		// The colour of the wall as the sun lights it, with its windows and balconies
-		float lit = pow(calm, 0.70) * (WALL_SHADE + WALL_SUN * pow(mix(0.5, max(sunlight, 0.0001), min(shade, 1.)), 0.55));
+		float sun = pow(mix(0.5, max(sunlight, 0.0001), min(shade, 1.)), 1.1); // the square of the power .55
+		sun = sqrt(sqrt(sun * sun + WALL_SHADE_FLOOR * WALL_SHADE_FLOOR * WALL_SHADE_FLOOR * WALL_SHADE_FLOOR)); // a soft max()
+		float lit = pow(calm, 0.70) * (WALL_SHADE + WALL_SUN * sun);
 		value = 0.40 + (thermal1.x - 0.42) + 1.05 * (lit - WALL_USUAL) * detail + (place.r - 0.5) * 0.04;
 		value = bendThermal(value, 0.09, 0.72);
 	} else if (id == THERMAL_GLASS) {
@@ -71,10 +82,11 @@ float getThermalValue(float id, vec3 place, vec3 photo, float calm, float sunlig
 	} else if (id == THERMAL_TREE) {
 		value = TREE_LEVEL + (thermal1.z - 0.26) + (pow(calm, 0.47) * (TREE_SHADE + TREE_SUN * mix(0.6, sunlight, min(shade, 1.))) - 0.15) * 0.70 * detail;
 	} else {
-		value = GROUND_LEVEL + (GROUND_BROAD * (usual - GROUND_USUAL) + GROUND_FINE * fine) * detail;
+		float road = id == THERMAL_ROAD ? harsh : 0.;
+		value = GROUND_LEVEL + (GROUND_BROAD * (usual - GROUND_USUAL) + GROUND_FINE * fine * mix(1., PHOTO_HARSH, harsh)) * detail * mix(1., ROAD_HARSH_PHOTO, road);
 
 		if (id == THERMAL_ROAD) {
-			value += thermal0.z - 0.63;
+			value += thermal0.z - 0.63 + ROAD_HARSH * harsh;
 		} else {
 			value += thermal0.w - 0.5;
 		}
@@ -82,8 +94,8 @@ float getThermalValue(float id, vec3 place, vec3 photo, float calm, float sunlig
 			value += (sunlight - shadow * max(-CSMLightDirectionAndIntensity.y, 0.)) * 0.16;
 		}
 
-		value = mix(value, GROUND_SHADE + GROUND_SHADE_PHOTO * calm, clamp(shaded, 0., 1.));
-		value = bendThermal(value, 0.13, 0.76);
+		value = bendThermal(value, mix(GROUND_LOW, GROUND_LOW_HARSH, harsh), 0.76);
+		value = mix(value, GROUND_SHADE + GROUND_SHADE_PHOTO * calm + ROAD_HARSH_SHADE * road, clamp(shaded, 0., 1.));
 
 		if (id == THERMAL_WATER) {
 			// The map knows the water, not the shades of green in it. Its outline is rough: sand stays sand, and surf is seen a little

@@ -27,11 +27,13 @@ export function createWorld(container) {
   let broken = null; // why the engine did not start
   let target = null; // red dot after declaring: {lat, lon, h}
   let photoOn = false, photoSent = null;
+  let harsh = 0; // 1 = the photo of the area has a low sun and much rubble (areas.json): the thermal picture is calmer there
   let light = { scale: 1 }, sized = 1; // a lighter picture for a slow computer (quality.js)
 
   return {
     // world: {set, photo} from areas.json
     show(world, lat, lon) {
+      harsh = world.harsh ?? 0;
       // photolater: the sharp photo waits for startPhoto() (the player starts), so a visitor who only looks costs little of
       // the monthly quota. nophoto: tests, no photo at all
       const url = `${WORLD}/?embed=1&roofs=1&set=${world.set}&photo=${world.photo}&photolater=1${NO_PHOTO ? '&nophoto=1' : ''}${TEX_FIX}`;
@@ -122,7 +124,7 @@ export function createWorld(container) {
       if (w) this.fit(w);
       const vertical = w > h ? 2 * Math.atan(Math.tan(fov / 2) * h / w) : fov;
       world.setView({ lat, lon, height, heading, pitch, fov: vertical });
-      world.setSensor(look.mode, { ...look.values, resolution: Math.round(resPx), ...(light.flat && { soften: 0 }) });
+      world.setSensor(look.mode, { ...look.values, harsh, resolution: Math.round(resPx), ...(light.flat && { soften: 0 }) });
       const spot = target && world.project(target.lat, target.lon, target.h);
       marker.hidden = !spot;
       if (spot) { marker.style.left = `${spot[0] * 100}%`; marker.style.top = `${spot[1] * 100}%`; }

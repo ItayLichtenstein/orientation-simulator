@@ -84,6 +84,8 @@ export default class WebGL2Attribute implements AbstractAttribute {
 				return WebGL2Constants.BYTE;
 			case RendererTypes.AttributeType.UnsignedByte:
 				return WebGL2Constants.UNSIGNED_BYTE;
+			case RendererTypes.AttributeType.UnsignedShort:
+				return WebGL2Constants.UNSIGNED_SHORT;
 			case RendererTypes.AttributeType.Float32:
 				return WebGL2Constants.FLOAT;
 			case RendererTypes.AttributeType.UnsignedInt:

@@ -48,11 +48,78 @@ float bendThermal(float value, float low, float high) {
 	return middle + half_ * tanh((value - middle) / half_);
 }
 
+// A roof in the negative of its photo, as a real camera often sees it: dark concrete and tar are hot, white paint is cool.
+// In parts, so that it does not become a field of white: the whole roof has one tone, the wide stains of the photo are weaker,
+// the small things on it are clear, and what is nearly black in the photo is shade and stays in the middle.
+// A roof full of patches would look like camouflage. There the patches are weaker and their edges soft, and only what is small
+// and stands alone (a tank, a panel, a parapet: what is around it is alike, and it differs from all of that) stays as strong
+#define NEGATIVE_LEVEL 0.535
+#define NEGATIVE_WHOLE 1.35
+#define NEGATIVE_HOTTER 0.2 // the limits of how much brighter a whole dark roof is, and how much darker a whole white one
+#define NEGATIVE_COOLER 0.18
+#define NEGATIVE_LOW 0.12
+#define NEGATIVE_HIGH 0.92
+#define NEGATIVE_SHADE 0.2 // the shade of the engine on a roof is black in the photo too: it must not turn into light
+#define NEGATIVE_QUIET vec4(1.1, 0.48, 0.36, 0.45) // strength of small things and of wide stains, the limits of brighter and darker. Wide limits on purpose: a narrow one turns a stain into one flat grey and erases what is in it
+#define NEGATIVE_BUSY vec4(0.55, 0.42, 0.15, 0.25)
+#define NEGATIVE_BUSY_HOTTER 0.13
+#define NEGATIVE_BUSY_FROM 0.08 // how different the places around are from each other: from here a roof is busy, and from the next one fully
+#define NEGATIVE_BUSY_TO 0.18
+#define NEGATIVE_ALONE 0.55 // added strength of a small thing that stands alone on a busy roof
+float getNegativeRoof(vec3 place, float calm, float distanceToCamera) {
+	vec2 size = vec2(textureSize(tColor, 0));
+	// Dots of the picture in one meter, along the ground and away from the camera
+	vec2 meter = size.y / (distanceToCamera * projectionMatrixInverse[1][1] * 2.) * vec2(1., max(abs(viewMatrix[1].z), 0.2));
+	vec3 near = vec3(calm, calm * calm, 1.); // sum, sum of squares, count
+	vec3 whole = vec3(getPhotoBrightness(place.b), 0., 1.);
+
+	for (int i = 0; i < 9; i++) {
+		// Six places of the photo 1 to 1.8 m away, and three of its wide brightness up to 6 m away, all on this roof only
+		bool isNear = i < 6;
+		float angle = isNear ? float(i / 2) * 1.0472 + 0.3 + float(i % 2) * 3.1416 : float(i - 6) * 2.4 + 0.9;
+		float away = isNear ? 1. + 0.4 * float(i / 2) : 6.5 * sqrt((float(i - 6) + 0.5) / 3.);
+		vec2 uv = vUv + vec2(cos(angle), sin(angle)) * away * meter / size;
+		vec3 other = texture(tGlow, uv).rgb;
+
+		if (abs(other.r - place.r) < 0.003 && decodeThermalClass(texture(tRoughnessMetalness, uv).y) == THERMAL_ROOF) {
+			float value = getPhotoBrightness(isNear ? dot(texture(tColor, uv).rgb, vec3(0.3, 0.59, 0.11)) : other.b);
+
+			if (isNear) {
+				near += vec3(value, value * value, 1.);
+			} else {
+				whole += vec3(value, value * value, 1.);
+			}
+		}
+	}
+
+	// How different the places around are: the near ones without this dot, and all of them
+	float others = max(near.z - 1., 1.);
+	float ring = (near.x - calm) / others;
+	float alone = near.z > 1. ? ring - calm : 0.; // darker than what is around = warmer, brighter = cooler
+	ring = sqrt(max((near.y - calm * calm) / others - ring * ring, 0.));
+	float count = near.z + whole.z - 1.;
+	float busy = (near.x + whole.x - getPhotoBrightness(place.b)) / count;
+	busy = smoothstep(NEGATIVE_BUSY_FROM, NEGATIVE_BUSY_TO, sqrt(max((near.y + whole.y) / count - busy * busy, 0.)));
+	alone *= 1. - smoothstep(0.25, 0.65, ring / (abs(alone) + 0.02));
+
+	near.x /= near.z;
+	whole.x /= whole.z;
+	vec4 strength = mix(NEGATIVE_QUIET, NEGATIVE_BUSY, busy);
+	float tone = NEGATIVE_WHOLE * (0.60 - whole.x);
+	float tones = tone > 0. ? mix(NEGATIVE_HOTTER, NEGATIVE_BUSY_HOTTER, busy) : NEGATIVE_COOLER;
+	tone = tones * tanh(tone / tones) * mix(0.2, 1., smoothstep(0.14, 0.34, whole.x));
+	float things = strength.x * (near.x - calm) + strength.y * (whole.x - near.x); // limited together, or a stain gets an outline
+	float limit = things > 0. ? strength.z : strength.w;
+
+	return NEGATIVE_LEVEL + tone + limit * tanh(things / limit) + busy * NEGATIVE_ALONE * alone;
+}
+
 // calm = brightness of the photo without its grain, see getCalmBrightness
 float getThermalValue(float id, vec3 place, vec3 photo, float calm, float sunlight, float shadow, float occlusion, float up, float distanceToCamera) {
 	float detail = thermal2.y;
 	float shade = thermal2.z;
-	float harsh = thermal2.w; // 1 = the photo of this area has a low sun and rubble: full of black spots that are not cold things
+	bool negative = thermal2.w > 1.5; // roofs in the negative of the photo
+	float harsh = mod(thermal2.w, 2.); // 1 = the photo of this area has a low sun and rubble: full of black spots that are not cold things
 	float usual = getPhotoBrightness(place.b);
 	float fine = calm - usual;
 	float shaded = (1. - shadow) * shade;
@@ -60,9 +127,15 @@ float getThermalValue(float id, vec3 place, vec3 photo, float calm, float sunlig
 
 	if (id == THERMAL_ROOF) {
 		value = ROOF_LEVEL + (thermal0.x - 0.6) + place.g * (thermal0.y - 0.76 + ROOF_TILES);
-		value += (ROOF_BROAD * (usual - ROOF_USUAL) + (fine > 0. ? ROOF_FINE : ROOF_DARK) * fine * mix(1., PHOTO_HARSH, harsh)) * detail;
+
+		if (negative) {
+			value = getNegativeRoof(place, calm, distanceToCamera) + place.g * 0.09 - shaded * NEGATIVE_SHADE;
+		} else {
+			value += (ROOF_BROAD * (usual - ROOF_USUAL) + (fine > 0. ? ROOF_FINE : ROOF_DARK) * fine * mix(1., PHOTO_HARSH, harsh)) * detail;
+		}
+
 		value += (sunlight - 0.74) * (up < 0.98 ? 0.30 : 0.10) * shade - shaded * 0.08;
-		value = bendThermal(value, mix(ROOF_LOW, ROOF_LOW_HARSH, harsh), 0.92);
+		value = negative ? bendThermal(value, NEGATIVE_LOW, NEGATIVE_HIGH) : bendThermal(value, mix(ROOF_LOW, ROOF_LOW_HARSH, harsh), 0.92);
 	} else if (id == THERMAL_WALL) {
 		// The colour of the wall as the sun lights it, with its windows and balconies
 		float sun = pow(mix(0.5, max(sunlight, 0.0001), min(shade, 1.)), 1.1); // the square of the power .55

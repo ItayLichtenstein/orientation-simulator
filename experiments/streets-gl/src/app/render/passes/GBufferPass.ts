@@ -396,7 +396,7 @@ export default class GBufferPass extends Pass<{
 			this.terrainMaterial.getUniform('hiddenTransform', 'PerMesh').value = this.hiddenGround.getTransform(ring.position.x, ring.position.z);
 			this.terrainMaterial.updateUniformBlock('PerMesh');
 
-			ring.draw();
+			ring.drawVisible(camera);
 		}
 	}
 

@@ -182,7 +182,7 @@ export default class ShadingPass extends Pass<{
 		[
 			[look.roof, look.tiles, look.road, look.ground],
 			[look.wall, look.window, look.tree, look.water],
-			[look.sky, look.detail, look.shadow, look.harsh]
+			[look.sky, look.detail, look.shadow, look.harsh + 2 * look.negative]
 		].forEach((values, i) => this.shadingMaterial.getUniform(`thermal${i}`, 'MainBlock').value = new Float32Array(values));
 
 		this.shadingMaterial.getUniform('tAerialPerspectiveLUT').value = aerialPerspectiveLUT;

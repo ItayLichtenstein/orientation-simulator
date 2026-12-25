@@ -22,8 +22,8 @@ export default class TerrainHeightMaterialContainer extends MaterialContainer {
 			}, {
 				name: 'scale',
 				block: 'MainBlock',
-				type: RendererTypes.UniformType.Float1,
-				value: new Float32Array(1)
+				type: RendererTypes.UniformType.Float2,
+				value: new Float32Array(2)
 			}],
 			primitive: {
 				frontFace: RendererTypes.FrontFace.CCW,

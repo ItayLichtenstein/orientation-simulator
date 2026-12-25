@@ -138,7 +138,8 @@ export default class Tile3DExtrudedGeometryBuilder {
 			textureIdWindow,
 			textureIdWall,
 			windowRule,
-			floorHeightCode = 0
+			floorHeightCode = 0,
+			isFoundation = false
 		}: {
 			terrainHeight: number;
 			minHeight: number;
@@ -151,6 +152,7 @@ export default class Tile3DExtrudedGeometryBuilder {
 			textureIdWall: number;
 			windowRule?: WindowRule;
 			floorHeightCode?: number; // height of a floor for the shader, 0-7 (getFloorHeightCode)
+			isFoundation?: boolean; // a wall below the floors of a building, whose footprint is already there
 		}
 	): void {
 		const noWalls = minHeight >= height;
@@ -257,7 +259,7 @@ export default class Tile3DExtrudedGeometryBuilder {
 				textureId: ExtrudedTextures.RoofConcrete,
 				heightOffset: terrainHeight
 			});
-		} else {
+		} else if (!isFoundation) {
 			const footprint = this.multipolygon.getFootprint({
 				height: 0,
 				flip: false

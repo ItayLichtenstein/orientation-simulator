@@ -69,7 +69,8 @@ export const DroneState = {
 		sky: 0.12,
 		detail: 1,
 		shadow: 1,
-		harsh: 0 // 1 = an area whose photo has a low sun and much rubble, see getThermalValue.glsl
+		harsh: 0, // 1 = an area whose photo has a low sun and much rubble, see getThermalValue.glsl
+		negative: 1 // 1 = roofs in the softened negative of their photo, see getNegativeRoof
 	} as Record<string, number>,
 	// The first picture of a place is on its way: whatever it does not need waits (DroneSystem.updateHurry)
 	isHurry: false,

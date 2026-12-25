@@ -44,13 +44,14 @@ function compareTypedArrays(a: TypedArray, b: TypedArray): boolean {
 	return true;
 }
 
+// Per ring: the samples it stands on, and the ones it goes over to at its edge: level, source, level, source. Up to 10 km
+// the same samples as under the buildings (TerrainHeightProvider): averaged ones would move the hills under them
 const TerrainRingHeightConfig: number[][] = [
-	[1, 0, 2, 0],
-	[2, 0, 3, 0],
-	[3, 0, 0, 1],
+	[1, 0, 1, 0],
+	[1, 0, 0, 1],
+	[0, 1, 0, 1],
 	[0, 1, 1, 1],
 	[1, 1, 2, 1],
-	[2, 1, 3, 1],
 ];
 
 export default class TerrainTexturesPass extends Pass<{
@@ -209,18 +210,21 @@ export default class TerrainTexturesPass extends Pass<{
 				const x = tileState.localX;
 				const y = tileState.localY;
 				const count = heightLoader.viewportSize;
-				const mercatorScaleFactor = MathUtils.getMercatorScaleFactorForTile(tileState.x, tileState.y, heightLoader.zoom);
+				// Changes over the tile. One number for all of it would put the ground up to 0.7 m above the feet of the buildings
+				const mercatorScaleFactors = [0, 1].map(edge =>
+					MathUtils.getMercatorScaleFactorForTile(tileState.x, tileState.y + edge, heightLoader.zoom)
+				);
 
 				const scale = 1 / count;
 				const transform = [x * scale, (count - y - 1) * scale, scale];
 
 				const map = tileState.type === TileAreaLoaderCellStateType.WithData ?
 					tileState.tile.getTexture(this.renderer) : null;
-				const heightScale = tileState.type === TileAreaLoaderCellStateType.WithData ? mercatorScaleFactor : 0;
+				const heightScale = tileState.type === TileAreaLoaderCellStateType.WithData ? mercatorScaleFactors : [0, 0];
 
 				this.heightMaterial.getUniform('tMap').value = map;
 				this.heightMaterial.getUniform('transform', 'MainBlock').value = new Float32Array(transform);
-				this.heightMaterial.getUniform<UniformFloat1>('scale', 'MainBlock').value[0] = heightScale;
+				this.heightMaterial.getUniform<UniformFloat2>('scale', 'MainBlock').value = new Float32Array(heightScale);
 				this.heightMaterial.updateUniformBlock('MainBlock');
 				this.heightMaterial.updateUniform('tMap');
 

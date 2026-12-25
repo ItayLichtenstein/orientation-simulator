@@ -1,11 +1,29 @@
-import isLight from "~/app/Light";
 import RenderableObject3D from "./RenderableObject3D";
+import Camera from "~/lib/core/Camera";
 import AbstractMesh from "~/lib/renderer/abstract-renderer/AbstractMesh";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 
+const BlockCells = 16; // the ground is drawn in blocks of so many cells, only those that the camera sees
+const LowestGround = -600; // in units of the map, with some to spare. The Dead Sea
+const HighestGround = 4000; // Mount Lebanon
+
+interface GroundBlock {
+	fromX: number; // in cells
+	fromY: number;
+	start: number; // in vertices
+	count: number;
+}
+
+interface GroundGrid {
+	mesh: AbstractMesh;
+	blocks: GroundBlock[];
+}
+
 export default class TerrainRing extends RenderableObject3D {
+	private static readonly grids: Map<string, GroundGrid> = new Map();
 	public mesh: AbstractMesh = null;
+	private blocks: GroundBlock[] = [];
 	public segmentCount: number;
 	public holeSegmentCount: number;
 	public size: number;
@@ -30,110 +48,122 @@ export default class TerrainRing extends RenderableObject3D {
 	}
 
 	public updateMesh(renderer: AbstractRenderer): void {
-		if (!this.mesh) {
-			const buffers = this.getBuffers();
+		if (this.mesh) {
+			return;
+		}
 
-			this.mesh = renderer.createMesh({
-				indexed: true,
-				indices: buffers.index,
-				attributes: [
-					renderer.createAttribute({
-						name: 'position',
-						size: 3,
-						type: RendererTypes.AttributeType.Float32,
-						format: RendererTypes.AttributeFormat.Float,
-						normalized: false,
-						buffer: renderer.createAttributeBuffer({
-							data: buffers.position
+		// All rings but the first have the same grid, only its size differs. The shader sets the size
+		const key = `${this.segmentCount} ${this.holeSegmentCount}`;
+		let grid = TerrainRing.grids.get(key);
+
+		if (!grid) {
+			const {vertices, blocks} = this.getGrid();
+
+			grid = {
+				blocks,
+				mesh: renderer.createMesh({
+					attributes: [
+						renderer.createAttribute({
+							name: 'position',
+							size: 2,
+							type: RendererTypes.AttributeType.UnsignedShort,
+							format: RendererTypes.AttributeFormat.Float,
+							normalized: false,
+							buffer: renderer.createAttributeBuffer({
+								data: vertices
+							})
 						})
-					}),
-					renderer.createAttribute({
-						name: 'uv',
-						size: 2,
-						type: RendererTypes.AttributeType.Float32,
-						format: RendererTypes.AttributeFormat.Float,
-						normalized: false,
-						buffer: renderer.createAttributeBuffer({
-							data: buffers.uv
-						})
-					})
-				]
-			});
+					]
+				})
+			};
+			TerrainRing.grids.set(key, grid);
+		}
+
+		this.mesh = grid.mesh;
+		this.blocks = grid.blocks;
+	}
+
+	public drawVisible(camera: Camera): void {
+		const cellSize = this.size / this.segmentCount / 2;
+		const blockSize = (BlockCells + 2) * cellSize; // a cell to spare on each side
+		const matrix = this.matrixWorld.values;
+		let start = 0;
+		let count = 0;
+
+		for (const block of this.blocks) {
+			const minX = matrix[12] - this.size / 2 + (block.fromX - 1) * cellSize;
+			const maxZ = matrix[14] + this.size / 2 - (block.fromY - 1) * cellSize;
+
+			if (!TerrainRing.isBoxVisible(
+				camera, minX, matrix[13] + LowestGround, maxZ - blockSize, minX + blockSize, matrix[13] + HighestGround, maxZ
+			)) {
+				continue;
+			}
+
+			if (start + count !== block.start) {
+				if (count > 0) {
+					this.mesh.drawRange(start, count);
+				}
+
+				start = block.start;
+				count = 0;
+			}
+
+			count += block.count;
+		}
+
+		if (count > 0) {
+			this.mesh.drawRange(start, count);
 		}
 	}
 
-	private getBuffers(): {position: Float32Array; uv: Float32Array; index: Uint32Array} {
-		const start = Math.floor((this.segmentCount - this.holeSegmentCount) / 2);
-		const end = this.segmentCount - start;
+	private static isBoxVisible(
+		camera: Camera, minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number
+	): boolean {
+		for (const {x, y, z, w} of camera.frustumPlanes) {
+			if (x * (x > 0 ? maxX : minX) + y * (y > 0 ? maxY : minY) + z * (z > 0 ? maxZ : minZ) + w < 0) {
+				return false;
+			}
+		}
 
-		const buffers = TerrainRing.createSquareGridGeometryWithHole(
-			this.size,
-			this.segmentCount,
-			this.holeSegmentCount > 0,
-			start + 0.5,
-			end - 0.5
-		);
-
-		return {
-			position: buffers.positions,
-			uv: buffers.uvs,
-			index: buffers.index
-		};
+		return true;
 	}
 
-	// Every corner of the grid once, and three of them for every triangle. The diagonals change sides like on a chessboard
-	private static createSquareGridGeometryWithHole(
-		gridSize: number,
-		segmentCount: number,
-		hole: boolean,
-		holeFromSegment: number = 0,
-		holeToSegment: number = 0
-	): {positions: Float32Array; uvs: Float32Array; index: Uint32Array} {
-		const cells = segmentCount * 2;
-		const places: Map<number, number> = new Map();
-		const positions: number[] = [];
-		const uvs: number[] = [];
-		const index: number[] = [];
+	// Vertices are the numbers of the column and the row in the grid
+	private getGrid(): {vertices: Uint16Array; blocks: GroundBlock[]} {
+		const cells = this.segmentCount * 2;
+		const hole = this.holeSegmentCount > 0;
+		const holeFrom = (this.segmentCount - this.holeSegmentCount) + 1;
+		const holeTo = cells - holeFrom;
+		const vertices: number[] = [];
+		const blocks: GroundBlock[] = [];
 
-		const getCorner = (x: number, y: number): number => {
-			const key = y * (cells + 1) + x;
+		for (let fromY = 0; fromY < cells; fromY += BlockCells) {
+			for (let fromX = 0; fromX < cells; fromX += BlockCells) {
+				const start = vertices.length / 2;
 
-			if (!places.has(key) || !isLight('corners')) {
-				places.set(key, positions.length / 3);
-				positions.push(
-					x * (gridSize / segmentCount * 0.5) - gridSize / 2,
-					0,
-					gridSize - y * (gridSize / segmentCount * 0.5) - gridSize / 2
-				);
-				uvs.push(x * (0.5 / segmentCount), y * (0.5 / segmentCount));
-			}
+				for (let y = fromY; y < fromY + BlockCells; y++) {
+					for (let x = fromX; x < fromX + BlockCells; x++) {
+						if (hole && x >= holeFrom && x <= holeTo && y >= holeFrom && y <= holeTo) {
+							continue;
+						}
 
-			return places.get(key);
-		};
-
-		for (let y = 0; y < cells; y++) {
-			for (let x = 0; x < cells; x++) {
-				const sx = x / 2;
-				const sy = y / 2;
-
-				if (hole && sx >= holeFromSegment && sx <= holeToSegment && sy >= holeFromSegment && sy <= holeToSegment) {
-					continue;
+						if ((x + y) % 2 === 0) {
+							vertices.push(x, y, x + 1, y, x + 1, y + 1, x, y, x + 1, y + 1, x, y + 1);
+						} else {
+							vertices.push(x, y, x + 1, y, x, y + 1, x + 1, y, x + 1, y + 1, x, y + 1);
+						}
+					}
 				}
 
-				const [a, b, c, d] = [getCorner(x, y), getCorner(x + 1, y), getCorner(x, y + 1), getCorner(x + 1, y + 1)];
+				const count = vertices.length / 2 - start;
 
-				if ((x + y) % 2 === 0) {
-					index.push(a, b, d, a, d, c);
-				} else {
-					index.push(a, b, c, b, d, c);
+				if (count > 0) {
+					blocks.push({fromX, fromY, start, count});
 				}
 			}
 		}
 
-		return {
-			positions: new Float32Array(positions),
-			uvs: new Float32Array(uvs),
-			index: new Uint32Array(index)
-		};
+		return {vertices: new Uint16Array(vertices), blocks};
 	}
 }

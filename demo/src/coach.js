@@ -96,7 +96,8 @@ export function createCoach(strip, net, card) {
   let using = controls(), shown = '', last = 0;
 
   const firstEver = () => !learned.keys.includes('declared') && !learned.phone.includes('declared');
-  const left = () => ['moved', 'zoomed', 'declared'].filter((k) => !learned[using].includes(k));
+  // Whoever declared once, by keyboard or by phone, knows it: the button is always on the screen
+  const left = () => ['moved', 'zoomed', 'declared'].filter((k) => !learned[using].includes(k) && (k !== 'declared' || firstEver()));
   const item = ([label, picture], kind) => `<li${kind ? ` data-kind="${kind}"` : ''} data-picture="${picture}" aria-hidden="true">${PICTURES[picture]}<b>${label}</b><svg class="icon done"><use href="#i-check"/></svg></li>`;
 
   function draw() {

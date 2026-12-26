@@ -1,7 +1,7 @@
 // Lets the computer and the phone find each other. The computer leaves an offer and gets a code (shown as a QR), the
 // phone reads the offer and leaves an answer. Everything is deleted after ten minutes
 const MAX_BYTES = 20000;
-const MAX_OPEN = 500;
+const MAX_OPEN = 5000;
 const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
 const isDescription = (d, type) => d?.type === type && typeof d.sdp === 'string' && d.sdp.startsWith('v=0');
 
@@ -11,8 +11,9 @@ export async function onRequestPost({ request, env }) {
   let body;
   try { body = JSON.parse(raw) ?? {}; } catch { return new Response(null, { status: 400 }); }
   if (isDescription(body.offer, 'offer')) {
-    await env.DB.prepare("DELETE FROM links WHERE created < datetime('now', '-10 minutes')").run();
-    const { n } = await env.DB.prepare('SELECT count(*) AS n FROM links').first();
+    // Rows are in the order of their time, so only the old ones are read, and the first and last say how many are open
+    await env.DB.prepare("DELETE FROM links WHERE rowid < coalesce((SELECT rowid FROM links WHERE created >= datetime('now', '-10 minutes') ORDER BY rowid LIMIT 1), 9e15)").run();
+    const { n } = await env.DB.prepare('SELECT coalesce((SELECT max(rowid) FROM links) - (SELECT min(rowid) FROM links) + 1, 0) AS n').first();
     if (n >= MAX_OPEN) return new Response(null, { status: 429 });
     const code = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => LETTERS[b % LETTERS.length]).join('');
     await env.DB.prepare('INSERT INTO links (code, offer) VALUES (?, ?)').bind(code, JSON.stringify({ type: 'offer', sdp: body.offer.sdp })).run();

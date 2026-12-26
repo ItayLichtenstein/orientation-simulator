@@ -30,8 +30,9 @@ export function createPhone(dialog, { declare, pointTo }) {
   function lost(text) { drop(); qr.hidden = true; say(text); again.hidden = false; }
 
   // A link to offer: the direct way's offer, left on our server for a code. It takes a second or two (gathering the
-  // routes), so it is made ahead of time, as soon as the mouse is on a phone button (or it has the focus, or a finger
-  // touched it). Nothing listens on it until the window opens; one not used within two minutes is thrown away
+  // routes), so it begins as soon as a phone button is pressed, before the click is complete. Not when the button only has
+  // the focus or the mouse passes over it: the offer before the first game gives it the focus by itself. Nothing listens
+  // on it until the window opens; one not used within two minutes is thrown away
   const PREPARED_MS = 2 * 60 * 1000;
   let ready = null;
   async function make() {
@@ -53,9 +54,7 @@ export function createPhone(dialog, { declare, pointTo }) {
     mine.catch(() => { if (ready === mine) ready = null; });
     setTimeout(() => { if (ready !== mine) return; ready = null; mine.then((m) => m.peer.close(), () => {}); }, PREPARED_MS);
   }
-  for (const type of ['pointerenter', 'focusin', 'touchstart']) {
-    document.addEventListener(type, (e) => { if (e.target.closest?.('[data-dialog="phone"], #phoneOffer button[value="phone"]')) prepare(); }, { capture: true, passive: true });
-  }
+  document.addEventListener('pointerdown', (e) => { if (e.target.closest?.('[data-dialog="phone"], #phoneOffer button[value="phone"]')) prepare(); }, { capture: true, passive: true });
 
   async function invite() {
     drop();

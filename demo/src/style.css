@@ -564,21 +564,20 @@ body:has(> #blocked:not([hidden])) > :is(#bar, #app) { display: none; }
   background: linear-gradient(var(--accent), var(--accent)) center / 1px 60px no-repeat, linear-gradient(90deg, var(--accent), var(--accent)) center / 60px 1px no-repeat; }
 #start .reticle::after { content: "TGT 03 · 412m"; position: absolute; top: 100%; left: 50%; transform: translate(-50%, 8px); font: 500 11px var(--mono); letter-spacing: .14em; color: var(--accent); white-space: nowrap; }
 #start .coords { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font: 400 11px var(--mono); letter-spacing: .12em; color: var(--outline); direction: ltr; }
-#start[data-view="loading"] :is(.reticle, .coords) { display: none; }
+#start[data-view="loading"] .reticle { visibility: hidden; } /* it keeps its place, so its entrance does not begin again */
+#start[data-view="loading"] .coords { display: none; }
 @media (max-width: 420px) { #start .coords span:last-child { display: none; } }
-/* One entrance: the card and its parts rise one after the other when the start page opens */
+/* One entrance: the card fades in whole and in its place, once start.js has filled and measured it. Nothing in it moves or
+   comes later: its parts used to rise one by one, and began again whenever the card was measured */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes appear { from { opacity: 0; } }
 @keyframes scan { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-#start .card { animation: rise .5s ease-out both; }
-#start .card > :not(dialog) { animation: rise .6s cubic-bezier(.2,.7,.2,1) both; }
-#start .card > :nth-child(2) { animation-delay: .08s; } #start .card > :nth-child(3) { animation-delay: .16s; }
-#start .card > :nth-child(4) { animation-delay: .24s; } #start .card > :nth-child(5) { animation-delay: .3s; }
-#start .card > :nth-child(6) { animation-delay: .36s; } #start .card > :nth-child(7) { animation-delay: .44s; }
-#start .card > :nth-child(8) { animation-delay: .52s; } #start .card > :nth-child(n+9) { animation-delay: .6s; }
-#start .card > .ruler { transform-origin: right; animation: scan .9s .3s cubic-bezier(.2,.7,.2,1) both; }
+#start:not([data-shown]) .card { visibility: hidden; }
+#start[data-shown] .card { animation: appear .3s ease-out; }
+#start[data-shown] .ruler { transform-origin: right; animation: scan .9s .3s cubic-bezier(.2,.7,.2,1) both; }
 #start .ops { animation: rise .4s ease-out both; }
 #start .reticle { animation: rise .8s .9s ease-out both; }
-@media (prefers-reduced-motion: reduce) { #start .card, #start .card > *, #start .ops, #start .reticle { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #start .card, #start .ruler, #start .ops, #start .reticle { animation: none !important; } }
 /* ---------- The start page on a computer: centred, as tall as its contents, never scrolls (rule in decisions.md) ----------
    The card is centred in the height under the status strip (8px kept clear above and below). Short windows tighten
    the spacing in steps and drop the decoration; whatever still does not fit is scaled down as one piece by start.js

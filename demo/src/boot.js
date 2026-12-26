@@ -4,6 +4,8 @@ import './style.css';
 import { track, setGpu, trackError } from './track.js';
 import { setupDialogs } from './dialogs.js';
 import { setupReport } from './report.js';
+import { openStart } from './start.js';
+import { today } from './daily-progress.js';
 
 // The same files from two servers. The hash makes sure that nobody changed them on the way
 const CDNS = ['https://cdn.jsdelivr.net/npm/', 'https://unpkg.com/'];
@@ -15,7 +17,7 @@ const HASHES = {
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 if (import.meta.env.DEV || qs.has('dev')) document.body.classList.add('dev');
-for (const el of document.querySelectorAll('.simDate')) el.textContent = new Date().toISOString().slice(0, 10);
+for (const el of document.querySelectorAll('.simDate')) el.textContent = today();
 
 function block(title, text, ...actions) {
   track('blocked', { why: block.why ?? 'other', title });
@@ -90,6 +92,7 @@ async function run() {
       reload, ['להמשיך בכל זאת', () => { location.search = '?slow'; }], report);
     return;
   }
+  openStart($('start'), { startMode: $('startMode'), play: qs.has('play') });
   try {
     load('cesium@1.148.1/Build/Cesium/Widgets/widgets.css').catch(() => {});
     await Promise.all(Object.keys(HASHES).map(load));

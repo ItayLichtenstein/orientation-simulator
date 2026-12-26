@@ -2,6 +2,7 @@
 import { track } from './track.js';
 // Training goes on without an end and without points
 
+import { points } from './points.js';
 import { LEVELS, showScores } from './scores.js';
 
 const SIZE = 5;
@@ -15,10 +16,6 @@ export function verdict({ hit, distance }) {
   if (distance < 150) return { title: 'קרוב, אבל זה לא הבית', good: false };
   return { title: 'זה לא הבית', good: false };
 }
-
-// Only a hit gives points, so that a fast guess is not worth it. 500 for the right house, anywhere on it, and up to 500
-// for the time: all of it in 5 seconds, a third of it after 30. A full game of 5,000 is nearly impossible
-export const points = ({ hit, time }) => (hit ? Math.round(500 + 500 * Math.min(1, Math.exp((5 - time) / 25))) : 0);
 
 // "Send to friends": a small window with the ready message. WhatsApp, a copy of the message with the link, or the
 // share sheet of the device where there is one. Nothing opens by itself

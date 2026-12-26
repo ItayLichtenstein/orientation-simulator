@@ -1,12 +1,9 @@
 // The daily challenge: the same five houses, the same aircraft and the same start for everyone, from midnight in Israel.
 // One try a day at each level. Nothing comes from a server: everything is drawn from the date
 
+import { DAILY_SIZE } from './daily-progress.js'; // that part is light, and the start page needs it before this file arrives
 import PLAN from './daily-plan.json' with { type: 'json' };
 
-const STORE = 'simulator-daily';
-export const DAILY_SIZE = 5;
-
-export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date()); // 2026-12-17
 
 // Random numbers that come out the same for the same text (FNV-1a, then mulberry32)
 export function randomFrom(text) {
@@ -44,17 +41,4 @@ export function dailyFlights(day, level) {
     const far = Math.min(FARTHEST, above / Math.tan(Math.PI / 6) - CIRCLE);
     return { height, aside: ASIDE[i] ? NEAREST + random() * (far - NEAREST) : 0 };
   });
-}
-
-// What this browser did today: the results so far, and the seconds already spent on the open target, so that leaving
-// and coming back does not give a fresh clock
-export function progress(day, level) {
-  let all = {};
-  try { all = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* first time */ }
-  const mine = (all.day === day && all[level]) || { results: [], spent: 0 };
-  return {
-    ...mine,
-    done: mine.results.length >= DAILY_SIZE,
-    save(results, spent) { localStorage.setItem(STORE, JSON.stringify({ ...(all.day === day ? { ...all, ...JSON.parse(localStorage.getItem(STORE) ?? '{}') } : {}), day, [level]: { results, spent } })); },
-  };
 }

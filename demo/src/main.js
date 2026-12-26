@@ -7,12 +7,14 @@ import { createWorld } from './world.js';
 import { createLook } from './look.js';
 import { createQuality, STEPS } from './quality.js';
 import { createStart } from './start.js';
-import { createRound, points, sendToFriends } from './round.js';
+import { createRound, sendToFriends } from './round.js';
+import { points, totalOf } from './points.js';
 import { createCoach } from './coach.js';
 import { createPhone } from './phone.js';
 import { createPractice } from './practice.js';
 import { isCovered, onOpen } from './dialogs.js';
-import { dailyArea, dailyFlights, dailyTargets, progress, randomFrom, today } from './daily.js';
+import { dailyArea, dailyFlights, dailyTargets, randomFrom } from './daily.js';
+import { progress, today } from './daily-progress.js';
 import { showScores } from './scores.js';
 import { setReportDetails } from './report.js';
 import { track } from './track.js';
@@ -71,7 +73,7 @@ const state = {
 const look = createLook($('look'), document.querySelectorAll('[data-sensor]'), $('polarity'));
 const quality = createQuality(document.querySelectorAll('[data-quality]'));
 const qs = new URLSearchParams(location.search);
-const start = createStart($('start'), { areas: AREAS, preset: $('preset'), startMode: $('startMode'), look, play: qs.has('play'), onRetry: () => { if (inWorld()) world.reload(); else newScenario(); }, onPlay: (mode) => { if (!history.state?.game) history.pushState({ game: true }, ''); world.startPhoto(); setGame(mode === 'training' ? null : mode); }, daily: { status: dailyStatus, over: showToday } });
+const start = createStart({ areas: AREAS, preset: $('preset'), look, onRetry: () => { if (inWorld()) world.reload(); else newScenario(); }, onPlay: (mode) => { if (!history.state?.game) history.pushState({ game: true }, ''); world.startPhoto(); setGame(mode === 'training' ? null : mode); }, dailyOver: showToday });
 const OFFLINE = 'אין חיבור לאינטרנט. מה שכבר נטען ממשיך לעבוד';
 const setStatus = (msg) => { $('status').textContent = msg || (navigator.onLine ? '' : OFFLINE); };
 const coach = createCoach($('coach'), $('coachNet'), $('brief'));
@@ -261,13 +263,6 @@ function surfaceDistance(a, b) {
 }
 
 // ---------- The daily challenge (daily.js) ----------
-function totalOf(results) { return results.reduce((sum, r) => sum + points(r), 0); }
-// Today's state for the start page: a line for its box (empty before the first try) and whether it is over
-function dailyStatus(level) {
-  const { results, spent, done } = progress(today(), level);
-  if (done) return { done, text: `שיחקתם היום: ${totalOf(results).toLocaleString()} נקודות. האתגר הבא נפתח בחצות.` };
-  return { done, text: results.length || spent ? `ממשיכים ממטרה ${results.length + 1} מתוך 5. השעון ממשיך מאיפה שעצרתם.` : '' };
-}
 // After today's try there is only the table. False = there is still something to play
 function showToday(level) {
   const day = today();

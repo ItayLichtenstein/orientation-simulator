@@ -117,7 +117,6 @@ float quickHash(vec2 p) {
 
 #define THERMAL_PARTS 0.65 // thermal: windows, balconies and frames differ from the wall by this share of their difference by day
 vec3 plainWall = vec3(0); // the wall of this place without its parts, for the thermal picture
-float wallHeat = 0.; // for the thermal picture: 0.5 = as the whole wall, 0 = not known
 
 float smoothNoise(vec2 p) {
     vec2 i = floor(p);
@@ -499,8 +498,6 @@ vec3 getFacadeColor(bool hasWindows, out float glass, out float dark) {
 
     vec3 weather = vec3(1. + ((patches * 0.10 + grain * 0.09) * (1. - 0.7 * isKhanYunis) - streaks * 0.16) * age);
     weather *= mix(vec3(1), vec3(0.80, 0.75, 0.68), exp(-max(at.y, 0.) / 0.9) * (isPlain ? 0. : 0.75));
-
-    wallHeat = 0.5 + patches * 0.045 + (smoothstep(0., 11., at.y) - 0.6) * 0.02; // patches, and more sun higher up
 
     // Inward corners are darker
     vec2 inward = step(1.5, corners) * exp(-max(vec2(at.x, toEnd), 0.) / 0.7);
@@ -1053,7 +1050,7 @@ void main() {
         }
 
         outRoughnessMetalnessF0.y = encodeThermalClass(thermalClass);
-        outGlow = vec3(hash(vec2(float(vTextureIdAndSeed >> 8), 3.)), max(facadeDark, 0.), wallHeat); // for the thermal picture: a random number per building, how much of a window is here, and how warm this part of the wall is
+        outGlow = vec3(hash(vec2(float(vTextureIdAndSeed >> 8), 3.)), max(facadeDark, 0.), float(mod(vShades.z, 8.) == 4.)); // for the thermal picture: a random number per building, how much of a window is here, and 1 = Tel Aviv
 
         #if USE_PHOTO_ROOFS == 1
             if (isThermalPicture < 0.5) {

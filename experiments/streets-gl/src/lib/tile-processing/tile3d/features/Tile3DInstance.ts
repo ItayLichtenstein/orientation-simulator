@@ -84,10 +84,10 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 		LOD1MaxDistance: DroneMode ? 3200 : 5000,
 		LOD1Fraction: 0.4
 	},
-	shrubbery: {
+	shrubbery: { // not drawn in drone mode: its picture is not loaded there, so the bushes were white boards that cross each other
 		structure: InstanceStructure.Generic,
-		LOD0MaxDistance: 1200,
-		LOD1MaxDistance: 2500,
+		LOD0MaxDistance: DroneMode ? 0 : 1200,
+		LOD1MaxDistance: DroneMode ? 0 : 2500,
 		LOD1Fraction: 0.5,
 	},
 	adColumn: {

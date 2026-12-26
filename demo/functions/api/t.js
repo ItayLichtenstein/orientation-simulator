@@ -5,8 +5,21 @@ import { netOf } from '../../server/net.js';
 
 const KINDS = new Set(['visit', 'ready', 'area', 'play', 'target', 'done', 'error', 'camera', 'blocked', 'slow', 'phone', 'phoneOffer', 'share', 'report', 'fps']);
 const MAX_PER_SESSION = 600; // events; a real visit is far below
-const id = (v) => (/^[\w-]{8,40}$/.test(v ?? '') ? v : null);
+const id = (v) => (typeof v === 'string' && /^[\w-]{8,40}$/.test(v) ? v : null);
 const cut = (v, n) => (v == null ? null : String(v).slice(0, n));
+// What the game sends with an event (the calls of track() in src/), and nothing else: a field of another name or type is left out
+const FLAGS = ['hit', 'returning'];
+const NUMBERS = ['area', 'seconds', 'time', 'distance', 'index', 'hits', 'score', 'restart'];
+const TEXTS = { mode: 20, level: 20, day: 10, chose: 20, how: 20, kind: 20, source: 200, screen: 30, gpu: 120, title: 200, problem: 100, why: 300, message: 300, stack: 1200, page: 200 };
+function clean(data) {
+  if (data === null || typeof data !== 'object') return null;
+  const kept = Object.entries(data).flatMap(([name, v]) => {
+    if (FLAGS.includes(name)) return typeof v === 'boolean' ? [[name, v]] : [];
+    if (NUMBERS.includes(name)) return Number.isFinite(v) ? [[name, v]] : [];
+    return Object.hasOwn(TEXTS, name) && typeof v === 'string' ? [[name, v.slice(0, TEXTS[name])]] : [];
+  });
+  return kept.length ? Object.fromEntries(kept) : null;
+}
 
 function device(ua) {
   const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /SamsungBrowser/.test(ua) ? 'Samsung'
@@ -24,7 +37,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   try { body = JSON.parse(raw); } catch { return new Response(null, { status: 400 }); }
   const session = id(body?.session), visitor = id(body?.visitor);
   if (!session || !visitor || !Array.isArray(body.events)) return new Response(null, { status: 400 });
-  const events = body.events.filter((e) => KINDS.has(e?.kind)).slice(0, 60);
+  const events = body.events.filter((e) => KINDS.has(e?.kind)).slice(0, 60).map((e) => ({ kind: e.kind, data: clean(e.data) }));
   const seconds = Math.max(0, Math.min(86400, Math.round(Number(body.seconds) || 0)));
   const db = env.DB;
   const statements = [];
@@ -41,10 +54,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const known = visit ? { n: 0 } : await db.prepare('SELECT n FROM visits WHERE session = ?').bind(session).first();
   if (!known) return new Response(null, { status: 204 }); // events without a visit are not kept
   // All the events of this batch in one row (migrations/0004_batches.sql): the free quota counts rows written
-  const items = events.slice(0, Math.max(0, MAX_PER_SESSION - known.n)).map((e) => {
-    const data = e.data == null ? null : JSON.stringify(e.data);
-    return { kind: e.kind, data: data == null ? null : data.length > 2000 ? { cut: data.length } : e.data };
-  });
+  const items = events.slice(0, Math.max(0, MAX_PER_SESSION - known.n));
   const problems = items.filter((e) => ['error', 'camera', 'blocked'].includes(e.kind)).length;
   if (items.length) statements.push(db.prepare('INSERT INTO batches (session, items) VALUES (?, ?)').bind(session, JSON.stringify(items)));
   statements.push(db.prepare("UPDATE visits SET last = datetime('now'), seconds = max(seconds, ?), n = n + ?, problems = problems + ? WHERE session = ?")

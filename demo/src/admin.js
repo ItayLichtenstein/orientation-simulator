@@ -3,11 +3,13 @@ import AREAS from './areas.json' with { type: 'json' };
 
 const out = document.getElementById('out');
 const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// Whatever comes from a visitor goes into the page through esc, or as a number. area and named are already safe
 const num = (v) => (v == null ? '–' : Number(v).toLocaleString('he-IL'));
 const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '–');
 const time = (s) => (s == null ? '–' : s < 60 ? `${Math.round(s)} שנ׳` : s < 3600 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')} דק׳` : `${(s / 3600).toFixed(1)} שע׳`);
 const when = (t) => (t ? new Date(`${t.replace(' ', 'T')}Z`).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
-const area = (i) => (i == null ? '–' : AREAS[i]?.name ?? `אזור ${i}`);
+const area = (i) => (i == null ? '–' : esc(AREAS[i]?.name ?? `אזור ${i}`));
+const named = (names, v) => esc(Object.hasOwn(names, v) ? names[v] : v);
 const MODES = { training: 'אימון', game: 'משחק', daily: 'אתגר יומי' };
 const LEVELS = { regular: 'רגילה', pro: 'מקצועית' };
 const KINDS = { visit: 'כניסה', ready: 'האזור נטען', area: 'החלפת אזור', play: 'התחלה', target: 'מטרה', done: 'סיום משחק', error: 'שגיאה', camera: 'נפילת מצלמה', blocked: 'לא הצליח להיכנס', slow: 'טעינה איטית', phone: 'חיבור טלפון', phoneOffer: 'הצעה לחבר טלפון', share: 'שיתוף', report: 'פנייה' };
@@ -27,7 +29,7 @@ const kpi = (value, label) => `<div class="kpi"><b>${value}</b><span>${label}</s
 function chart(byDay) {
   if (!byDay.length) return '';
   const max = Math.max(...byDay.map((d) => d.people), 1);
-  return `<h3>אנשים בכל יום</h3><div class="chart">${byDay.map((d) => `<div style="height:${Math.max(2, (100 * d.people) / max)}%" data-tip="${d.day}\n${d.people} אנשים, ${d.newPeople} חדשים\n${d.visits} ביקורים, ממוצע ${time(d.avgSeconds)}"></div>`).join('')}</div>`;
+  return `<h3>אנשים בכל יום</h3><div class="chart">${byDay.map((d) => `<div style="height:${Math.max(2, (100 * d.people) / max)}%" data-tip="${esc(d.day)}\n${Number(d.people)} אנשים, ${Number(d.newPeople)} חדשים\n${Number(d.visits)} ביקורים, ממוצע ${time(d.avgSeconds)}"></div>`).join('')}</div>`;
 }
 
 function draw(s) {
@@ -35,7 +37,7 @@ function draw(s) {
   const dailyHard = [...s.daily].filter((d) => d.n >= 3).sort((a, b) => a.hits / a.n - b.hits / b.n).slice(0, 15);
   const fast = s.scores.filter((r) => r.hits && r.seconds < 4);
   out.innerHTML = `
-  <section id="overview"><h2>סקירה – ${s.days === 1 ? 'יממה אחרונה' : `${s.days} ימים אחרונים`}</h2>
+  <section id="overview"><h2>סקירה – ${s.days === 1 ? 'יממה אחרונה' : `${Number(s.days)} ימים אחרונים`}</h2>
     <div class="kpis">${kpi(num(t.people), 'אנשים (דפדפנים)')}${kpi(num(t.newPeople), 'חדשים')}${kpi(num(t.returningPeople), 'חזרו שוב')}${kpi(num(t.visits), 'ביקורים')}${kpi(time(t.avgSeconds), 'זמן ממוצע בביקור')}${kpi(time(t.totalSeconds), 'זמן כולל באתר')}${kpi(num(s.errors.reduce((a, e) => a + e.n, 0) + s.cameras.reduce((a, e) => a + e.n, 0)), 'תקלות')}</div>
     ${chart(s.byDay)}
     <h3>כמה מגיעים לכל שלב</h3>
@@ -45,19 +47,19 @@ function draw(s) {
     ${share('איך הגיעו', s.sources)}${share('מדינה', s.countries)}${share('מכשיר', s.devices)}${share('דפדפן', s.browsers)}${share('מערכת', s.systems)}${share('כרטיס מסך', s.gpus)}
   </div></section>
   <section id="play"><h2>משחק</h2><div class="grid">
-    <div><h3>מה בחרו</h3>${table(s.modes.map((m) => ({ ...m, n: m.n })), [['מצב', (r) => `${MODES[r.mode] ?? esc(r.mode)}${r.level ? `, ${LEVELS[r.level] ?? esc(r.level)}` : ''}`], ['פעמים', (r) => num(r.n), 'bar'], ['ביקורים', (r) => num(r.visits)]])}</div>
-    <div><h3>אזורים</h3>${table(s.areas.map((a) => ({ ...a, n: a.targets })), [['אזור', (r) => esc(area(r.area))], ['מטרות', (r) => num(r.targets), 'bar'], ['זוהו', (r) => pct(r.hits, r.targets)], ['זמן ממוצע', (r) => time(r.avgTime)]])}</div>
+    <div><h3>מה בחרו</h3>${table(s.modes.map((m) => ({ ...m, n: m.n })), [['מצב', (r) => `${named(MODES, r.mode)}${r.level ? `, ${named(LEVELS, r.level)}` : ''}`], ['פעמים', (r) => num(r.n), 'bar'], ['ביקורים', (r) => num(r.visits)]])}</div>
+    <div><h3>אזורים</h3>${table(s.areas.map((a) => ({ ...a, n: a.targets })), [['אזור', (r) => area(r.area)], ['מטרות', (r) => num(r.targets), 'bar'], ['זוהו', (r) => pct(r.hits, r.targets)], ['זמן ממוצע', (r) => time(r.avgTime)]])}</div>
   </div>
   <h3>טלפון כסטיק</h3>
   ${table(s.phones.map((p) => ({ ...p, name: { connected: 'חיברו טלפון', phone: 'בחרו לחבר מההצעה', skip: 'בחרו בלי טלפון', closed: 'סגרו את ההצעה' }[p.what] ?? p.what })), [['', 'name'], ['פעמים', (r) => num(r.n), 'bar']])}
   <h3>הבתים הקשים באתגר היומי (לפחות 3 ניסיונות)</h3>
-  ${table(dailyHard, [['יום', 'day'], ['רמה', (r) => LEVELS[r.level] ?? esc(r.level)], ['בית', (r) => r.house + 1], ['ניסיונות', (r) => num(r.n)], ['זוהו', (r) => pct(r.hits, r.n)], ['זמן ממוצע', (r) => time(r.avgTime)]])}
+  ${table(dailyHard, [['יום', 'day'], ['רמה', (r) => named(LEVELS, r.level)], ['בית', (r) => Number(r.house) + 1], ['ניסיונות', (r) => num(r.n)], ['זוהו', (r) => pct(r.hits, r.n)], ['זמן ממוצע', (r) => time(r.avgTime)]])}
   </section>
   <section id="problems"><h2>תקלות</h2>
     <h3>שגיאות בקוד</h3>${table(s.errors, [['שגיאה', (r) => `${esc(r.message)}<br><code>${esc(r.source)}</code>`, 'wrap'], ['פעמים', (r) => num(r.n)], ['ביקורים', (r) => num(r.visits)], ['אחרונה', (r) => when(r.last)], ['', (r) => `<button data-session="${esc(r.example)}">דוגמה</button>`]], 'אין שגיאות')}
     <h3>תמונת המצלמה נפלה</h3>${table(s.cameras, [['מה', 'problem'], ['סיבה', 'why', 'wrap'], ['פעמים', (r) => num(r.n)], ['אחרונה', (r) => when(r.last)], ['', (r) => `<button data-session="${esc(r.example)}">דוגמה</button>`]], 'לא נפלה')}
-    <h3>לא הצליחו להיכנס</h3>${table(s.blocked, [['למה', (r) => BLOCKED[r.why] ?? esc(r.why)], ['פעמים', (r) => num(r.n)], ['אחרונה', (r) => when(r.last)]], 'אין')}
-    <h3>טעינה איטית</h3>${table(s.slow, [['אזור', (r) => esc(area(r.area))], ['פעמים', (r) => num(r.n)]], 'אין')}
+    <h3>לא הצליחו להיכנס</h3>${table(s.blocked, [['למה', (r) => named(BLOCKED, r.why)], ['פעמים', (r) => num(r.n)], ['אחרונה', (r) => when(r.last)]], 'אין')}
+    <h3>טעינה איטית</h3>${table(s.slow, [['אזור', (r) => area(r.area)], ['פעמים', (r) => num(r.n)]], 'אין')}
   </section>
   <section id="abuse"><h2>שימוש לרעה</h2>
     <h3>ניסיונות שנחסמו בטבלה</h3>${table(s.abuse, [['מתי', (r) => when(r.created)], ['מה', 'why'], ['כינוי', 'name'], ['רשת', (r) => `<code>${esc(r.net)}</code>`]], 'אין')}
@@ -66,13 +68,13 @@ function draw(s) {
     ${table(s.scores, [['טבלה', 'board'], ['כינוי', 'name'], ['נקודות', (r) => num(r.score)], ['זוהו', 'hits'], ['זמן ממוצע', (r) => `<span class="${r.hits && r.seconds < 4 ? 'bad' : ''}">${time(r.seconds)}</span>`], ['מתי', (r) => when(r.created)], ['', (r) => `<button data-delete-score="${esc(r.board)}|${esc(r.player)}">מחיקה</button>`]], 'אין')}
   </section>
   <section id="messages"><h2>פניות מהטופס</h2>
-    ${table(s.reports, [['מתי', (r) => when(r.created)], ['סוג', (r) => ({ bug: 'תקלה', idea: 'רעיון', access: 'נגישות', other: 'אחר' })[r.kind] ?? esc(r.kind)], ['הודעה', 'text', 'wrap'], ['מייל', 'email'], ['אזור', 'area'], ['', (r) => `<button data-delete-report="${r.id}">מחיקה</button>`]], 'אין פניות')}
+    ${table(s.reports, [['מתי', (r) => when(r.created)], ['סוג', (r) => named({ bug: 'תקלה', idea: 'רעיון', access: 'נגישות', other: 'אחר' }, r.kind)], ['הודעה', 'text', 'wrap'], ['מייל', 'email'], ['אזור', 'area'], ['', (r) => `<button data-delete-report="${Number(r.id)}">מחיקה</button>`]], 'אין פניות')}
   </section>
   <section id="visits"><h2>100 הביקורים האחרונים</h2><p class="note">לחיצה על שורה מראה מה קרה בביקור.</p>
-    ${table(s.recent, [['מתי', (r) => when(r.first)], ['זמן', (r) => time(r.seconds)], ['', (r) => (r.back ? 'חוזר' : 'חדש')], ['מאיפה', 'source'], ['מדינה', 'country'], ['מכשיר', (r) => `${esc(r.device)}, ${esc(r.browser)}, ${esc(r.os)}`], ['פעולות', (r) => num(r.events)], ['תקלות', (r) => (r.problems ? `<span class="bad">${r.problems}</span>` : '')]])}
+    ${table(s.recent, [['מתי', (r) => when(r.first)], ['זמן', (r) => time(r.seconds)], ['', (r) => (r.back ? 'חוזר' : 'חדש')], ['מאיפה', 'source'], ['מדינה', 'country'], ['מכשיר', (r) => `${esc(r.device)}, ${esc(r.browser)}, ${esc(r.os)}`], ['פעולות', (r) => num(r.events)], ['תקלות', (r) => (r.problems ? `<span class="bad">${Number(r.problems)}</span>` : '')]])}
   </section>
   <section id="costs"><h2>מכסות</h2>
-    <h3>תצלומי Esri, הערכה מ־${s.esri.since}</h3>
+    <h3>תצלומי Esri, הערכה מ־${esc(s.esri.since)}</h3>
     <div class="meter"><i style="width:${Math.min(100, (100 * s.esri.tiles) / s.esri.free)}%"></i></div>
     <p>התצלום נטען בלי המפתח שלנו. נספרות רק פתיחות אצל שחקנים שבהם Esri חסמו את זה והאתר עבר למפתח: ${num(s.esri.openings)}, בערך ${num(s.esri.tiles)} אריחים מתוך ${num(s.esri.free)} (${pct(s.esri.tiles, s.esri.free)}). בלי הבדיקות שלנו. המספר המדויק בלוח של Esri.</p>
     <h3>מסד הנתונים</h3><p>${num(s.sizes.visits)} ביקורים, ${num(s.sizes.events)} פעולות, ${num(s.sizes.scores)} שורות בטבלאות, ${num(s.sizes.reports)} פניות. הביקורים נמחקים אחרי 90 יום.</p>
@@ -88,10 +90,10 @@ async function showVisit(id) {
   const start = v ? Date.parse(`${v.first.replace(' ', 'T')}Z`) : 0;
   const say = (e) => {
     const d = e.data ? JSON.parse(e.data) : {};
-    if (e.kind === 'target') return `${d.hit ? 'זוהה' : `פספוס, ${d.distance} מ׳`} אחרי ${time(d.time)} – ${area(d.area)}, ${MODES[d.mode] ?? ''}`;
-    if (e.kind === 'play') return `${MODES[d.mode] ?? d.mode}${d.level ? `, ${LEVELS[d.level]}` : ''} – ${area(d.area)}`;
-    if (e.kind === 'done') return `${num(d.score)} נקודות, ${d.hits} מתוך 5`;
-    if (e.kind === 'ready') return `אחרי ${d.seconds} שנ׳ – ${area(d.area)}`;
+    if (e.kind === 'target') return `${d.hit ? 'זוהה' : `פספוס, ${esc(d.distance)} מ׳`} אחרי ${time(d.time)} – ${area(d.area)}, ${named(MODES, d.mode)}`;
+    if (e.kind === 'play') return `${named(MODES, d.mode)}${d.level ? `, ${named(LEVELS, d.level)}` : ''} – ${area(d.area)}`;
+    if (e.kind === 'done') return `${num(d.score)} נקודות, ${esc(d.hits)} מתוך 5`;
+    if (e.kind === 'ready') return `אחרי ${esc(d.seconds)} שנ׳ – ${area(d.area)}`;
     if (e.kind === 'area' || e.kind === 'slow') return area(d.area);
     if (e.kind === 'error') return `<span class="bad">${esc(d.message)}</span><br><code>${esc(d.source)}</code>`;
     if (e.kind === 'camera') return `<span class="bad">${esc(d.problem)} ${esc(d.why)}</span>`;
@@ -99,7 +101,7 @@ async function showVisit(id) {
     return esc(Object.values(d).join(', '));
   };
   box.innerHTML = `<h2>ביקור</h2>${v ? `<p>${when(v.first)} · ${time(v.seconds)} · ${esc(v.device)}, ${esc(v.browser)}, ${esc(v.os)} · ${esc(v.country)}<br><code>${esc(v.gpu)}</code></p>` : ''}
-    ${table(events.map((e) => ({ ...e })), [['אחרי', (e) => time((Date.parse(`${e.created.replace(' ', 'T')}Z`) - start) / 1000)], ['מה', (e) => KINDS[e.kind] ?? esc(e.kind)], ['פרטים', say, 'wrap']])}`;
+    ${table(events.map((e) => ({ ...e })), [['אחרי', (e) => time((Date.parse(`${e.created.replace(' ', 'T')}Z`) - start) / 1000)], ['מה', (e) => named(KINDS, e.kind)], ['פרטים', say, 'wrap']])}`;
 }
 
 async function load() {

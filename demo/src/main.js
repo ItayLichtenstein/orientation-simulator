@@ -915,7 +915,7 @@ function createMark(draw, size, looks) {
   };
   return mark;
 }
-const drawSight = (x, y) => `M${x - 13} ${y}a13 13 0 1 0 26 0a13 13 0 1 0 -26 0M${x} ${y - 20}v13M${x} ${y + 7}v13M${x - 20} ${y}h13M${x + 7} ${y}h13M${x} ${y - 3}v6M${x - 3} ${y}h6`;
+const drawSight = (x, y) => `M${x - 13} ${y}a13 13 0 1 0 26 0a13 13 0 1 0 -26 0M${x} ${y - 20}v13M${x} ${y + 7}v13M${x - 20} ${y}h13M${x + 7} ${y}h13`; // empty in the middle: the house itself must be seen
 const tgtMarker = createMark(drawSight, 22, [{ color: '#000', opacity: 0.6, weight: 4.6 }, { color: '#ff3b30', weight: 2.2 }]);
 // The aircraft from above in three lines (the user's sketch): fuselage, wing near the nose, short tailplane near the
 // tail. The nose points along the orbit (tangent, in the direction of flight); the map is north-up.

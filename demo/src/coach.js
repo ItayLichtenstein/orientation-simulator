@@ -18,7 +18,7 @@ const letter = (x, y, w, text) => cap(x, y, w, `<text x="${w / 2}" y="18.2">${te
 const house = '<path class="wall" d="M12 27 38 40v13L12 40zM38 40 60 24v13L38 53z"/><path class="roof" d="M12 27 34 11 60 24 38 40z"/>';
 const cross = (x, y) => ['cross under', 'cross'].map((c) => `<path class="${c}" d="M${x - 13} ${y}h8M${x + 5} ${y}h8M${x} ${y - 13}v8M${x} ${y + 5}v8"/>`).join('');
 // The same mark as on the map (main.js)
-const mark = (x, y, k) => `<g class="red" transform="translate(${x} ${y}) scale(${k})"><circle r="15"/><circle r="6.500"/><path d="M0-22v44M-22 0h44"/></g>`;
+const mark = (x, y, k) => `<g class="red" transform="translate(${x} ${y}) scale(${k})"><circle r="14"/><path d="M0-22v14M0 8v14M-22 0h14M8 0h14"/></g>`;
 
 const keys = arrow(29, 1, 0) + arrow(1, 29, -90) + arrow(29, 29, 180) + arrow(57, 29, 90);
 const phone = '<g class="mark"><rect class="ghost" x="32" y="15" width="20" height="36" rx="4" transform="rotate(-15 42 50)"/><g transform="rotate(15 42 50)"><rect class="cap" x="32" y="15" width="20" height="36" rx="4"/><path d="M39.500 19.500h5"/><path d="M40 46.500h4"/></g><path d="M54.700 11A41 41 0 0 1 77.500 29.500M78.500 22l-1 7.500-6.500-3M29.300 11A41 41 0 0 0 6.500 29.500M5.500 22l1 7.500 6.500-3"/></g>';

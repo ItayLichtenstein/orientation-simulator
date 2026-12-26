@@ -4,6 +4,7 @@ import './style.css';
 import { track, setGpu, trackError } from './track.js';
 import { setupDialogs } from './dialogs.js';
 import { setupReport } from './report.js';
+import { openStart } from './start.js';
 
 // The same files from two servers. The hash makes sure that nobody changed them on the way
 const CDNS = ['https://cdn.jsdelivr.net/npm/', 'https://unpkg.com/'];
@@ -90,6 +91,7 @@ async function run() {
       reload, ['להמשיך בכל זאת', () => { location.search = '?slow'; }], report);
     return;
   }
+  openStart($('start'), { startMode: $('startMode'), play: qs.has('play') });
   try {
     load('cesium@1.148.1/Build/Cesium/Widgets/widgets.css').catch(() => {});
     await Promise.all(Object.keys(HASHES).map(load));

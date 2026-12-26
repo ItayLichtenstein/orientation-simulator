@@ -203,9 +203,20 @@
       <div id="map"></div>
       <button id="footprint" aria-pressed="false" title="מראה על המפה מה המצלמה רואה עכשיו">עקבה</button>
       <button id="zoomLink" aria-label="הצמדת זום המפה לזום המצלמה" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7L11.8 6.5M14 10a4 4 0 0 0-5.7 0l-3.1 3.1a4 4 0 0 0 5.7 5.7l1.3-1.3"/><path class="cut" d="M4.5 4.5l15 15"/></svg>הצמדת זום</button>
+      <button id="wrongHouse" aria-pressed="false" title="סימון בית שלא נראה נכון. אפשר גם בלחיצה ימנית על הבית"><svg class="icon"><use href="#i-flag"/></svg>בית לא נכון</button>
+      <p id="wrongHint" role="status" hidden>לחצו על הבית הלא נכון, במפה או במצלמה</p>
       <p id="pickHint" hidden>לחצו על הבית שתרצו להפוך למטרה</p>
     </section>
   </main>
+  <!-- A house that is not as in the photo: a press on it, and a press on what is wrong (src/wrong-house.js) -->
+  <div id="wrongDot" aria-hidden="true" hidden></div>
+  <div id="wrongCard" role="dialog" tabindex="-1" aria-labelledby="wrongTitle" hidden>
+    <button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button>
+    <h2 id="wrongTitle"></h2>
+    <div class="choices"></div>
+    <p class="formError" role="alert" hidden></p>
+    <p class="sent" role="status" hidden>נשלח. תודה!</p>
+  </div>
 
   <dialog id="settings" aria-labelledby="settingsTitle">
     <header><h2 id="settingsTitle">הגדרות</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
@@ -411,6 +422,7 @@
   </dialog>
   <dialog id="report" aria-labelledby="reportTitle">
     <header><h2 id="reportTitle">כתבו לנו</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
+    <button type="button" class="markHouse" data-wrong="any" hidden><svg class="icon"><use href="#i-flag"/></svg>בית לא נראה נכון? סמנו אותו על המפה</button>
     <form>
       <fieldset class="kinds">
         <legend>על מה?</legend>

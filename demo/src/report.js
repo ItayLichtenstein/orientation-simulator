@@ -12,7 +12,7 @@ export function setupReport() {
   const error = dialog.querySelector('.formError');
   const button = form.querySelector('button');
 
-  onOpen('report', () => { form.hidden = false; sent.hidden = true; error.hidden = true; });
+  onOpen('report', () => { dialog.querySelector('.markHouse').hidden = !document.getElementById('start').hidden; form.hidden = false; sent.hidden = true; error.hidden = true; });
   dialog.querySelector('.closeSent').addEventListener('click', () => dialog.close());
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -32,7 +32,7 @@ export function setupReport() {
       if (!response.ok) throw new Error(response.status);
       track('report', { kind: new FormData(form).get('kind') });
       form.reset();
-      form.hidden = true;
+      form.hidden = dialog.querySelector('.markHouse').hidden = true;
       sent.hidden = false;
     } catch {
       error.textContent = navigator.onLine ? 'השליחה לא הצליחה. מה שכתבתם נשאר כאן, נסו שוב בעוד רגע.' : 'אין חיבור לאינטרנט. מה שכתבתם נשאר כאן.';

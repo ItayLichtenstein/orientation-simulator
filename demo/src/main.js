@@ -17,6 +17,7 @@ import { dailyArea, dailyFlights, dailyTargets, randomFrom } from './daily.js';
 import { progress, today } from './daily-progress.js';
 import { showScores } from './scores.js';
 import { setReportDetails } from './report.js';
+import { setupWrongHouse } from './wrong-house.js';
 import { track } from './track.js';
 import { createZoomLink } from './zoom-link.js';
 import { esriPhoto, esriKeyed, useEsriKey, onEsriKey } from './esri.js';
@@ -1166,6 +1167,7 @@ function setGame(mode) {
 }
 $('replayCoach').addEventListener('click', () => { $('help').close(); coach.start(true); });
 $('pointTo').addEventListener('click', pointTo);
+setupWrongHouse({ map, isOn: () => !start.open && inWorld() && !!state.target, target: () => ({ lat: state.target.lat, lon: state.target.lon }), spotInCamera: (x, y) => (inWorld() ? world.pickAt(x, y) : null) });
 function setPicking(on) {
   state.picking = on;
   $('pickHint').hidden = !on;

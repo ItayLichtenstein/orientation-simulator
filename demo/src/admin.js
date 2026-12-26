@@ -68,7 +68,7 @@ function draw(s) {
     ${table(s.scores, [['טבלה', 'board'], ['כינוי', 'name'], ['נקודות', (r) => num(r.score)], ['זוהו', 'hits'], ['זמן ממוצע', (r) => `<span class="${r.hits && r.seconds < 4 ? 'bad' : ''}">${time(r.seconds)}</span>`], ['מתי', (r) => when(r.created)], ['', (r) => `<button data-delete-score="${esc(r.board)}|${esc(r.player)}">מחיקה</button>`]], 'אין')}
   </section>
   <section id="messages"><h2>פניות מהטופס</h2>
-    ${table(s.reports, [['מתי', (r) => when(r.created)], ['סוג', (r) => named({ bug: 'תקלה', idea: 'רעיון', access: 'נגישות', other: 'אחר' }, r.kind)], ['הודעה', 'text', 'wrap'], ['מייל', 'email'], ['אזור', 'area'], ['', (r) => `<button data-delete-report="${Number(r.id)}">מחיקה</button>`]], 'אין פניות')}
+    ${table(s.reports, [['מתי', (r) => when(r.created)], ['סוג', (r) => named({ bug: 'תקלה', idea: 'רעיון', access: 'נגישות', house: 'בית לא נכון', other: 'אחר' }, r.kind)], ['הודעה', 'text', 'wrap'], ['מייל', 'email'], ['אזור', 'area'], ['', (r) => `<button data-delete-report="${Number(r.id)}">מחיקה</button>`]], 'אין פניות')}
   </section>
   <section id="visits"><h2>100 הביקורים האחרונים</h2><p class="note">לחיצה על שורה מראה מה קרה בביקור.</p>
     ${table(s.recent, [['מתי', (r) => when(r.first)], ['זמן', (r) => time(r.seconds)], ['', (r) => (r.back ? 'חוזר' : 'חדש')], ['מאיפה', 'source'], ['מדינה', 'country'], ['מכשיר', (r) => `${esc(r.device)}, ${esc(r.browser)}, ${esc(r.os)}`], ['פעולות', (r) => num(r.events)], ['תקלות', (r) => (r.problems ? `<span class="bad">${Number(r.problems)}</span>` : '')]])}

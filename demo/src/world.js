@@ -26,6 +26,7 @@ export function createWorld(container) {
   let areaSent = null;
   let broken = null; // why the engine did not start
   let target = null; // red dot after declaring: {lat, lon, h}
+  let view = null; // the last one that was sent
   let photoOn = false, photoSent = null;
   let harsh = 0; // 1 = the photo of the area has a low sun and much rubble (areas.json): the thermal picture is calmer there
   let light = { scale: 1 }, sized = 1; // a lighter picture for a slow computer (quality.js)
@@ -123,7 +124,7 @@ export function createWorld(container) {
       const { clientWidth: w, clientHeight: h } = container;
       if (w) this.fit(w);
       const vertical = w > h ? 2 * Math.atan(Math.tan(fov / 2) * h / w) : fov;
-      world.setView({ lat, lon, height, heading, pitch, fov: vertical });
+      world.setView(view = { lat, lon, height, heading, pitch, fov: vertical, wide: w / h });
       world.setSensor(look.mode, { ...look.values, harsh, resolution: Math.round(resPx), ...(light.flat && { soften: 0 }) });
       const spot = target && world.project(target.lat, target.lon, target.h);
       marker.hidden = !spot;
@@ -132,5 +133,17 @@ export function createWorld(container) {
     progress: () => (areaSent === area ? api()?.getProgress() ?? 0 : 0),
     started: () => !!api(),
     pick: () => api()?.pick() ?? null,
+    // What stands at a place of the picture (shares of its width and height): the engine looks along the middle of the view, so
+    // the view is turned to that place for this one question. Nothing is drawn in between
+    pickAt(x, y) {
+      const world = api();
+      if (!world || !view) return null;
+      const { sin, cos, tan } = Math, { heading: a, pitch: p } = view, up = (1 - 2 * y) * tan(view.fov / 2), right = (2 * x - 1) * tan(view.fov / 2) * view.wide;
+      const north = cos(p) * cos(a) - right * sin(a) - up * sin(p) * cos(a), east = cos(p) * sin(a) + right * cos(a) - up * sin(p) * sin(a), high = sin(p) + up * cos(p);
+      world.setView({ ...view, heading: Math.atan2(east, north), pitch: Math.atan2(high, Math.hypot(north, east)) });
+      const hit = world.pick();
+      world.setView(view);
+      return hit;
+    },
   };
 }

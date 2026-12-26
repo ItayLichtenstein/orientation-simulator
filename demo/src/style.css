@@ -88,11 +88,11 @@ body.game #pointTo, body.pro #footprint, body.daily #bar .modes { display: none;
 #map, #cesium { position: absolute; inset: 0; }
 #map { font-family: inherit; }
 .leaflet-control-scale { direction: ltr; }
-#footprint, #zoomLink { position: absolute; top: 12px; right: 12px; z-index: 900; background: rgba(17,18,20,.85); }
-#zoomLink { top: 60px; } /* under the footprint's button, or in its place when that one is hidden */
-body.pro #zoomLink { top: 12px; }
-#footprint:hover, #zoomLink:hover { background: var(--raised); }
-#footprint.active, #zoomLink.active { background: #14532d; border-color: #4ade80; }
+#footprint, #zoomLink, #wrongHouse { position: absolute; top: 12px; right: 12px; z-index: 900; background: rgba(17,18,20,.85); }
+#footprint { top: 60px; } /* under the button of the zoom */
+#wrongHouse { top: auto; bottom: 42px; gap: 8px; } /* apart from the buttons of the map: in the lower corner, above the credits */
+#footprint:hover, #zoomLink:hover, #wrongHouse:hover { background: var(--raised); }
+#footprint.active, #zoomLink.active, #wrongHouse.active { background: #14532d; border-color: #4ade80; }
 #zoomLink.active .cut { display: none; } /* off: the chain is crossed out */
 #pickHint { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 900; padding: 8px 16px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 600; white-space: nowrap; }
 
@@ -226,6 +226,21 @@ body.held #pause::backdrop { background: rgb(17 18 20 / .88); -webkit-backdrop-f
 form { display: flex; flex-direction: column; gap: 14px; }
 form label { display: flex; flex-direction: column; gap: 5px; }
 form textarea, form input[type=email] { padding: 10px 12px; border: 1px solid var(--outline); border-radius: var(--radius); background: var(--bg); color: var(--text); font: inherit; font-size: 16px; }
+/* A house that is wrong (src/wrong-house.js) */
+.markHouse { width: 100%; min-height: 48px; margin-bottom: 14px; gap: 8px; }
+.markHouse[hidden], #wrongCard[hidden], #wrongDot[hidden] { display: none; }
+#wrongHint { position: absolute; right: 12px; bottom: 94px; z-index: 900; margin: 0; padding: 10px 16px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 600; pointer-events: none; max-width: calc(100% - 24px); }
+body.marking :is(#map, #camPane) { cursor: crosshair; }
+body.marking #map .leaflet-interactive { cursor: crosshair; }
+#wrongDot { position: fixed; z-index: 1009; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 3px solid var(--accent); border-radius: 50%; box-shadow: 0 0 0 2px #000a, inset 0 0 0 2px #000a; pointer-events: none; }
+#wrongCard:focus { outline: 0; }
+#wrongCard { position: fixed; z-index: 1010; width: 236px; padding: 14px; border: 1px solid var(--outline); border-radius: 12px; background: #111412; box-shadow: 0 10px 40px #000a; }
+#wrongCard h2 { margin: 0 0 12px; padding-inline-end: 34px; font-size: 16px; line-height: 1.35; }
+#wrongCard .x { position: absolute; top: 6px; left: 6px; min-height: 36px; width: 36px; padding: 0; justify-content: center; border-color: transparent; }
+#wrongCard .choices { display: grid; gap: 8px; }
+#wrongCard .choices[hidden] { display: none; }
+#wrongCard .choices button { min-height: 44px; }
+#wrongCard .sent { margin: 4px 0; font-weight: 700; color: var(--good); }
 .kinds { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; border: 0; }
 .kinds label { flex-direction: row; align-items: center; min-height: 36px; }
 .kinds legend { padding: 0; }

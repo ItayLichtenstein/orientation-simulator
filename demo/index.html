@@ -166,14 +166,15 @@
         <button id="zoomIn" aria-label="התקרבות" title="התקרבות: לחיצה ארוכה (W)">+</button>
         <div id="zoomTrack"><div id="zoomMarker"></div></div>
         <button id="zoomOut" aria-label="התרחקות" title="התרחקות: לחיצה ארוכה (S)">−</button>
+        <div id="depression" role="group" aria-label="השפלה: כמה המצלמה מסתכלת למטה" title="השפלה: כמה המצלמה מסתכלת למטה. 0 הוא האופק, ⁦-90⁩ הוא ישר למטה">השפלה<b id="depNow" dir="ltr"></b></div>
       </div>
       <div id="crosshair"><div class="h"></div><div class="v"></div><div class="box"></div></div>
       <div id="hud">
-        <span id="timer">00:00</span>
-        <span id="depNow"></span>
-        <span id="altNow" title="גובה הכטמ״ם מעל פני הים"></span>
         <span id="gpStatus"></span>
+        <span id="timer">00:00</span>
+        <span id="altNow" title="גובה הכטמ״ם מעל פני הים"></span>
       </div>
+      <div id="azimuth" role="group" aria-label="אזימוט: הכיוון שאליו המצלמה מסתכלת" title="אזימוט: הכיוון שאליו המצלמה מסתכלת. 0 צפון, 90 מזרח, 180 דרום, 270 מערב"><b id="azNow" dir="ltr"></b></div>
       <!-- Short instructions in pictures (src/coach.js) -->
       <div id="coach" role="group" aria-label="הדרכה קצרה" hidden><ul></ul><span class="trap" role="status"></span><button aria-label="הסתרת ההדרכה" title="הסתרת ההדרכה"><svg class="icon"><use href="#i-close"/></svg></button></div>
       <div id="coachNet" role="status" hidden><p></p><svg aria-hidden="true" class="up" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg><svg aria-hidden="true" class="down" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg><svg aria-hidden="true" class="left" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg><svg aria-hidden="true" class="right" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></div>
@@ -247,13 +248,6 @@
           <button data-quality="light">קלה</button>
         </span>
       </div>
-      <label class="row">ייצוב
-        <select id="stab">
-          <option value="exact">מדויק – נשאר על אותה נקודה</option>
-          <option value="real" selected>ריאלי – סחיפה קטנה</option>
-          <option value="off">כבוי – מסתובב עם הכלי</option>
-        </select>
-      </label>
       <label class="row">חץ צפון <input id="northOn" type="checkbox" checked /></label>
       <label class="row">סימון במפה של מה שהמצלמה רואה (עקבה) <input id="footprintOn" type="checkbox" checked /></label>
       <label class="row dev">מקור <select id="camSource"></select></label>
@@ -309,6 +303,16 @@
         <button class="lookReset">חזרה לברירת המחדל</button>
         <button class="lookCopy dev">העתקת הערכים</button>
       </div>
+    </details></section>
+    <section><details>
+      <summary>מתקדם</summary>
+      <label class="row">ייצוב
+        <select id="stab" autocomplete="off">
+          <option value="exact">מדויק – נשאר על אותה נקודה</option>
+          <option value="real" selected>ריאלי – סחיפה קטנה</option>
+          <option value="off">כבוי – מסתובב עם הכלי</option>
+        </select>
+      </label>
     </details></section>
   </dialog>
 

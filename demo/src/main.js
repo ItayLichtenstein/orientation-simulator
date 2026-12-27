@@ -563,10 +563,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Enter' && e.target.matches('button:focus-visible, a, summary')) return;
   if (e.code === 'Enter') { if (!e.repeat && round.waiting) round.press(); return; }
   if (e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !(e.target.type === 'range' && !e.code.startsWith('Arrow')))) return;
-  // Left-hand buttons (WASD area): W/S hold = continuous zoom, E/Q = field jump, A = Point to, D = stabilization mode
+  // Left-hand buttons (WASD area): W/S hold = continuous zoom, E/Q = field jump, A = Point to
   if (e.code === 'KeyP') { if (!e.repeat) pause(); return; } // P, as players expect; A points to the area
   if (e.code === 'KeyA') { if (!e.repeat) pointTo(); return; }
-  if (e.code === 'KeyL' || e.code === 'KeyD') { if (!e.repeat && !state.game) nextStabMode(); return; }
   // זום במקלדת: כל לחיצה (וגם חזרה אוטומטית כשמחזיקים) = צעד אחד
   if (['Equal', 'NumpadAdd'].includes(e.code)) { cancelZoomAnim(); state.fov = clampFov(state.fov * 0.9); return; }
   if (['Minus', 'NumpadSubtract'].includes(e.code)) { cancelZoomAnim(); state.fov = clampFov(state.fov / 0.9); return; }
@@ -646,8 +645,8 @@ function groundAt(heading, pitch) {
   return iv ? Cesium.Ray.getPoint(ray, iv.start) : null;
 }
 
-// Stabilization modes: 'exact' (centre stays on the same ground point), 'real' (small slow drift), 'off' (the sensor turns with the aircraft)
-const STAB_MODES = { exact: 'ייצוב מדויק', real: 'ייצוב ריאלי', off: 'ייצוב כבוי' };
+// Stabilization modes: 'exact' (centre stays on the same ground point), 'real' (small slow drift), 'off' (the sensor turns with the aircraft).
+// 'real' at the start of every visit; changed only in the settings, under "מתקדם"
 let stabMode = 'real';
 const DRIFT_RATE = 0.0006; // rad/s of line-of-sight drift in 'real' mode (about 2 m/s at 3 km slant range)
 const drift = { dir: Math.random() * 2 * Math.PI };
@@ -769,7 +768,9 @@ function step() {
   // North arrow: screen "up" is the camera heading, so north is rotated by -heading (plus a small built-in error)
   $('north').style.setProperty('--rot', `${-(state.heading / DEG) + state.northErr}deg`);
   // Sensor depression: -90 = straight down, 0 = horizon
-  $('depNow').textContent = `השפלה \u2066${Math.round(state.pitch / DEG)}°\u2069`; // LTR isolate keeps the minus sign in place
+  $('depNow').textContent = `${Math.round(state.pitch / DEG)}°`;
+  // Azimuth: the exact heading of the camera, 000-359 (0 = north, 90 = east). The north arrow has its small error, this has none
+  $('azNow').textContent = `${String(((Math.round(state.heading / DEG) % 360) + 360) % 360).padStart(3, '0')}°`;
 }
 (function worldLoop() {
   if (inWorld()) {
@@ -1280,12 +1281,6 @@ function setStabMode(m) {
 }
 $('orbitDir').addEventListener('change', () => { if (state.orbit) state.orbit.dir = orbitDirSign(); });
 $('stab').addEventListener('change', (e) => setStabMode(e.target.value));
-function nextStabMode() {
-  const order = Object.keys(STAB_MODES);
-  setStabMode(order[(order.indexOf(stabMode) + 1) % order.length]);
-  setStatus(STAB_MODES[stabMode]);
-  setTimeout(() => { if (Object.values(STAB_MODES).includes($('status').textContent)) setStatus(''); }, 1500);
-}
 const showNorth = () => { $('north').hidden = !$('northOn').checked; };
 $('northOn').addEventListener('change', showNorth);
 showNorth();

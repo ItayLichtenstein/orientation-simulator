@@ -60,7 +60,7 @@ function showEntry() {
 }
 
 // ---------- The window: sign in, or the personal page ----------
-const view = (title, html) => { $('accountTitle').textContent = title; $('accountBody').innerHTML = html; $('account').classList.toggle('wide', !!me); };
+const view = (title, html) => { document.querySelector('#account .rename')?.remove(); $('accountTitle').textContent = title; $('accountBody').innerHTML = html; $('account').classList.toggle('wide', !!me); };
 const sayIn = (selector, text) => { const p = $('accountBody').querySelector(selector); if (p) p.textContent = text; };
 
 let script = null;
@@ -101,6 +101,7 @@ async function openPersonal() {
     setMe(data);
     view(me.name ? `המצב שלי, ${me.name}` : 'המצב שלי', '<div class="stats"></div>');
     drawStats($('accountBody').querySelector('.stats'), data);
+    addRename();
     addSettings();
   } catch (e) {
     if (!me) openSignIn(e.status === 401 ? 'עבר זמן מאז ההתחברות האחרונה. התחברו שוב, והתוצאות יחזרו.' : '');
@@ -112,25 +113,12 @@ function addSettings() {
   const box = document.createElement('details');
   box.className = 'mine';
   box.innerHTML = `<summary>החשבון שלי</summary>
-    <form><label for="accountName">השם שמופיע באתר</label><input id="accountName" maxlength="24" autocomplete="off" /><button>שמירה</button></form>
-    <p class="hint">רק אתם רואים אותו. אפשר גם להשאיר ריק.</p>
     <div class="buttons"><button type="button" class="out">יציאה</button><button type="button" class="erase">מחיקת החשבון וכל המידע</button></div>
     <div class="sure" hidden><p>כל התוצאות והחשבון יימחקו עכשיו, ואי אפשר להחזיר אותם.</p>
       <div class="buttons"><button type="button" class="yes">כן, למחוק הכול</button><button type="button" class="no">ביטול</button></div></div>
     <p class="hint say" role="status"></p>`;
-  const get = (selector) => box.querySelector(selector), input = get('input');
+  const get = (selector) => box.querySelector(selector);
   const failed = () => { get('.say').textContent = 'לא הצליח. בדקו את החיבור ונסו שוב.'; };
-  input.value = me.name;
-  input.addEventListener('keydown', (e) => e.stopPropagation()); // the keys of the game rest while writing
-  get('form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      setMe({ ...me, ...await api('name', { name: input.value }) });
-      input.value = me.name;
-      $('accountTitle').textContent = me.name ? `המצב שלי, ${me.name}` : 'המצב שלי';
-      get('.say').textContent = 'השם נשמר.';
-    } catch { failed(); }
-  });
   const leave = async (action) => {
     try { await api(action, {}); } catch (e) { if (e.status !== 401) { failed(); return; } }
     window.google?.accounts.id.disableAutoSelect();
@@ -143,6 +131,38 @@ function addSettings() {
   get('.no').addEventListener('click', () => ask(false));
   get('.yes').addEventListener('click', () => leave('delete'));
   $('accountBody').append(box);
+}
+
+// "Change name" beside the title opens a line under it
+function addRename() {
+  const button = document.createElement('button'), form = document.createElement('form');
+  button.type = 'button';
+  button.className = 'rename';
+  form.className = 'name';
+  form.hidden = true;
+  form.innerHTML = `<label for="accountName">השם שמופיע באתר</label><input id="accountName" maxlength="24" autocomplete="off" /><button>שמירה</button>
+    <p class="hint" role="status"></p>`;
+  const input = form.querySelector('input'), hint = form.querySelector('.hint');
+  const show = (open) => { form.hidden = !open; button.textContent = me?.name ? 'שינוי שם' : 'הוספת שם'; button.setAttribute('aria-expanded', open); };
+  show(false);
+  button.addEventListener('click', () => {
+    input.value = me.name;
+    hint.textContent = 'רק אתם רואים אותו. אפשר גם להשאיר ריק.';
+    show(form.hidden);
+    if (!form.hidden) { $('account').querySelector('.scroll').scrollTop = 0; input.select(); }
+  });
+  input.addEventListener('keydown', (e) => e.stopPropagation()); // the keys of the game rest while writing
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      setMe({ ...me, ...await api('name', { name: input.value }) });
+      $('accountTitle').textContent = me.name ? `המצב שלי, ${me.name}` : 'המצב שלי';
+      show(false);
+      button.focus();
+    } catch { hint.textContent = 'לא הצליח. בדקו את החיבור ונסו שוב.'; }
+  });
+  $('accountTitle').after(button);
+  $('accountBody').prepend(form);
 }
 
 export function setupAccount() {

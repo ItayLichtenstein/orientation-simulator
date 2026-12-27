@@ -44,8 +44,12 @@
 .stats .part i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
 .stats .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #account .mine { margin-top: 14px; border-top: 1px solid var(--line); }
-#account .mine form { display: flex; flex-flow: row wrap; align-items: center; gap: 8px; }
-#account .mine input { flex: 0 1 240px; width: auto; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid var(--outline); border-radius: var(--radius); background: var(--raised); color: var(--text); font: inherit; }
+#account .rename { margin-inline: 12px auto; min-height: 32px; padding: 0 12px; font-size: 14px; }
+#account .name[hidden] { display: none; }
+#account .name .hint { flex-basis: 100%; margin: 0; }
+#account .name { margin-bottom: 14px; }
+#account .name { display: flex; flex-flow: row wrap; align-items: center; gap: 8px; }
+#account .name input { flex: 0 1 240px; width: auto; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid var(--outline); border-radius: var(--radius); background: var(--raised); color: var(--text); font: inherit; }
 .mine .sure { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--bad); border-radius: 14px; }
 .mine .yes { border-color: var(--bad); color: var(--bad); }
 @media (max-width: 700px) { .stats .lines { grid-template-columns: 1fr; } .stats .tiles { grid-template-columns: 1fr 1fr; } .stats .cards { grid-auto-flow: row; } .stats .tiles div { padding: 8px 10px; } .stats .tiles dd { font-size: 20px; } }

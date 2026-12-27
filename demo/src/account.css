@@ -3,7 +3,11 @@
 #accountBtn:hover { color: var(--text); }
 #accountBtn span { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 #account.wide { width: min(880px, calc(100vw - 24px)); }
-#account .google { min-height: 44px; display: flex; justify-content: center; margin-top: 20px; color-scheme: light; }
+/* One place of one height for "loading", Google's button and an error: the window never changes its size */
+#account .slot { display: grid; height: 48px; margin: 20px 0; overflow: hidden; align-items: center; justify-items: center; }
+#account .slot > * { grid-area: 1 / 1; margin: 0; }
+#account .google { width: 320px; height: 44px; color-scheme: light; visibility: hidden; overflow: hidden; display: flex; flex-wrap: wrap; justify-content: center; }
+#account .google.ready { visibility: visible; }
 #account .say { text-align: center; min-height: 21px; }
 #account .say:empty { margin: 0; }
 #account section { margin-top: 20px; }

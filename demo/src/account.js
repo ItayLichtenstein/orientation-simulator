@@ -74,18 +74,25 @@ const google = () => (script ??= new Promise((resolve, reject) => {
 async function openSignIn(message = '') {
   view('התחברות', `<p>התחברות למשתמש אישי מאפשרת שמירת נקודות ומעקב אחר התקדמות.</p>
     <p>אפשר לשחק גם כאורח.</p>
-    <div class="google"></div><p class="hint say" role="status">טוען…</p>
+    <div class="slot"><div class="google"></div><p class="hint say" role="status">טוען…</p></div>
     <p class="hint">אנחנו שומרים את השם הפרטי ואת התוצאות שלכם. אנחנו לא שומרים את המייל והתמונה שלכם. <a href="/info.html#privacy">פרטיות</a></p>`);
   const place = $('accountBody').querySelector('.google');
+  if (message) $('accountBody').querySelector('.slot').insertAdjacentHTML('beforebegin', `<p class="hint">${message}</p>`);
   try {
     const [{ nonce }] = await Promise.all([api('nonce', {}), google()]);
     if (!place.isConnected) return;
     window.google.accounts.id.initialize({ client_id: CLIENT_ID, nonce, callback: ({ credential }) => signIn(credential) });
+    // Google draws a stand-in, then its real button in a frame beside it, then takes the stand-in away. One place holds
+    // them all (account.css) and the button is shown only when it is the real one, so nothing in the window moves
+    const ready = () => { if (place.isConnected && !place.classList.contains('ready')) { place.classList.add('ready'); sayIn('.say', ''); } };
+    const alone = (frame) => { if (!place.isConnected) return; if (frame.getBoundingClientRect().top - place.getBoundingClientRect().top < 9) ready(); else requestAnimationFrame(() => alone(frame)); };
+    new MutationObserver((_, seen) => { const frame = place.querySelector('iframe'); if (frame) { seen.disconnect(); frame.addEventListener('load', () => alone(frame), { once: true }); } }).observe(place, { childList: true, subtree: true });
+    setTimeout(ready, 4000); // whatever happens, not hidden for longer
     window.google.accounts.id.renderButton(place, { theme: 'filled_black', size: 'large', text: 'signin_with', shape: 'rectangular', width: 300, locale: 'he' });
-    sayIn('.say', message);
   } catch { sayIn('.say', 'ההתחברות לא זמינה כרגע. אפשר לשחק כרגיל ולנסות שוב אחר כך.'); }
 }
 async function signIn(credential) {
+  $('accountBody').querySelector('.google')?.classList.remove('ready');
   sayIn('.say', 'מתחברים…');
   try { setMe(await api('signin', { credential })); } catch { if ($('account').open) openSignIn('ההתחברות לא הצליחה. נסו שוב.'); return; }
   if ($('account').open) openPersonal();

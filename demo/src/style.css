@@ -109,13 +109,16 @@ body.game #pointTo, body.pro #footprint, body.daily #bar .modes { display: none;
 #gpStatus { margin-inline-end: auto; } /* at the other side, so the azimuth in the middle stays free */
 #hud span:empty { display: none; }
 #timer { font-size: 17px; line-height: 23px; }
-#azimuth { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 10; font-size: 17px; line-height: 23px; font-variant-numeric: tabular-nums; }
+#azimuth { position: absolute; top: 3px; left: 50%; transform: translateX(-50%); z-index: 10; display: grid; justify-items: center; padding: 4px 7px 2px; font-size: 17px; line-height: 19px; white-space: nowrap; font-variant-numeric: tabular-nums; } /* ends above the strip of the first instructions */
+#azimuth svg { width: 18px; height: 8px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#azimuth small { font-size: 13px; line-height: 14px; }
 #azimuth b, #depression b { font-weight: 600; }
 #depression { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); min-width: 54px; padding-inline: 4px; font-size: 13px; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; }
 #depression b { display: block; font-size: 15px; line-height: 19px; }
 /* A narrow camera (the divider is dragged): the azimuth and the clock stay, the rest gives them its place */
 @container (max-width: 480px) { #altNow { display: none; } }
 @container (max-width: 310px) { #gpStatus { display: none; } }
+@container (max-width: 240px) { #azimuth small { display: none; } }
 @container (max-width: 200px) { #azimuth { top: 46px; } } /* no room beside the clock */
 @container (max-width: 544px) { #zoomBar:has(~ #result:not([hidden])) #depression { visibility: hidden; } } /* the result card would cut it in the middle */
 /* North arrow: an open chevron that orbits the crosshair on a hidden ring well outside its lines. The ring turns by

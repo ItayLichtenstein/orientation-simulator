@@ -3,7 +3,7 @@
 
 // On the site the folder is named after the map data in it (tools/build-site.mjs). The browser keeps the data for a day, and
 // this way old data never meets a newer list of houses
-const WORLD = import.meta.env.VITE_WORLD || '/world';
+export const WORLD = import.meta.env.VITE_WORLD || '/world';
 
 const NO_PHOTO = new URLSearchParams(location.search).has('nophoto');
 // texfix=0: the old texture binding, under which squares of the photo could keep a picture of another place (to compare)

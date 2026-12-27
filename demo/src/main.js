@@ -1,5 +1,6 @@
 // סימולטור הזדהות – דמו
 // חצי אחד: מפה דו־ממדית (Leaflet) עם המטרה. חצי שני: "חוזי" תלת־ממדי (CesiumJS) מכלי טיס רחוק.
+import { houseAt, inBuilding } from './houses.js';
 import AREAS from './areas.json'; // buildings per area: footprint polygon + roof target point (Microsoft Building Footprints, ODbL); rebuilt by tools/build_areas.py
 import { createEffectStage } from './effects.js';
 import { showBuildings3D } from './buildings3d.js';
@@ -282,29 +283,18 @@ function showToday(level) {
 function pickRandomTarget() {
   const area = AREAS[state.areaIdx];
   const b = state.game?.targets?.[round.count] ?? area.buildings[Math.floor(Math.random() * area.buildings.length)];
-  state.target = { name: area.name, lat: b.t[0], lon: b.t[1], poly: b.poly, h: b.h, mark: b.mark };
+  state.target = targetOf(b, area.name);
 }
 
+// also: more outlines of the same building, when the data has it in pieces (tools/join_houses.py)
+function targetOf(b, name) { return { name, lat: b.t[0], lon: b.t[1], poly: b.poly, also: b.also, h: b.h, mark: b.mark }; }
 const surfaceKm = (a, b) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * DEG)) * 111.32;
 
-// Point-in-polygon on a local metric grid, with a margin in metres (footprints can be a few metres off the imagery)
-const BUILDING_MARGIN_M = 2;
-function inBuilding(lat, lon, poly, margin = BUILDING_MARGIN_M) {
-  const k = Math.cos(lat * DEG), m = 111320;
-  const xy = poly.map(([la, lo]) => [(lo - lon) * m * k, (la - lat) * m]); // hit point at the origin
-  let inside = false, dmin = Infinity;
-  for (let i = 0, j = xy.length - 1; i < xy.length; j = i++) {
-    const [x1, y1] = xy[j], [x2, y2] = xy[i];
-    if ((y1 > 0) !== (y2 > 0) && 0 < (x2 - x1) * (0 - y1) / (y2 - y1) + x1) inside = !inside;
-    const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy;
-    const t = L2 ? Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / L2)) : 0;
-    dmin = Math.min(dmin, Math.hypot(x1 + t * dx, y1 + t * dy));
-  }
-  return inside || dmin <= margin;
-}
 // Building whose roof is at a point of the map's photo (for a target picked by clicking the map), or null
 function buildingAt(lat, lon) {
-  for (const a of [AREAS[state.areaIdx ?? lastArea], ...AREAS]) { // the same place may be in two areas, of two periods
+  const here = AREAS[state.areaIdx ?? lastArea];
+  for (const a of [here, ...AREAS]) { // the same place may be in two areas, of two periods: only houses of this one
+    if (a.world?.photo !== here.world?.photo) continue;
     if (Math.abs(a.lat - lat) > 0.02 || Math.abs(a.lon - lon) > 0.02) continue;
     for (const b of a.buildings) if (inBuilding(lat - (b.mark ? b.mark[0] - b.t[0] : 0), lon - (b.mark ? b.mark[1] - b.t[1] : 0), b.poly, 0)) return b;
   }
@@ -441,7 +431,7 @@ function declare() {
   // Success = the crosshair is on the target building. In the Esri view the roof is draped on the ground, so the
   // ground hit is where the roof shows; with 3D tiles the hit is on the roof itself, right above the footprint.
   const hitLat = Cesium.Math.toDegrees(hc.latitude), hitLon = Cesium.Math.toDegrees(hc.longitude);
-  const onBuilding = state.target.poly ? inBuilding(hitLat, hitLon, state.target.poly) : d < 15;
+  const onBuilding = state.target.poly ? [state.target.poly, ...(state.target.also ?? [])].some((poly) => inBuilding(hitLat, hitLon, poly)) : d < 15;
   showTime(secs);
   coach.declared();
   $('actions').hidden = true;
@@ -1032,12 +1022,15 @@ function showHitOnMap(lat, lon) {
   map.fitBounds(L.latLngBounds(both).pad(0.5), { maxZoom: 18 });
 }
 
-map.on('click', (e) => {
+map.on('click', async (e) => {
   if (!state.picking) return;
   setPicking(false);
-  // If the click is on a known building, the whole roof counts; otherwise fall back to distance (< 15 m)
-  const b = buildingAt(e.latlng.lat, e.latlng.lng);
-  state.target = b ? { name: 'מטרה שנבחרה', lat: b.t[0], lon: b.t[1], poly: b.poly, h: b.h, mark: b.mark } : { name: 'מטרה שנבחרה', lat: e.latlng.lat, lon: e.latlng.lng };
+  // On a building the whole of it counts: one of the practice houses, or any other house of the 3D world. Otherwise
+  // fall back to distance (< 15 m)
+  const { lat, lng } = e.latlng, mine = scenario, set = AREAS[state.areaIdx ?? lastArea]?.world?.set;
+  const b = buildingAt(lat, lng) ?? (inWorld() && set ? await houseAt(set, lat, lng) : null);
+  if (mine !== scenario || start.open) return; // meanwhile the player went on to another target
+  state.target = b ? targetOf(b, 'מטרה שנבחרה') : { name: 'מטרה שנבחרה', lat: e.latlng.lat, lon: e.latlng.lng };
   if (state.areaIdx !== null) lastArea = state.areaIdx;
   state.areaIdx = null;
   presetSel.value = '';

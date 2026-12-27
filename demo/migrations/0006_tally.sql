@@ -4,7 +4,7 @@
 CREATE TABLE tally (board TEXT NOT NULL, step INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (board, step)) WITHOUT ROWID;
 INSERT INTO tally SELECT week, score / 50, count(*) FROM scores GROUP BY 1, 2;
 INSERT INTO tally SELECT CASE WHEN week LIKE '%/pro' THEN 'all/pro' ELSE 'all' END, score / 50, count(*) FROM scores WHERE week LIKE 'day-%' GROUP BY 1, 2;
--- The database keeps the sums by itself. A table that is over loses its sums first, so clearing its rows writes nothing here
+-- The database keeps the sums by itself.
 CREATE TRIGGER scores_in AFTER INSERT ON scores BEGIN
   INSERT INTO tally VALUES (new.week, new.score / 50, 1) ON CONFLICT (board, step) DO UPDATE SET n = n + 1;
   INSERT INTO tally SELECT CASE WHEN new.week LIKE '%/pro' THEN 'all/pro' ELSE 'all' END, new.score / 50, 1 WHERE new.week LIKE 'day-%' ON CONFLICT (board, step) DO UPDATE SET n = n + 1;
@@ -16,5 +16,5 @@ END;
 CREATE TRIGGER scores_out AFTER DELETE ON scores BEGIN
   UPDATE tally SET n = n - 1 WHERE board = old.week AND step = old.score / 50;
 END;
--- One row for every day of visits. Its numbers are filled when the visits of that day are cleared (functions/api/t.js)
+-- One row for every day of visits. Its numbers are filled when the visits of that day are cleared (server/data.js)
 CREATE TABLE days (day TEXT PRIMARY KEY, visits INTEGER, people INTEGER, newPeople INTEGER, seconds INTEGER) WITHOUT ROWID;

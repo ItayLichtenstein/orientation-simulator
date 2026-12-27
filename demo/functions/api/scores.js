@@ -42,14 +42,10 @@ async function table(env, player, now, compare = false) {
   return Response.json({ top: results, mine: mine && { ...mine, place }, past: all }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
-// When a new table opens: from the tables that are over only the ten best stay, for two months. Nobody can open them any more
+// When a new table opens, the sums of the tables that are over go. The results themselves stay their two months (server/data.js)
 async function clear(env) {
-  const open = boards(), marks = open.map(() => '?').join();
-  await env.DB.batch([
-    env.DB.prepare(`DELETE FROM tally WHERE board NOT IN (${marks}, 'all', 'all/pro')`).bind(...open),
-    env.DB.prepare(`DELETE FROM scores WHERE week NOT IN (${marks}) AND (created < datetime('now', '-60 days') OR rowid IN
-      (SELECT id FROM (SELECT rowid AS id, row_number() OVER (PARTITION BY week ORDER BY score DESC) AS place FROM scores) WHERE place > ${TOP}))`).bind(...open),
-  ]);
+  const open = boards();
+  await env.DB.prepare(`DELETE FROM tally WHERE board NOT IN (${open.map(() => '?').join()}, 'all', 'all/pro')`).bind(...open).run();
 }
 const isPlayer = (id) => /^[\w-]{16,40}$/.test(id ?? '');
 

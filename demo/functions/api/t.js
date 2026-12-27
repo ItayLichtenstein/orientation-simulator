@@ -1,7 +1,8 @@
 // Counts what happens on the site, for the admin page (src/track.js sends it, admin.html reads it). A batch of events at a time.
-// No names and no addresses (info.html#privacy). Old rows go after 90 days, and sooner when there are many (clear, below)
+// No names and no addresses (info.html#privacy). Old rows go after 90 days, with a mail before it (server/data.js)
 import { alert } from '../../server/alert.js';
 import { netOf } from '../../server/net.js';
+import { daily } from '../../server/data.js';
 
 const KINDS = new Set(['visit', 'ready', 'area', 'play', 'target', 'done', 'error', 'camera', 'blocked', 'slow', 'phone', 'phoneOffer', 'share', 'report', 'fps']);
 const MAX_PER_SESSION = 600; // events; a real visit is far below
@@ -19,24 +20,6 @@ function clean(data) {
     return Object.hasOwn(TEXTS, name) && typeof v === 'string' ? [[name, v.slice(0, TEXTS[name])]] : [];
   });
   return kept.length ? Object.fromEntries(kept) : null;
-}
-
-// The details of the last visits only, so that visits without an account never take the room of the accounts and the owner's
-// page stays light. Of the days before them one row stays: how many came. Runs once a day, with its first visit
-const KEEP = 10000; // visits
-async function clear(db) {
-  if (await db.prepare("SELECT 1 AS ok FROM days WHERE day = date('now')").first()) return;
-  await db.prepare("INSERT OR IGNORE INTO days (day) VALUES (date('now'))").run();
-  const full = await db.prepare('SELECT date(first) AS day FROM visits ORDER BY first DESC LIMIT 1 OFFSET ?').bind(KEEP).first();
-  const { day } = await db.prepare("SELECT max(date('now', '-90 days'), min(coalesce(date(?, '+1 day'), ''), date('now', '-1 day'))) AS day").bind(full?.day ?? null).first();
-  await db.batch([
-    db.prepare(`INSERT INTO days SELECT date(first), count(*), count(DISTINCT visitor), sum(back = 0), sum(seconds) FROM visits
-      WHERE first < ? AND NOT (device = 'רובוט' OR (seconds < 10 AND n <= 2)) GROUP BY 1 ON CONFLICT (day) DO UPDATE SET
-      visits = coalesce(visits, 0) + excluded.visits, people = coalesce(people, 0) + excluded.people, newPeople = coalesce(newPeople, 0) + excluded.newPeople, seconds = coalesce(seconds, 0) + excluded.seconds`).bind(day),
-    db.prepare('DELETE FROM batches WHERE created < ?').bind(day),
-    db.prepare('DELETE FROM visits WHERE first < ?').bind(day),
-    db.prepare("DELETE FROM mails WHERE sent < datetime('now', '-7 days')"),
-  ]);
 }
 
 function device(ua) {
@@ -78,7 +61,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   statements.push(db.prepare("UPDATE visits SET last = datetime('now'), seconds = max(seconds, ?), n = n + ?, problems = problems + ? WHERE session = ?")
     .bind(seconds, items.length, problems, session));
   await db.batch(statements);
-  if (visit) waitUntil(clear(db));
+  if (visit) waitUntil(daily(env, request));
 
   // A mail for what breaks: one a day for each problem
   const where = visit ? null : await db.prepare('SELECT browser, os, device, gpu, country FROM visits WHERE session = ?').bind(session).first();

@@ -1,6 +1,7 @@
 // The data of the admin page (admin.html). Only for the owner (server/access.js)
 import { isOwner } from '../../../server/access.js';
 import { alert } from '../../../server/alert.js';
+import { NOISE, MANY, clearVisits, coming, words } from '../../../server/data.js';
 
 const ESRI_TILES_PER_OPENING = 770; // measured: one area opened with its photo
 const ESRI_FREE = 2000000; // a month, from the 16th
@@ -9,7 +10,6 @@ const all = async (db, sql, ...args) => (await db.prepare(sql).bind(...args).all
 
 // Left out unless asked for (all): robots, and visits of under ten seconds that did nothing but arrive (the visit and
 // the area loading), mostly link checkers from abroad
-const NOISE = "(device = 'רובוט' OR (seconds < 10 AND n <= 2))";
 async function stats(db, days, everything = false) {
   const since = `-${days} days`;
   const V = `FROM visits WHERE first > datetime('now', ?)${everything ? '' : ` AND NOT ${NOISE}`}`;
@@ -48,12 +48,14 @@ async function stats(db, days, everything = false) {
     // The photo comes without our key (src/esri.js); only visits that had to move to the key count in the quota
     db.prepare(`SELECT count(*) AS n FROM events WHERE kind IN ('ready', 'area') AND created > ? AND session IN
       (SELECT session FROM events WHERE kind = 'error' AND json_extract(data, '$.source') = 'esri.js')`).bind(billing.toISOString().slice(0, 10)).first(),
-    db.prepare('SELECT (SELECT count(*) FROM visits) AS visits, (SELECT coalesce(sum(n), 0) FROM visits) AS events, (SELECT count(*) FROM scores) AS scores, (SELECT count(*) FROM reports) AS reports').first(),
+    db.prepare('SELECT (SELECT count(*) FROM visits) AS visits, (SELECT coalesce(sum(n), 0) FROM visits) AS events, (SELECT count(*) FROM scores) AS scores, (SELECT count(*) FROM reports) AS reports, (SELECT date(min(first)) FROM visits) AS oldest').first(),
     all(db, `SELECT CASE kind WHEN 'phone' THEN 'connected' ELSE json_extract(data, '$.chose') END AS what, count(*) AS n
       FROM events WHERE kind IN ('phone', 'phoneOffer') AND created > datetime('now', ?) GROUP BY 1`, since),
   ]);
   const esri = { since: billing.toISOString().slice(0, 10), openings: openings.n, tiles: openings.n * ESRI_TILES_PER_OPENING, free: ESRI_FREE };
-  return { days, everything, noise: noise.n, totals, byDay, sources, countries, browsers, systems, devices, gpus, funnel, modes, areas, daily, errors, cameras, blocked, slow, abuse, busy, scores, reports, recent, esri, sizes, phones };
+  const { meta } = await db.prepare('SELECT 1').run();
+  const data = { many: MANY, soon: words(await coming(db)), megabytes: Math.round((meta.size_after ?? 0) / 1e5) / 10 };
+  return { data, days, everything, noise: noise.n, totals, byDay, sources, countries, browsers, systems, devices, gpus, funnel, modes, areas, daily, errors, cameras, blocked, slow, abuse, busy, scores, reports, recent, esri, sizes, phones };
 }
 
 export async function onRequest({ request, env, params, waitUntil }) {
@@ -75,6 +77,20 @@ export async function onRequest({ request, env, params, waitUntil }) {
     const id = url.searchParams.get('id') ?? '';
     return json({ visit: await db.prepare('SELECT * FROM visits WHERE session = ?').bind(id).first(), events: await all(db, `SELECT created, kind, data FROM events WHERE session = ?1 AND created >= (SELECT first FROM visits WHERE session = ?1)
       AND created <= (SELECT datetime(last, '+1 minute') FROM visits WHERE session = ?1) ORDER BY id`, id) });
+  }
+  // The data in parts of a thousand rows, for the file that the page saves on the owner's computer
+  if (request.method === 'GET' && what === 'export') {
+    const table = { visits: 'visits', batches: 'batches', scores: 'scores', days: 'days' }[url.searchParams.get('table')];
+    if (!table) return new Response(null, { status: 404 });
+    const key = table === 'days' ? 'day' : 'rowid', after = url.searchParams.get('after') ?? '';
+    const rows = await all(db, `SELECT ${key} AS "key", * FROM ${table} WHERE ${key} > ? ORDER BY ${key} LIMIT 1000`, key === 'day' ? after : Number(after) || 0);
+    return json(rows);
+  }
+  if (request.method === 'POST' && what === 'clear-visits') {
+    const { before } = await request.json();
+    if (!/^\d{4}-\d\d-\d\d$/.test(before) || before > new Date().toISOString().slice(0, 10)) return new Response(null, { status: 400 });
+    await clearVisits(db, before);
+    return json({ ok: true });
   }
   if (request.method === 'POST' && what === 'delete-score') {
     const { board, player } = await request.json();

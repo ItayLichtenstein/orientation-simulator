@@ -28,7 +28,8 @@ const add = ({ meta }) => { cost.read += meta.rows_read; cost.wrote += meta.rows
 const wrap = (s) => ({ raw: s, bind: (...a) => wrap(s.bind(...a)), all: async () => { const r = await s.all(); add(r); return r; }, run: async () => { const r = await s.run(); add(r); return r; }, first: async () => { const r = await s.all(); add(r); return r.results[0] ?? null; } });
 const DB = { prepare: (q) => wrap(db.prepare(q)), batch: async (l) => { const r = await db.batch(l.map((s) => s.raw)); r.forEach(add); return r; } };
 const later = [];
-const post = async (api, body) => { cost.calls++; const r = await api.onRequestPost({ request: new Request('https://site.test/api', { method: 'POST', body: JSON.stringify(body), headers: { 'User-Agent': 'Chrome/1 Windows' } }), env: { DB }, waitUntil: (p) => later.push(p) }); await Promise.all(later.splice(0)); return r; };
+globalThis.fetch = async () => new Response('{}'); // no mail leaves
+const post = async (api, body) => { cost.calls++; const r = await api.onRequestPost({ request: new Request('https://site.test/api', { method: 'POST', body: JSON.stringify(body), headers: { 'User-Agent': 'Chrome/1 Windows' } }), env: { DB, RESEND_KEY: 'x', ALERT_TO: 'x' }, waitUntil: (p) => later.push(p) }); await Promise.all(later.splice(0)); return r; };
 const reset = () => Object.assign(cost, { read: 0, wrote: 0, calls: 0 });
 const day = (back = 0) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date(Date.now() - back * 864e5));
 const week = (() => { const d = new Date(); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10); })();
@@ -59,8 +60,7 @@ try {
     await db.batch([...Array(30)].map((_, i) => db.prepare("INSERT INTO scores VALUES ('day-2026-01-05', ?, 'ישן', ?, 3, 9, 'tlv', datetime('now', '-3 days'))").bind(id(i), 100 + i * 60)));
     const all = (await one("SELECT sum(n) AS n FROM tally WHERE board = 'all'")).n;
     await post(scores, { player: id(1), name: 'בדיקה', mode: 'daily', level: 'pro', day: day(), region: 'tlv', results: game(3, 9) }); // a new table opens
-    const left = await db.prepare("SELECT score FROM scores WHERE week = 'day-2026-01-05' ORDER BY score DESC").all();
-    check('a table that is over keeps its ten best', left.results.length === 10 && left.results[9].score === 100 + 20 * 60);
+    check('a table that is over keeps all its rows', (await one("SELECT count(*) AS n FROM scores WHERE week = 'day-2026-01-05'")).n === 30);
     check('the tables of today stay whole', (await one('SELECT count(*) AS n FROM scores WHERE week = ?', `day-${day()}`)).n === 60);
     check('clearing does not touch the comparison with everyone', (await one("SELECT sum(n) AS n FROM tally WHERE board = 'all'")).n === all, all);
     check('the sums are right after clearing', (await one("SELECT count(*) AS n FROM tally WHERE board = 'day-2026-01-05'")).n === 0);
@@ -68,10 +68,35 @@ try {
     await db.batch([
       db.prepare("WITH RECURSIVE c(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM c WHERE i < 14999) INSERT INTO visits (session, visitor, back, first, last, seconds, device, n) SELECT 'old-' || i, 'v' || (i % 9000), i % 2, datetime('now', '-' || (i / 1000 + 1) || ' days'), datetime('now', '-' || (i / 1000 + 1) || ' days'), 100, 'מחשב', 5 FROM c"),
       db.prepare("INSERT INTO batches (session, created, items) SELECT session, first, '[{\"kind\":\"play\"}]' FROM visits"), db.prepare('DELETE FROM days')]);
-    await post(t, { session: 'session-of-today', visitor: 'visitor-of-today', seconds: 60, events: [{ kind: 'visit', data: {} }] });
-    const kept = (await one('SELECT count(*) AS n FROM visits')).n, sums = (await one('SELECT sum(visits) AS n FROM days')).n;
-    check('about ten thousand visits stay in detail, the others as one row a day', kept >= 9000 && kept <= 10001 && kept + sums === 15001, `${kept} + ${sums}`);
-    check('their events went with them', (await one('SELECT count(*) AS n FROM batches WHERE session NOT IN (SELECT session FROM visits)')).n === 0);
+    const sent = [];
+    globalThis.fetch = async (url, { body }) => { sent.push(JSON.parse(body)); return new Response('{}'); };
+    const visit = (i) => post(t, { session: `session-of-day-${i}`, visitor: 'visitor-of-today', seconds: 60, events: [{ kind: 'visit', data: {} }] });
+    const count = async (table) => (await one(`SELECT count(*) AS n FROM ${table}`)).n;
+    await visit(1);
+    check('many visits: a mail, and nothing is deleted', await count('visits') === 15001 && sent.length === 1 && /15001 ביקורים/.test(sent[0].subject), sent.map((m) => m.subject).join(' | '));
+    await visit(2); await db.prepare("DELETE FROM days WHERE day = date('now')").run(); await visit(3);
+    check('the same mail does not come again', sent.length === 1);
+    await db.batch([db.prepare("UPDATE visits SET first = datetime('now', '-70 days') WHERE session LIKE 'old-1__'"), db.prepare("DELETE FROM days")]);
+    await visit(4);
+    check('a month before visits get too old: a mail', sent.length === 2 && /100 ביקורים/.test(sent[1].text), sent[1]?.subject);
+    await db.batch([db.prepare("UPDATE visits SET first = datetime('now', '-91 days') WHERE session LIKE 'old-1__'"), db.prepare("DELETE FROM days")]);
+    await visit(5);
+    check('after 90 days they go, and one row of the day stays', await count('visits') === 15004 + 1 - 100 && (await one('SELECT sum(visits) AS n FROM days')).n === 100);
+    // ---------- the owner's page ----------
+    const owner = async (method, what, body) => admin.onRequest({ request: new Request(`http://localhost/api/admin/${what}`, { method, headers: { 'X-Admin': '1' }, body: body && JSON.stringify(body) }), env: { DB, ADMIN_LOCAL: '1' }, params: { path: [what.split('?')[0]] }, waitUntil: () => {} });
+    const s = await (await owner('GET', 'stats?days=90')).json();
+    check('the page tells how much there is', s.sizes.visits === 14905 && s.data.megabytes > 0, JSON.stringify(s.data));
+    let rows = 0, after = '';
+    for (;;) { const part = await (await owner('GET', `export?table=visits&after=${after}`)).json(); rows += part.length; after = part.at(-1)?.key; if (part.length < 1000) break; }
+    check('the file has every visit', rows === 14905, rows);
+    check('no other table can be read', (await owner('GET', 'export?table=users')).status === 404);
+    const before = (await one("SELECT date('now', '-5 days') AS d")).d, old = (await one('SELECT count(*) AS n FROM visits WHERE first < ?', before)).n;
+    await owner('POST', 'clear-visits', { before });
+    check('the button clears only what is before the day', old > 0 && await count('visits') === 14905 - old && (await one('SELECT count(*) AS n FROM visits WHERE first < ?', before)).n === 0, old);
+    const later = await (await owner('GET', 'stats?days=30')).json();
+    check('the graph of days still has the days that were cleared', later.byDay.length >= 14 && later.byDay.reduce((n, d) => n + d.visits, 0) === s.byDay.reduce((n, d) => n + d.visits, 0), later.byDay.length);
+    if (process.env.DUMP) fs.writeFileSync(process.env.DUMP, JSON.stringify(s));
+    check('a bad day clears nothing', (await owner('POST', 'clear-visits', { before: '9999-01-01' })).status === 400);
   }
 
   // ---------- the cost, a month after the launch ----------

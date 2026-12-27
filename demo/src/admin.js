@@ -77,7 +77,11 @@ function draw(s) {
     <h3>תצלומי Esri, הערכה מ־${esc(s.esri.since)}</h3>
     <div class="meter"><i style="width:${Math.min(100, (100 * s.esri.tiles) / s.esri.free)}%"></i></div>
     <p>התצלום נטען בלי המפתח שלנו. נספרות רק פתיחות אצל שחקנים שבהם Esri חסמו את זה והאתר עבר למפתח: ${num(s.esri.openings)}, בערך ${num(s.esri.tiles)} אריחים מתוך ${num(s.esri.free)} (${pct(s.esri.tiles, s.esri.free)}). בלי הבדיקות שלנו. המספר המדויק בלוח של Esri.</p>
-    <h3>מסד הנתונים</h3><p>${num(s.sizes.visits)} ביקורים, ${num(s.sizes.events)} פעולות, ${num(s.sizes.scores)} שורות בטבלאות, ${num(s.sizes.reports)} פניות. הפירוט נשמר ל־10,000 הביקורים האחרונים, עד 90 יום. מהימים שלפניהם נשאר רק כמה אנשים היו.</p>
+    <h3>מסד הנתונים</h3><p>${num(s.sizes.visits)} ביקורים, ${num(s.sizes.events)} פעולות, ${num(s.sizes.scores)} שורות בטבלאות, ${num(s.sizes.reports)} פניות. בשימוש ${num(s.data.megabytes)} מגה מתוך 500.</p>
+    <p class="${s.sizes.visits >= s.data.many * 0.8 ? 'bad' : 'note'}">${s.sizes.visits >= s.data.many * 0.8 ? `יש כבר ${num(s.sizes.visits)} ביקורים, וצריך החלטה שלך: לשמור, להוריד או למחוק.` : `כשיהיו ${num(s.data.many * 0.8)} ביקורים יגיע מייל, כדי שתחליט מה לעשות איתם.`} שום דבר לא נמחק בגלל הכמות.</p>
+    <p>${s.data.soon.length ? `בחודש הקרוב יימחקו, לפי דף הפרטיות: ${s.data.soon.map(esc).join(', ')}.` : 'בחודש הקרוב לא יימחק כלום.'}</p>
+    <p class="data"><button data-download>הורדת הנתונים לקובץ</button> <span id="download" class="note" role="status"></span></p>
+    <p class="data"><label>מחיקת ביקורים שלפני <input type="date" id="before" min="${esc(s.sizes.oldest)}" max="${new Date().toISOString().slice(0, 10)}"></label> <button data-clear>מחיקה</button> <span class="note">מכל יום שנמחק נשאר רק כמה אנשים היו.</span></p>
   </section>`;
 }
 
@@ -122,9 +126,42 @@ async function load() {
 }
 
 const post = (what, body) => fetch(`/api/admin/${what}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin': '1' }, body: JSON.stringify(body) });
+// Everything that may be deleted one day, as one file. Without the messages (they have mail addresses) and without the accounts
+async function download(button) {
+  const note = document.getElementById('download'), data = {};
+  button.disabled = true;
+  try {
+    for (const [table, title] of [['visits', 'ביקורים'], ['batches', 'פעולות'], ['scores', 'טבלאות'], ['days', 'ימים']]) {
+      data[table] = [];
+      for (let after = '', more = true; more;) {
+        const response = await fetch(`/api/admin/export?table=${table}&after=${encodeURIComponent(after)}`);
+        if (!response.ok) throw new Error(response.status);
+        const rows = await response.json();
+        after = rows.at(-1)?.key;
+        more = rows.length === 1000;
+        data[table].push(...rows.map(({ key, ...row }) => row));
+        note.textContent = `${title}: ${num(data[table].length)}`;
+      }
+    }
+    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })), download: `simulator-data-${new Date().toISOString().slice(0, 10)}.json` });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    note.textContent = `נשמר קובץ עם ${num(data.visits.length)} ביקורים.`;
+  } catch { note.textContent = 'ההורדה לא הצליחה, ושום קובץ לא נשמר. נסה שוב.'; }
+  button.disabled = false;
+}
+async function clearOld() {
+  const before = document.getElementById('before').value;
+  if (!before) { document.getElementById('before').focus(); return; }
+  if (!confirm(`למחוק את כל הביקורים שלפני ${before.split('-').reverse().join('.')}? אי אפשר לבטל. אם לא הורדת קובץ, הפירוט שלהם ילך לאיבוד.`)) return;
+  if (!(await post('clear-visits', { before })).ok) window.alert('המחיקה לא הצליחה.');
+  load();
+}
 document.addEventListener('click', async (e) => {
-  const el = e.target.closest('[data-session], [data-delete-score], [data-delete-report], .x');
+  const el = e.target.closest('[data-session], [data-delete-score], [data-delete-report], [data-download], [data-clear], .x');
   if (!el) return;
+  if (el.matches('[data-download]')) { download(el); return; }
+  if (el.matches('[data-clear]')) { clearOld(); return; }
   if (el.matches('.x')) { el.closest('dialog').close(); return; }
   if (el.dataset.deleteScore) {
     const [board, player] = el.dataset.deleteScore.split('|');

@@ -6,6 +6,7 @@ import { setupDialogs } from './dialogs.js';
 import { setupReport } from './report.js';
 import { openStart } from './start.js';
 import { today } from './daily-progress.js';
+import { setupAccount } from './account.js';
 
 // The same files from two servers. The hash makes sure that nobody changed them on the way
 const CDNS = ['https://cdn.jsdelivr.net/npm/', 'https://unpkg.com/'];
@@ -63,6 +64,7 @@ async function run() {
   keepStorageSafe();
   setupDialogs();
   setupReport();
+  setupAccount();
   if (qs.has('report')) document.getElementById('report').showModal();
   const small = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 700;
   if (small && !qs.has('play')) {

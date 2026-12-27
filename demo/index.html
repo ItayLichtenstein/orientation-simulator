@@ -29,6 +29,7 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-aim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></symbol>
   </svg>
 
@@ -42,6 +43,7 @@
       <div class="ruler" aria-hidden="true"></div>
       <div class="shot" aria-hidden="true"><span>HERMES 450 · ISR</span></div>
       <div class="kicker" aria-hidden="true">GCS // UAV OPERATOR TRAINER</div>
+      <button id="accountBtn" class="quiet" data-dialog="account" hidden><svg class="icon"><use href="#i-user"/></svg><span></span></button>
       <h1>סימולטור הזדהות</h1>
       <p class="lead"><b>בואו להיות מפעילי כטמ״ם. תמצאו את המטרה כמה שיותר מהר.</b><span class="second"><br />מצאו בתמונת המצלמה את הבית שמסומן במפה, והביאו אליו את הצלב.</span></p>
       <img class="hero" loading="lazy" src="/hero.jpg" width="1200" height="600" alt="משמאל מפה עם בית מסומן בעיגול אדום, מימין אותו בית בתמונה תרמית, מהצד ומכיוון אחר" />
@@ -448,6 +450,11 @@
     </div>
   </dialog>
 
+  <!-- Sign-in and the personal page (src/account.js) -->
+  <dialog id="account" aria-labelledby="accountTitle">
+    <header><h2 id="accountTitle"></h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
+    <div id="accountBody"></div>
+  </dialog>
   <!-- Terms, privacy and so on open here, so the simulator does not load again (src/dialogs.js) -->
   <dialog id="page" aria-label="מידע על האתר">
     <header><span></span><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>

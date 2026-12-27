@@ -1,0 +1,150 @@
+// An account, only for whoever wants one: signs in with Google, sends the results and opens the personal page (stats.js).
+// Without an account nothing is sent, and Google's script loads only when the sign-in window opens (info.html#privacy)
+import './account.css';
+import { CLIENT_ID } from '../server/google-id.js';
+import { onOpen } from './dialogs.js';
+
+const STORE = 'simulator-account'; // {id, name}. The session itself is in a cookie that the page cannot read
+const $ = (id) => document.getElementById(id);
+let me = null;
+if (CLIENT_ID) try { me = JSON.parse(localStorage.getItem(STORE)); } catch { /* no storage */ }
+
+async function api(action, body, keepalive = false) {
+  const response = await fetch(`/api/account/${action}`, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive });
+  if (response.status === 401 && action !== 'signin') setMe(null);
+  if (!response.ok) throw Object.assign(new Error('account'), { status: response.status });
+  return response.status === 204 ? null : response.json();
+}
+
+// ---------- The results. They wait in a short queue and go together, also when the page closes ----------
+const queue = [];
+let clock = 0; // how far the clock of this computer is from the server's
+let timer = null, last = 0;
+export function saveResult({ hit, seconds, area, mode, level, thermal, drone }) {
+  if (!me) return;
+  last = Math.max(last + 1, Math.round(Date.now() + clock));
+  queue.push({ at: last, hit, seconds, area: area?.split(' – ')[0], mode, level, camera: thermal ? 'thermal' : 'day', craft: drone ? 'drone' : 'plane' });
+  if (queue.length >= 5) flush(); else timer ??= setTimeout(flush, 60000);
+}
+async function flush() {
+  clearTimeout(timer);
+  timer = null;
+  if (!me || !queue.length) return;
+  const batch = queue.splice(0, 50);
+  try { await api('results', { user: me.id, results: batch }, true); } catch (e) {
+    // No network or a fault of the server: once more later. The same result twice is kept once
+    if (!me || (e.status && e.status < 500)) return;
+    queue.unshift(...batch);
+    queue.splice(0, queue.length - 300);
+    timer ??= setTimeout(flush, 60000);
+  }
+}
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+
+// ---------- Who is signed in ----------
+function setMe(user) {
+  if (user?.id !== me?.id) queue.length = 0;
+  me = user && { id: user.id, name: user.name };
+  if (user?.now) clock = user.now - Date.now();
+  try { if (me) localStorage.setItem(STORE, JSON.stringify(me)); else localStorage.removeItem(STORE); } catch { /* no storage */ }
+  showEntry();
+}
+function showEntry() {
+  const entry = $('accountBtn');
+  entry.hidden = !CLIENT_ID;
+  entry.querySelector('span').textContent = me ? me.name || 'המצב שלי' : 'כניסה';
+  entry.setAttribute('aria-label', me ? `המצב שלי${me.name ? `, ${me.name}` : ''}` : 'כניסה');
+}
+
+// ---------- The window: sign in, or the personal page ----------
+const view = (title, html) => { $('accountTitle').textContent = title; $('accountBody').innerHTML = html; $('account').classList.toggle('wide', !!me); };
+const sayIn = (selector, text) => { const p = $('accountBody').querySelector(selector); if (p) p.textContent = text; };
+
+let script = null;
+const google = () => (script ??= new Promise((resolve, reject) => {
+  const el = document.createElement('script');
+  el.src = 'https://accounts.google.com/gsi/client?hl=he';
+  el.onload = resolve;
+  el.onerror = () => { el.remove(); script = null; reject(new Error('google')); };
+  document.head.append(el);
+}));
+async function openSignIn(message = '') {
+  view('כניסה', `<p>מי שנכנס יכול לראות כמה מטרות מצא, כמה זמן זה לוקח לו, ועל מה כדאי לו לעבוד.</p>
+    <p>לא חייבים. כל המשחקים והאימונים פתוחים גם בלי להיכנס.</p>
+    <div class="google"></div><p class="hint say" role="status">טוען…</p>
+    <p class="hint">אנחנו שומרים את השם הפרטי ואת התוצאות שלכם מהכניסה והלאה. את המייל והתמונה אנחנו לא שומרים. אפשר למחוק הכול בכל רגע. <a href="/info.html#privacy">פרטיות</a></p>`);
+  const place = $('accountBody').querySelector('.google');
+  try {
+    const [{ nonce }] = await Promise.all([api('nonce', {}), google()]);
+    if (!place.isConnected) return;
+    window.google.accounts.id.initialize({ client_id: CLIENT_ID, nonce, callback: ({ credential }) => signIn(credential) });
+    window.google.accounts.id.renderButton(place, { theme: 'filled_black', size: 'large', text: 'signin_with', shape: 'rectangular', width: 300, locale: 'he' });
+    sayIn('.say', message);
+  } catch { sayIn('.say', 'הכניסה לא זמינה כרגע. אפשר לשחק כרגיל ולנסות שוב אחר כך.'); }
+}
+async function signIn(credential) {
+  sayIn('.say', 'נכנסים…');
+  try { setMe(await api('signin', { credential })); } catch { if ($('account').open) openSignIn('הכניסה לא הצליחה. נסו שוב.'); return; }
+  if ($('account').open) openPersonal();
+}
+
+async function openPersonal() {
+  const whose = me.id;
+  view('המצב שלי', '<p class="hint" role="status">טוען…</p>');
+  try {
+    await flush();
+    const [data, { drawStats }] = await Promise.all([api('stats'), import('./stats.js')]);
+    if (me?.id !== whose) return;
+    setMe(data);
+    view(me.name ? `המצב שלי, ${me.name}` : 'המצב שלי', '<div class="stats"></div>');
+    drawStats($('accountBody').querySelector('.stats'), data);
+    addSettings();
+  } catch (e) {
+    if (!me) openSignIn(e.status === 401 ? 'עבר זמן מאז הכניסה האחרונה. היכנסו שוב, והתוצאות יחזרו.' : '');
+    else sayIn('.hint', 'הנתונים לא נטענו. בדקו את החיבור ונסו שוב.');
+  }
+}
+
+function addSettings() {
+  const box = document.createElement('details');
+  box.className = 'mine';
+  box.innerHTML = `<summary>החשבון שלי</summary>
+    <form><label for="accountName">השם שמופיע באתר</label><input id="accountName" maxlength="24" autocomplete="off" /><button>שמירה</button></form>
+    <p class="hint">רק אתם רואים אותו. אפשר גם להשאיר ריק.</p>
+    <div class="buttons"><button type="button" class="out">יציאה</button><button type="button" class="erase">מחיקת החשבון וכל המידע</button></div>
+    <div class="sure" hidden><p>כל התוצאות והחשבון יימחקו עכשיו, ואי אפשר להחזיר אותם.</p>
+      <div class="buttons"><button type="button" class="yes">כן, למחוק הכול</button><button type="button" class="no">ביטול</button></div></div>
+    <p class="hint say" role="status"></p>`;
+  const get = (selector) => box.querySelector(selector), input = get('input');
+  const failed = () => { get('.say').textContent = 'לא הצליח. בדקו את החיבור ונסו שוב.'; };
+  input.value = me.name;
+  input.addEventListener('keydown', (e) => e.stopPropagation()); // the keys of the game rest while writing
+  get('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      setMe({ ...me, ...await api('name', { name: input.value }) });
+      input.value = me.name;
+      $('accountTitle').textContent = me.name ? `המצב שלי, ${me.name}` : 'המצב שלי';
+      get('.say').textContent = 'השם נשמר.';
+    } catch { failed(); }
+  });
+  const leave = async (action) => {
+    try { await api(action, {}); } catch (e) { if (e.status !== 401) { failed(); return; } }
+    window.google?.accounts.id.disableAutoSelect();
+    setMe(null);
+    view(action === 'delete' ? 'החשבון נמחק' : 'יצאתם מהחשבון', `<p role="status">${action === 'delete' ? 'כל המידע שלכם נמחק.' : 'התוצאות שלכם שמורות, ויחזרו בכניסה הבאה.'} אפשר להמשיך לשחק כרגיל.</p>`);
+  };
+  const ask = (on) => { get('.sure').hidden = !on; get(on ? '.no' : '.erase').focus(); };
+  get('.out').addEventListener('click', async () => { await flush(); leave('signout'); });
+  get('.erase').addEventListener('click', () => ask(true));
+  get('.no').addEventListener('click', () => ask(false));
+  get('.yes').addEventListener('click', () => leave('delete'));
+  $('accountBody').append(box);
+}
+
+export function setupAccount() {
+  showEntry();
+  if (!CLIENT_ID) return;
+  onOpen('account', () => (me ? openPersonal() : openSignIn()));
+  if (me) api('me').then(setMe, () => {}); // the name, the clock, and whether the session still holds
+}

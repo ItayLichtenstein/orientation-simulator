@@ -454,6 +454,13 @@
     <header><h2 id="accountTitle"></h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
     <div id="accountBody"></div>
   </dialog>
+  <!-- Deleting the account has a window of its own, far from the button that only signs out (src/account.js) -->
+  <dialog id="accountManage" aria-labelledby="accountManageTitle">
+    <header><h2 id="accountManageTitle">ניהול החשבון</h2><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>
+    <p class="about"></p>
+    <div class="buttons"><button type="button" class="erase">מחיקת החשבון</button><button type="button" class="yes" hidden>כן, למחוק</button><button type="button" class="no" hidden>ביטול</button></div>
+    <p class="hint say" role="status"></p>
+  </dialog>
   <!-- Terms, privacy and so on open here, so the simulator does not load again (src/dialogs.js) -->
   <dialog id="page" aria-label="מידע על האתר">
     <header><span></span><button class="x" aria-label="סגירה"><svg class="icon"><use href="#i-close"/></svg></button></header>

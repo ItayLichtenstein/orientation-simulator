@@ -132,7 +132,7 @@ export function drawStats(box, { results: rows, more, now = Date.now() }) {
     <section><h3>לפי אזור</h3><table><thead><tr><th scope="col"><span class="unseen">אזור</span></th>${HEAD}${compared ? '<th scope="col">לאחרונה</th>' : ''}</tr></thead><tbody>
       ${areas.map((g) => `<tr><th scope="row">${safe(g.name)}</th>${part(g)}${compared ? `<td>${g.lately === null ? '–' : mark(g.lately, ['פחות טוב', 'אותו דבר', 'טוב יותר'])}</td>` : ''}</tr>`).join('')}</tbody></table>
       ${compared ? `<p class="hint">לאחרונה: ${RECENT} המטרות האחרונות באזור לעומת אלה שלפניהן.</p>` : ''}</section>
-    ${played.length || side ? `<div class="pair">${played.length ? `<section><h3>המשחקים האחרונים</h3><table><thead><tr><th scope="col">תאריך</th><th scope="col">אזור</th><th scope="col">פגיעות</th><th scope="col">נקודות</th></tr></thead><tbody>
+    ${played.length || side ? `<div class="sideBySide">${played.length ? `<section><h3>המשחקים האחרונים</h3><table><thead><tr><th scope="col">תאריך</th><th scope="col">אזור</th><th scope="col">פגיעות</th><th scope="col">נקודות</th></tr></thead><tbody>
       ${played.map((g) => `<tr><td>${date(dayOf(g.at))}</td><td>${safe(g.area ?? NO_AREA)}${g.mode === 'daily' ? '<small>, אתגר יומי</small>' : ''}</td><td>${g.hits} מתוך ${SIZE}</td><td>${number(g.points)}</td></tr>`).join('')}</tbody></table></section>` : ''}${side && `<div>${side}</div>`}</div>` : ''}
     <details class="split"><summary>לפי סוג, מצלמה ורמה</summary><table><thead><tr><th scope="col"><span class="unseen">סוג</span></th>${HEAD}</tr></thead>
       ${kinds.map((l) => `<tbody>${l.map((g) => `<tr><th scope="row">${g.name}</th>${part(g)}</tr>`).join('')}</tbody>`).join('')}</table></details>

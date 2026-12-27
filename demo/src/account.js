@@ -114,28 +114,32 @@ async function openPersonal() {
   }
 }
 
+async function leave(action, failed) {
+  try { await api(action, {}); } catch (e) { if (e.status !== 401) { failed.textContent = 'לא הצליח. בדקו את החיבור ונסו שוב.'; return; } }
+  window.google?.accounts.id.disableAutoSelect();
+  setMe(null);
+  $('accountManage').close();
+  view(action === 'delete' ? 'החשבון נמחק' : 'יצאתם מהחשבון', `<p role="status">${action === 'delete' ? 'כל המידע שלכם נמחק.' : 'התוצאות שלכם שמורות, ויחזרו בהתחברות הבאה.'} אפשר להמשיך לשחק כרגיל.</p>`);
+}
+
 function addSettings() {
   const box = document.createElement('details');
   box.className = 'mine';
   box.innerHTML = `<summary>החשבון שלי</summary>
-    <div class="buttons"><button type="button" class="out">יציאה</button><button type="button" class="erase">מחיקת החשבון וכל המידע</button></div>
-    <div class="sure" hidden><p>כל התוצאות והחשבון יימחקו עכשיו, ואי אפשר להחזיר אותם.</p>
-      <div class="buttons"><button type="button" class="yes">כן, למחוק הכול</button><button type="button" class="no">ביטול</button></div></div>
+    <div class="ways"><button type="button" class="out">יציאה</button><button type="button" class="link manage">ניהול החשבון</button></div>
     <p class="hint say" role="status"></p>`;
-  const get = (selector) => box.querySelector(selector);
-  const failed = () => { get('.say').textContent = 'לא הצליח. בדקו את החיבור ונסו שוב.'; };
-  const leave = async (action) => {
-    try { await api(action, {}); } catch (e) { if (e.status !== 401) { failed(); return; } }
-    window.google?.accounts.id.disableAutoSelect();
-    setMe(null);
-    view(action === 'delete' ? 'החשבון נמחק' : 'יצאתם מהחשבון', `<p role="status">${action === 'delete' ? 'כל המידע שלכם נמחק.' : 'התוצאות שלכם שמורות, ויחזרו בהתחברות הבאה.'} אפשר להמשיך לשחק כרגיל.</p>`);
-  };
-  const ask = (on) => { get('.sure').hidden = !on; get(on ? '.no' : '.erase').focus(); };
-  get('.out').addEventListener('click', async () => { await flush(); leave('signout'); });
-  get('.erase').addEventListener('click', () => ask(true));
-  get('.no').addEventListener('click', () => ask(false));
-  get('.yes').addEventListener('click', () => leave('delete'));
+  box.querySelector('.out').addEventListener('click', async () => { await flush(); leave('signout', box.querySelector('.say')); });
+  box.querySelector('.manage').addEventListener('click', () => { askDelete(false); $('accountManage').showModal(); });
   $('accountBody').append(box);
+}
+
+// The window for deleting: a button, and then the question
+function askDelete(sure) {
+  const get = (selector) => $('accountManage').querySelector(selector);
+  get('.about').textContent = sure ? 'למחוק את החשבון ואת כל התוצאות? אי אפשר להחזיר אותם.' : 'אפשר למחוק כאן את החשבון ואת כל התוצאות ששמורות בו.';
+  get('.erase').hidden = sure;
+  get('.yes').hidden = get('.no').hidden = !sure;
+  get('.say').textContent = '';
 }
 
 // "Change name" beside the title opens a line under it
@@ -174,5 +178,9 @@ export function setupAccount() {
   showEntry();
   if (!CLIENT_ID) return;
   onOpen('account', () => (me ? openPersonal() : openSignIn()));
+  const get = (selector) => $('accountManage').querySelector(selector);
+  get('.erase').addEventListener('click', () => { askDelete(true); get('.no').focus(); });
+  get('.no').addEventListener('click', () => $('accountManage').close());
+  get('.yes').addEventListener('click', () => leave('delete', get('.say')));
   if (me) api('me').then(setMe, () => {}); // the name, the clock, and whether the session still holds
 }

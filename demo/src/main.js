@@ -319,6 +319,7 @@ const hovering = () => $('droneOn').checked;
 const orbitDirSign = (random = Math.random) => ({ cw: 1, ccw: -1 }[$('orbitDir').value] ?? (random() < 0.5 ? 1 : -1));
 const MAP_START_ZOOM = 15; // about a 300 m scale bar
 const ORBIT_CENTER_MAX_M = 300; // orbit centre: random point within this distance of the target
+const showAltitude = (agl) => { $('altNow').textContent = `גובה ${(Math.round((agl + state.targetH) / FT / 100) * 100).toLocaleString()} רגל`; };
 let scenario = 0;
 async function newScenario() {
   const mine = ++scenario; // two quick clicks: only the last one counts
@@ -346,7 +347,7 @@ async function newScenario() {
   // Altitude is given in feet above sea level; keep at least MIN_AGL_M above the target
   const flight = state.game?.flights?.[round.count]; // only in the challenge of the day
   const agl = Math.max((flight?.height ?? Number($('alt').value)) * FT - state.targetH, MIN_AGL_M);
-  $('altNow').textContent = `גובה ${(Math.round((agl + state.targetH) / FT / 100) * 100).toLocaleString()} רגל`;
+  showAltitude(agl);
   const distM = Number($('orbitR').value); // orbit radius, metres (the yellow circle)
   state.agl = agl;
   showVals();
@@ -688,6 +689,50 @@ function orbitStep(dt) {
     state.heading += dA; // not stabilized (or at the horizon): the sensor turns with the aircraft
     state.lock = null;
   }
+  planeMarker.setLatLng([p.lat, p.lon]);
+}
+
+// What the middle of the picture shows, {lat, lon, h}: the roof or the slope seen there, not the flat ground at the target's
+// height, because from another height those two part. null at the horizon
+function pointInMiddle() {
+  const flat = groundAt(state.heading, state.pitch);
+  if (!flat) return null;
+  let at = inWorld() && state.startTime !== null ? world.pick() : null;
+  if (!at) { const c = Cesium.Cartographic.fromCartesian(flat); at = { lat: c.latitude / DEG, lon: c.longitude / DEG }; }
+  return { lat: at.lat, lon: at.lon, h: state.platformLL.h + wayTo(at).metres * Math.tan(state.pitch) };
+}
+// From the aircraft to a point, in the metres of offsetLL and of the 3D world (those of Cesium differ from them by up to 0.5%)
+function wayTo(at) {
+  const from = state.platformLL, north = (at.lat - from.lat) * 111320, east = (at.lon - from.lon) * 111320 * Math.cos(from.lat * DEG);
+  return { heading: Math.atan2(east, north), metres: Math.hypot(north, east) };
+}
+// A new height or circle in the settings, in the middle of a round: the aircraft moves there (same centre, same angle) and
+// the camera stays on the same point with the same zoom. The target, the round and the clock go on
+let moved = null; // the last move. The engine needs a frame to follow, so a second change right after it keeps the same point
+function moveAircraft() {
+  const o = state.orbit;
+  if (!o || state.preparing) return; // a round that is being prepared reads the new values itself
+  if (state.slew) { // on its way to the area of the target: finish that first
+    state.heading = state.slew.h0 + state.slew.dh;
+    state.pitch = state.slew.p1;
+    state.slew = null;
+    moved = null;
+  }
+  const point = moved && performance.now() - moved.at < 300 ? moved.point : pointInMiddle();
+  moved = { at: performance.now(), point };
+  state.agl = Math.max(Number($('alt').value) * FT - state.targetH, MIN_AGL_M);
+  o.radius = Number($('orbitR').value);
+  const p = offsetLL(o.center.lat, o.center.lon, o.angle, o.radius);
+  state.platformLL = { ...p, h: state.targetH + state.agl };
+  state.platform = Cesium.Cartesian3.fromDegrees(p.lon, p.lat, state.platformLL.h);
+  state.lock = null;
+  if (point) {
+    const way = wayTo(point);
+    state.heading = way.heading;
+    state.pitch = Math.min(0, Math.max(MIN_PITCH, Math.atan2(point.h - state.platformLL.h, way.metres)));
+  }
+  showAltitude(state.agl);
+  orbitCircle.setRadius(o.radius);
   planeMarker.setLatLng([p.lat, p.lon]);
 }
 
@@ -1186,8 +1231,8 @@ const showVals = () => {
 };
 $('orbitR').addEventListener('input', showVals);
 $('alt').addEventListener('input', showVals);
-$('orbitR').addEventListener('change', newScenario);
-$('alt').addEventListener('change', newScenario);
+$('orbitR').addEventListener('change', moveAircraft);
+$('alt').addEventListener('change', moveAircraft);
 showVals();
 $('declare').addEventListener('click', declare);
 // ---------- עקבה: the piece of ground that is in the picture, drawn on the map ----------

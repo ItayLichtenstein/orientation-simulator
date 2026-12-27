@@ -203,7 +203,21 @@ dialog thead th { border: 0; color: var(--muted); }
 kbd { margin: 0 3px; padding: 1px 7px; border: 1px solid var(--outline); border-radius: 5px; font: inherit; font-size: 13px; }
 /* The settings sit on the map side and leave the camera visible */
 #settings { position: fixed; inset: 60px auto auto 12px; margin: 0; width: 370px; max-height: calc(100dvh - 72px); z-index: 2000; }
-#settings section { padding: 12px 0; border-top: 1px solid var(--line); }
+/* Two blocks, told apart by their heads: amber for the camera and the game, the blue of the aircraft on the map for the aircraft */
+#settings .scroll { display: grid; grid-auto-rows: max-content; gap: 12px; }
+#settings .block { min-width: 0; margin: 0; padding: 0 14px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); overflow: hidden; }
+#settings .block > h3 { display: flex; align-items: center; gap: 10px; margin: 0 -14px 6px; padding: 9px 14px; background: var(--head); color: var(--tone); font-size: 17px; font-weight: 700; }
+#settings .forCamera { --head: var(--chosen); --tone: var(--accent); }
+#settings .forCraft { --head: #10283f; --tone: #7cc0ff; }
+#settings .block .row { padding: 3px 0; }
+#settings .block > .buttons > button { flex: 1 1 100%; }
+#settings .block small { font-size: 13px; color: var(--muted); }
+#settings details { border-top: 1px solid var(--line); }
+#settings #look { margin-top: 10px; }
+@media (min-width: 1240px) { /* side by side, still only over the map's half */
+  #settings { width: min(700px, calc(50vw - 20px)); }
+  #settings .scroll { grid-template-columns: 1fr 1fr; }
+}
 #settings .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
 body.drone #settings .orbit { display: none; } /* a drone in its place has no speed and no direction */
 #settings select { max-width: 225px; }

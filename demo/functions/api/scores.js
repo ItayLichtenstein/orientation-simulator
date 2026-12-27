@@ -21,23 +21,35 @@ const boards = () => [week(), `day-${day()}`, `day-${day(1)}`].flatMap((b) => [b
 const boardOf = ({ mode, level, day: d }) => `${mode === 'daily' ? `day-${d}` : week()}${level === 'pro' ? '/pro' : ''}`;
 const cleanName = (name) => String(name ?? '').replace(/[^\p{L}\p{N} '"־-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24);
 
-// For the challenge of the day: how this result stands among everyone who played the challenge at this level on any day,
-// so that it says something also while there are few players today. Once a game (it reads many rows). The tables are asked
-// for by name, one for each of the last 31 days, so the index scores_order finds them and no other row is read
+// The places come from the sums that the database keeps for every table (migrations/0006_tally.sql), never from counting its rows
+const STEP = 50;
+const above = async (env, board, score) => env.DB.prepare(`SELECT coalesce((SELECT sum(n) FROM tally WHERE board = ?1 AND step > cast(?2 AS INTEGER) / ${STEP}), 0)
+  + (SELECT count(*) FROM scores WHERE week = ?1 AND score > ?2 AND score < (cast(?2 AS INTEGER) / ${STEP} + 1) * ${STEP}) AS n`).bind(board, score).first();
+
+// For the challenge of the day: how this result stands among everyone who ever played the challenge at this level,
+// so that it says something also while there are few players today
 async function past(env, now, score) {
-  const last = Date.parse(day());
-  const names = Array.from({ length: 31 }, (_, i) => `day-${new Date(last - i * 86400000).toISOString().slice(0, 10)}${now.endsWith('/pro') ? '/pro' : ''}`);
-  const { n, below } = await env.DB.prepare(`SELECT count(*) AS n, sum(score < ?) AS below FROM scores
-    WHERE week IN (${names.map(() => '?').join()})`).bind(score, ...names).first();
+  const { n, below } = await env.DB.prepare(`SELECT sum(n) AS n, sum(CASE WHEN step < cast(? AS INTEGER) / ${STEP} THEN n END) AS below FROM tally WHERE board = ?`)
+    .bind(score, now.endsWith('/pro') ? 'all/pro' : 'all').first();
   return n >= 10 ? { players: n, better: Math.round((100 * (below ?? 0)) / n) } : null;
 }
 
 async function table(env, player, now, compare = false) {
   const { results } = await env.DB.prepare('SELECT name, score, hits, seconds, player = ? AS me FROM scores WHERE week = ? ORDER BY score DESC, created LIMIT ?').bind(player, now, TOP).all();
   const mine = await env.DB.prepare('SELECT name, score FROM scores WHERE week = ? AND player = ?').bind(now, player).first();
-  const place = mine ? (await env.DB.prepare('SELECT count(*) AS n FROM scores WHERE week = ? AND score > ?').bind(now, mine.score).first()).n + 1 : null;
+  const place = mine ? (await above(env, now, mine.score)).n + 1 : null;
   const all = compare && mine && now.startsWith('day-') ? await past(env, now, mine.score) : null;
   return Response.json({ top: results, mine: mine && { ...mine, place }, past: all }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
+// When a new table opens: from the tables that are over only the ten best stay, for two months. Nobody can open them any more
+async function clear(env) {
+  const open = boards(), marks = open.map(() => '?').join();
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM tally WHERE board NOT IN (${marks}, 'all', 'all/pro')`).bind(...open),
+    env.DB.prepare(`DELETE FROM scores WHERE week NOT IN (${marks}) AND (created < datetime('now', '-60 days') OR rowid IN
+      (SELECT id FROM (SELECT rowid AS id, row_number() OVER (PARTITION BY week ORDER BY score DESC) AS place FROM scores) WHERE place > ${TOP}))`).bind(...open),
+  ]);
 }
 const isPlayer = (id) => /^[\w-]{16,40}$/.test(id ?? '');
 
@@ -66,10 +78,9 @@ export async function onRequestPost({ request, env }) {
   const hits = results.filter((r) => r.hit).length;
   const seconds = results.reduce((sum, r) => sum + r.time, 0) / 5;
   if (score) {
-    const { n } = await env.DB.prepare('SELECT count(*) AS n FROM scores WHERE week = ?').bind(board).first();
+    const { n } = await env.DB.prepare('SELECT coalesce(sum(n), 0) AS n FROM tally WHERE board = ?').bind(board).first();
     if (n >= MAX_PLAYERS) { await note(env, request, 'הצפה של הטבלה', body); return bad(429); }
-    // Looking for old rows reads the whole table, so only about one result in a hundred does it
-    if (Math.random() < 0.01) await env.DB.prepare("DELETE FROM scores WHERE created < datetime('now', '-60 days')").run();
+    if (!n) await clear(env);
     await env.DB.prepare(`INSERT INTO scores (week, player, name, score, hits, seconds, region) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (week, player) DO UPDATE SET name = excluded.name, score = excluded.score, hits = excluded.hits, seconds = excluded.seconds, region = excluded.region, created = datetime('now')
       WHERE excluded.score > scores.score AND scores.week NOT LIKE 'day-%'`).bind(board, body.player, name, score, hits, seconds, body.region).run();

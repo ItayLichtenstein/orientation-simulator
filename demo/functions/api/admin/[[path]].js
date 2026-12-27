@@ -21,7 +21,8 @@ async function stats(db, days, everything = false) {
     db.prepare(`SELECT count(*) AS visits, count(DISTINCT visitor) AS people, sum(back = 0) AS newPeople,
       count(DISTINCT CASE WHEN back = 1 THEN visitor END) AS returningPeople, round(avg(seconds)) AS avgSeconds,
       sum(seconds) AS totalSeconds ${V}`).bind(since).first(),
-    all(db, `SELECT date(first) AS day, count(*) AS visits, count(DISTINCT visitor) AS people, sum(back = 0) AS newPeople, round(avg(seconds)) AS avgSeconds ${V} GROUP BY 1 ORDER BY 1`, since),
+    all(db, `SELECT date(first) AS day, count(*) AS visits, count(DISTINCT visitor) AS people, sum(back = 0) AS newPeople, round(avg(seconds)) AS avgSeconds ${V} GROUP BY 1
+      UNION ALL SELECT day, visits, people, newPeople, round(1.0 * seconds / visits) FROM days WHERE visits > 0 AND day > date('now', ?1) AND day < (SELECT coalesce(min(date(first)), '9') FROM visits) ORDER BY 1`, since),
     group('source'), group('country'), group('browser'), group('os'), group('device'), group("coalesce(nullif(gpu, ''), 'לא ידוע')"),
     db.prepare(`SELECT (SELECT count(*) ${V}) AS visits,
       (SELECT count(DISTINCT session) ${E('ready')}) AS ready, (SELECT count(DISTINCT session) ${E('play')}) AS played,
@@ -77,7 +78,8 @@ export async function onRequest({ request, env, params, waitUntil }) {
   }
   if (request.method === 'POST' && what === 'delete-score') {
     const { board, player } = await request.json();
-    await db.prepare('DELETE FROM scores WHERE week = ? AND player = ?').bind(String(board), String(player)).run();
+    const gone = await db.prepare('DELETE FROM scores WHERE week = ? AND player = ? RETURNING score').bind(String(board), String(player)).first();
+    if (gone && String(board).startsWith('day-')) await db.prepare('UPDATE tally SET n = n - 1 WHERE board = ? AND step = cast(? AS INTEGER) / 50').bind(String(board).endsWith('/pro') ? 'all/pro' : 'all', gone.score).run();
     return json({ ok: true });
   }
   if (request.method === 'POST' && what === 'delete-report') {

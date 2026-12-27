@@ -862,6 +862,7 @@ const map = L.map('map', { zoomControl: false, attributionControl: true, maxZoom
 // The wheel (and a touchpad pinch) adds to where the zoom is going; the map glides there, around the mouse
 let mapZoomGoal = null;
 let mapZoomAround = null;
+let mapGlideTo = null; // attached to the camera's zoom: the place that glides to the middle
 let mapGlideAt = 0;
 map.getContainer().addEventListener('wheel', (e) => {
   e.preventDefault();
@@ -869,6 +870,7 @@ map.getContainer().addEventListener('wheel', (e) => {
   const from = mapZoomGoal ?? map.getZoom();
   mapZoomGoal = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), from - e.deltaY * lines * (e.ctrlKey ? 0.02 : 0.005)));
   mapZoomAround = map.mouseEventToContainerPoint(e);
+  mapGlideTo = null;
   zoomLink.byHand(mapZoomGoal);
   if (!mapGlideAt) mapGlideAt = requestAnimationFrame(glideMap);
 }, { passive: false });
@@ -878,8 +880,9 @@ let mapGlideCentre = null; // { at, view }: the exact centre, so many small step
 const mapView = () => `${L.DomUtil.getPosition(map.getPane('mapPane'))} ${map.getPixelOrigin()}`; // changes when the player drags
 function stopGlide() {
   cancelAnimationFrame(mapGlideAt);
-  mapZoomGoal = null; mapGlideAt = 0; mapGlideLast = 0; mapGlideWait = 0;
+  mapZoomGoal = null; mapGlideTo = null; mapGlideAt = 0; mapGlideLast = 0; mapGlideWait = 0;
 }
+map.on('dragstart', () => { mapGlideTo = null; }); // the player's hand is stronger
 // The glide moves the map the way Leaflet's own pinch does (a 'zoom' event marked pinch), so the photo layers keep the
 // tiles they show, stretched, until the new ones arrive. setZoomAround without animation resets the view instead, and
 // a reset takes every tile away: the map stayed grey for as long as it zoomed
@@ -888,7 +891,9 @@ function glideMap(now) {
   if (!mapGlideLast) { map._stop(); map._moveStart(true, false); }
   mapGlideLast = now;
   const zoom = map.getZoom();
-  const near = Math.abs(mapZoomGoal - zoom) < 0.005;
+  const off = mapGlideTo && map.project(mapGlideTo, zoom).subtract(map.project(map.getCenter(), zoom)); // pixels from the middle
+  const far = !!off && Math.hypot(off.x, off.y) >= 1;
+  const near = Math.abs(mapZoomGoal - zoom) < 0.005 && !far;
   const done = near && now >= mapGlideWait;
   if (near && !done && mapZoomGoal === zoom) { mapGlideAt = requestAnimationFrame(glideMap); return; }
   const next = near ? mapZoomGoal : zoom + (mapZoomGoal - zoom) * (1 - Math.exp(-dt * 12));
@@ -897,6 +902,8 @@ function glideMap(now) {
     const half = map.getSize().divideBy(2);
     const offset = mapZoomAround.subtract(half).multiplyBy(1 - 1 / map.getZoomScale(next));
     map._move(map.containerPointToLatLng(half.add(offset)), next, { pinch: true });
+  } else if (mapGlideTo) { // on the screen it goes straight to the middle, whatever the zoom does
+    map._move(far ? map.unproject(map.project(mapGlideTo, next).subtract(off.multiplyBy(Math.exp(-dt * 12))), next) : mapGlideTo, next, { pinch: true });
   } else {
     if (mapGlideCentre?.view !== mapView()) mapGlideCentre = { at: map.getCenter() };
     map._move(mapGlideCentre.at, next, { pinch: true });
@@ -913,6 +920,7 @@ L.control.zoom({ zoomInTitle: 'התקרבות במפה', zoomOutTitle: 'התרח
 const zoomLink = createZoomLink({
   map, button: $('zoomLink'),
   fov: () => state.fov,
+  target: () => onPhoto(state.target.lat, state.target.lon),
   // From the settings, not from where the camera looks: the aircraft's height and the radius of its circle
   metres: () => {
     const { clientWidth: w, clientHeight: h } = $('camPane');
@@ -921,10 +929,13 @@ const zoomLink = createZoomLink({
   glide: {
     goal: () => mapZoomGoal,
     busy: () => mapGlideAt !== 0,
+    centring: () => mapGlideTo !== null,
     stop: stopGlide,
-    to(zoom) {
+    to(zoom, centre) {
       mapZoomGoal = zoom;
       mapZoomAround = null;
+      mapGlideTo = map.dragging.moving() ? null : L.latLng(centre);
+      if (mapGlideTo) map._stop(); // the map may still slide after a drag
       mapGlideWait = performance.now() + 200;
       if (!mapGlideAt) mapGlideAt = requestAnimationFrame(glideMap);
     },
@@ -1056,17 +1067,21 @@ function updateMap() {
   showDrone();
   hitMarker.remove(); map.removeLayer(hitLine);
   planeMarker.bringToFront(); tgtMarker.bringToFront();
+  let both = null; // what has to be seen together with the target
   // A target outside the circle: both are on the map from the start
   if (hovering()) { // it never comes into the view by itself, so it is there from the start
     map.setView([t.lat, t.lon], MAP_START_ZOOM, { animate: false }); // the next line asks for the new bounds
-    if (!map.getBounds().pad(-0.08).contains([p.lat, p.lon])) map.fitBounds(L.latLngBounds([[t.lat, t.lon], [p.lat, p.lon]]).pad(0.15), { animate: false });
+    if (!map.getBounds().pad(-0.08).contains([p.lat, p.lon])) map.fitBounds(both = L.latLngBounds([[t.lat, t.lon], [p.lat, p.lon]]).pad(0.15), { animate: false });
   } else {
     const round = o && orbitCircle.getBounds();
     if (!round || round.contains([t.lat, t.lon])) map.setView([t.lat, t.lon], MAP_START_ZOOM);
-    else map.fitBounds(round.extend([t.lat, t.lon]).pad(0.08), { animate: false });
+    else map.fitBounds(both = round.extend([t.lat, t.lon]).pad(0.08), { animate: false });
   }
   stopGlide();
-  zoomLink.byHand(map.getZoom()); // a new target starts from this view, also while attached
+  // A new target starts from this view, also while attached. Then the target is in the middle, so to see both the map
+  // needs as much ground on the other side of it
+  if (both) for (const c of [both.getSouthWest(), both.getNorthEast()]) both.extend([2 * t.lat - c.lat, 2 * t.lon - c.lng]);
+  zoomLink.newTarget(both ? Math.min(map.getZoom(), map.getBoundsZoom(both)) : map.getZoom());
 }
 
 function showHitOnMap(lat, lon) {

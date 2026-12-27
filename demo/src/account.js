@@ -82,13 +82,11 @@ async function openSignIn(message = '') {
     const [{ nonce }] = await Promise.all([api('nonce', {}), google()]);
     if (!place.isConnected) return;
     window.google.accounts.id.initialize({ client_id: CLIENT_ID, nonce, callback: ({ credential }) => signIn(credential) });
-    // Google draws a stand-in, then its real button in a frame beside it, then takes the stand-in away. One place holds
-    // them all (account.css) and the button is shown only when it is the real one, so nothing in the window moves
-    const ready = () => { if (place.isConnected && !place.classList.contains('ready')) { place.classList.add('ready'); sayIn('.say', ''); } };
-    const alone = (frame) => { if (!place.isConnected) return; if (frame.getBoundingClientRect().top - place.getBoundingClientRect().top < 9) ready(); else requestAnimationFrame(() => alone(frame)); };
-    new MutationObserver((_, seen) => { const frame = place.querySelector('iframe'); if (frame) { seen.disconnect(); frame.addEventListener('load', () => alone(frame), { once: true }); } }).observe(place, { childList: true, subtree: true });
-    setTimeout(ready, 4000); // whatever happens, not hidden for longer
     window.google.accounts.id.renderButton(place, { theme: 'filled_black', size: 'large', text: 'signin_with', shape: 'rectangular', width: 300, locale: 'he' });
+    // Google draws a stand-in, puts its real button in a frame under it and takes the stand-in away, but only while the place is
+    // seen: so it is shown at once, and its fixed height (account.css) keeps the window from moving meanwhile
+    sayIn('.say', '');
+    place.classList.add('ready');
   } catch { sayIn('.say', 'ההתחברות לא זמינה כרגע. אפשר לשחק כרגיל ולנסות שוב אחר כך.'); }
 }
 async function signIn(credential) {

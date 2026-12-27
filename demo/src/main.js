@@ -19,7 +19,7 @@ import { showScores } from './scores.js';
 import { setReportDetails } from './report.js';
 import { setupWrongHouse } from './wrong-house.js';
 import { track } from './track.js';
-import { saveResult } from './account.js';
+import { saveResult, serverNow } from './account.js';
 import { createZoomLink } from './zoom-link.js';
 import { esriPhoto, esriKeyed, useEsriKey, onEsriKey } from './esri.js';
 
@@ -449,7 +449,7 @@ function declare() {
   round.finish({ hit: onBuilding, distance: d, time: secs });
   const g = state.game;
   track('target', { hit: onBuilding, time: Math.round(secs * 10) / 10, distance: Math.round(d), area: state.areaIdx, mode: g?.mode ?? 'training', level: g?.level, day: g?.day, index: g ? round.count - 1 : undefined });
-  saveResult({ hit: onBuilding, seconds: secs, area: AREAS[state.areaIdx]?.name, mode: g?.mode ?? 'training', level: g?.level, thermal: look.mode > 0, drone: hovering() });
+  saveResult({ hit: onBuilding, seconds: secs, distance: d, game: g?.began, area: AREAS[state.areaIdx]?.name, mode: g?.mode ?? 'training', level: g?.level, thermal: look.mode > 0, drone: hovering() });
   if (g && round.count === 5) track('done', { mode: g.mode, level: g.level, area: state.areaIdx, day: g.day, hits: round.results.filter((r) => r.hit).length, score: round.results.reduce((s, r) => s + points(r), 0) });
   showHitOnMap(Cesium.Math.toDegrees(hc.latitude), Cesium.Math.toDegrees(hc.longitude));
 
@@ -1134,13 +1134,14 @@ function setControls(values) {
 }
 function setGame(mode) {
   const level = start.level;
-  const game = mode && { mode, level, region: start.region, finished() {} };
+  const game = mode && { mode, level, region: start.region, began: serverNow(), finished() {} };
   let done = [];
   coach.game();
   if (mode === 'daily') {
     const day = today(), area = dailyArea(day), saved = progress(day, level);
     done = saved.results;
     Object.assign(game, {
+      began: Date.parse(day) + (level === 'pro' ? 1 : 0), // the same after leaving and coming back (stats.js)
       day, area, region: start.regionOf(area), spent: saved.spent,
       flights: dailyFlights(day, level),
       targets: dailyTargets(day, level),

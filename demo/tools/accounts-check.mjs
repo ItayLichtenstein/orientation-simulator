@@ -78,8 +78,9 @@ try {
   check('only the hash of the session is in the database', !JSON.stringify((await db.prepare('SELECT * FROM sessions').all()).results).includes(raw));
 
   // ---------- requests ----------
-  const row = (at, more) => ({ at, hit: true, seconds: 12.34, area: 'תל אביב', mode: 'game', level: 'pro', camera: 'thermal', craft: 'plane', ...more });
-  const T = Date.now(), A = { cookie: a.jar }, send = (who, user, results, more) => call('results', { ...who, body: { user, results }, ...more });
+  const T = Date.now();
+  const row = (at, more) => ({ at, hit: true, seconds: 12.34, area: 'תל אביב', mode: 'game', level: 'pro', camera: 'thermal', craft: 'plane', game: T, ...more });
+  const A = { cookie: a.jar }, send = (who, user, results, more) => call('results', { ...who, body: { user, results }, ...more });
   check('another origin refused', (await send(A, a.json.id, [row(T)], { origin: 'https://evil.test' })).status === 403);
   check('no origin refused', (await send(A, a.json.id, [row(T)], { origin: '' })).status === 403);
   check('not JSON refused', (await send(A, a.json.id, [row(T)], { type: 'text/plain' })).status === 403);
@@ -92,6 +93,17 @@ try {
   check('sent twice, kept once', (await send(A, a.json.id, [row(T)])).status === 204 && await count('results') === 5);
   await send(A, a.json.id, [row(T + 9, { hit: 1 }), row(T + 9, { mode: 'x' }), row(T - 9e8), row(T + 9e8), row(1.5), null, row(T + 9, { seconds: -1 })]);
   check('impossible results are left out', await count('results') === 5);
+
+  const kept = async (at) => db.prepare('SELECT game, distance, seconds FROM results WHERE at = ?').bind(at).first();
+  await send(A, a.json.id, [row(T + 11, { hit: false, distance: 84 }), row(T + 12, { distance: 84 }), row(T + 13, { mode: 'training' }), row(T + 14, { hit: false, distance: -1, game: 'x' }), row(T + 15, { hit: false, distance: 1e9, game: 1 }), row(T + 16, { hit: false, distance: 1.5, game: T + 9e8 }), row(T + 17, { mode: 'daily', game: T + 3 * 3600000 })]);
+  const seen = await Promise.all([11, 12, 13, 14, 15, 16, 17].map((i) => kept(T + i)));
+  check('the distance only of a miss, in whole metres', JSON.stringify(seen.map((r) => r.distance)) === '[84,null,null,null,100000,null,null]');
+  check('the game: not in training, and only near the result', JSON.stringify(seen.map((r) => r.game)) === JSON.stringify([T, T, null, null, null, null, T + 3 * 3600000]));
+  check('the time exact enough for the points', seen[0].seconds === 12.34);
+  check('both come back to the page', (await call('stats', A)).json.results.some((r) => r.distance === 84 && r.game === T));
+  await db.prepare('DELETE FROM results WHERE at > ?').bind(T + 10).run();
+  await send(A, a.json.id, [row(T - 2 * 86400000)]);
+  check('older than a day is left out, so the limit of a day holds', await count('results') === 5);
 
   // ---------- another user ----------
   const b = await signIn({ sub: '2', given_name: 'אורי' }), B = { cookie: b.jar };
@@ -114,10 +126,13 @@ try {
   const d = await signIn(), D = { cookie: d.jar };
   for (let i = 0; i < 17; i++) await send(D, d.json.id, Array.from({ length: 60 }, (_, k) => row(T + 1000 + i * 60 + k)));
   check('at most 1000 results a day', await count('results') <= 1000 && (await send(D, d.json.id, Array.from({ length: 60 }, (_, k) => row(T + 9000 + k)))).status === 429, await count('results'));
-  await db.prepare("INSERT INTO users (id, sub, seen) VALUES ('old', 'old', date('now', '-3 years'))").run();
-  await db.prepare("INSERT INTO results VALUES ('old', 1, NULL, 'game', NULL, 1, 5, 'day', 'plane')").run();
+  await db.prepare("INSERT INTO users (id, sub, seen) VALUES ('old', 'old', date('now', '-13 months'))").run();
+  await db.prepare("INSERT INTO results VALUES ('old', 1, NULL, 'game', NULL, 1, 5, 'day', 'plane', NULL, NULL)").run();
+  await db.prepare("INSERT INTO users (id, sub, seen) VALUES ('late', 'late', date('now', '-11 months'))").run();
   const dice = Math.random; Math.random = () => 0; await signIn(); Math.random = dice;
-  check('unused for two years: gone', !await db.prepare("SELECT 1 FROM users WHERE id = 'old'").first() && !await db.prepare("SELECT 1 FROM results WHERE user = 'old'").first());
+  check('unused for eleven months: stays', !!await db.prepare("SELECT 1 FROM users WHERE id = 'late'").first());
+  await db.prepare("DELETE FROM users WHERE id = 'late'").run();
+  check('unused for a year: gone', !await db.prepare("SELECT 1 FROM users WHERE id = 'old'").first() && !await db.prepare("SELECT 1 FROM results WHERE user = 'old'").first());
   check('deleting', (await call('delete', { ...D, body: {} })).status === 204);
   check('deletion leaves no rows', !await count('users') && !await count('sessions') && !await count('results'));
   check('results after the deletion refused', (await send(D, d.json.id, [row(T)])).status === 401);

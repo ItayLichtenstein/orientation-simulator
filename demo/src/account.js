@@ -20,13 +20,16 @@ async function api(action, body, keepalive = false) {
 const queue = [];
 let clock = 0; // how far the clock of this computer is from the server's
 let timer = null, last = 0;
-export function saveResult({ hit, seconds, area, mode, level, thermal, drone }) {
+export const serverNow = () => Math.round(Date.now() + clock);
+export function saveResult({ hit, seconds, distance, area, mode, level, game, thermal, drone }) {
   if (!me) return;
-  last = Math.max(last + 1, Math.round(Date.now() + clock));
-  queue.push({ at: last, hit, seconds, area: area?.split(' – ')[0], mode, level, camera: thermal ? 'thermal' : 'day', craft: drone ? 'drone' : 'plane' });
+  last = Math.max(last + 1, serverNow());
+  queue.push({ at: last, hit, seconds, area: area?.split(' – ')[0], mode, level, game, distance: hit ? undefined : Math.round(distance), camera: thermal ? 'thermal' : 'day', craft: drone ? 'drone' : 'plane' });
   if (queue.length >= 5) flush(); else timer ??= setTimeout(flush, 60000);
 }
-async function flush() {
+let sending = Promise.resolve(); // one batch after another, so that the personal page can wait for all of them
+const flush = () => (sending = sending.then(send));
+async function send() {
   clearTimeout(timer);
   timer = null;
   if (!me || !queue.length) return;
@@ -52,8 +55,8 @@ function setMe(user) {
 function showEntry() {
   const entry = $('accountBtn');
   entry.hidden = !CLIENT_ID;
-  entry.querySelector('span').textContent = me ? me.name || 'המצב שלי' : 'כניסה';
-  entry.setAttribute('aria-label', me ? `המצב שלי${me.name ? `, ${me.name}` : ''}` : 'כניסה');
+  entry.querySelector('span').textContent = me ? me.name || 'המצב שלי' : 'התחבר כמשתמש';
+  entry.setAttribute('aria-label', me ? `המצב שלי${me.name ? `, ${me.name}` : ''}` : 'התחבר כמשתמש');
 }
 
 // ---------- The window: sign in, or the personal page ----------
@@ -69,10 +72,10 @@ const google = () => (script ??= new Promise((resolve, reject) => {
   document.head.append(el);
 }));
 async function openSignIn(message = '') {
-  view('כניסה', `<p>מי שנכנס יכול לראות כמה מטרות מצא, כמה זמן זה לוקח לו, ועל מה כדאי לו לעבוד.</p>
-    <p>לא חייבים. כל המשחקים והאימונים פתוחים גם בלי להיכנס.</p>
+  view('התחברות', `<p>התחברות למשתמש אישי מאפשרת שמירת נקודות ומעקב אחר התקדמות.</p>
+    <p>אפשר לשחק גם כאורח.</p>
     <div class="google"></div><p class="hint say" role="status">טוען…</p>
-    <p class="hint">אנחנו שומרים את השם הפרטי ואת התוצאות שלכם מהכניסה והלאה. את המייל והתמונה אנחנו לא שומרים. אפשר למחוק הכול בכל רגע. <a href="/info.html#privacy">פרטיות</a></p>`);
+    <p class="hint">אנחנו שומרים את השם הפרטי ואת התוצאות שלכם. אנחנו לא שומרים את המייל והתמונה שלכם. <a href="/info.html#privacy">פרטיות</a></p>`);
   const place = $('accountBody').querySelector('.google');
   try {
     const [{ nonce }] = await Promise.all([api('nonce', {}), google()]);
@@ -80,11 +83,11 @@ async function openSignIn(message = '') {
     window.google.accounts.id.initialize({ client_id: CLIENT_ID, nonce, callback: ({ credential }) => signIn(credential) });
     window.google.accounts.id.renderButton(place, { theme: 'filled_black', size: 'large', text: 'signin_with', shape: 'rectangular', width: 300, locale: 'he' });
     sayIn('.say', message);
-  } catch { sayIn('.say', 'הכניסה לא זמינה כרגע. אפשר לשחק כרגיל ולנסות שוב אחר כך.'); }
+  } catch { sayIn('.say', 'ההתחברות לא זמינה כרגע. אפשר לשחק כרגיל ולנסות שוב אחר כך.'); }
 }
 async function signIn(credential) {
-  sayIn('.say', 'נכנסים…');
-  try { setMe(await api('signin', { credential })); } catch { if ($('account').open) openSignIn('הכניסה לא הצליחה. נסו שוב.'); return; }
+  sayIn('.say', 'מתחברים…');
+  try { setMe(await api('signin', { credential })); } catch { if ($('account').open) openSignIn('ההתחברות לא הצליחה. נסו שוב.'); return; }
   if ($('account').open) openPersonal();
 }
 
@@ -100,7 +103,7 @@ async function openPersonal() {
     drawStats($('accountBody').querySelector('.stats'), data);
     addSettings();
   } catch (e) {
-    if (!me) openSignIn(e.status === 401 ? 'עבר זמן מאז הכניסה האחרונה. היכנסו שוב, והתוצאות יחזרו.' : '');
+    if (!me) openSignIn(e.status === 401 ? 'עבר זמן מאז ההתחברות האחרונה. התחברו שוב, והתוצאות יחזרו.' : '');
     else sayIn('.hint', 'הנתונים לא נטענו. בדקו את החיבור ונסו שוב.');
   }
 }
@@ -132,7 +135,7 @@ function addSettings() {
     try { await api(action, {}); } catch (e) { if (e.status !== 401) { failed(); return; } }
     window.google?.accounts.id.disableAutoSelect();
     setMe(null);
-    view(action === 'delete' ? 'החשבון נמחק' : 'יצאתם מהחשבון', `<p role="status">${action === 'delete' ? 'כל המידע שלכם נמחק.' : 'התוצאות שלכם שמורות, ויחזרו בכניסה הבאה.'} אפשר להמשיך לשחק כרגיל.</p>`);
+    view(action === 'delete' ? 'החשבון נמחק' : 'יצאתם מהחשבון', `<p role="status">${action === 'delete' ? 'כל המידע שלכם נמחק.' : 'התוצאות שלכם שמורות, ויחזרו בהתחברות הבאה.'} אפשר להמשיך לשחק כרגיל.</p>`);
   };
   const ask = (on) => { get('.sure').hidden = !on; get(on ? '.no' : '.erase').focus(); };
   get('.out').addEventListener('click', async () => { await flush(); leave('signout'); });

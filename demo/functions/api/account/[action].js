@@ -49,14 +49,14 @@ const OPEN = {
     const user = await db.prepare(`INSERT INTO users (id, sub, name) VALUES (?, ?, ?) ON CONFLICT (sub) DO UPDATE SET seen = date('now') RETURNING id, name`)
       .bind(crypto.randomUUID(), google.sub, cleanName(google.given_name)).first();
     const token = random();
-    const old = "SELECT id FROM users WHERE seen < date('now', '-2 years')";
+    const old = "SELECT id FROM users WHERE seen < date('now', '-1 year')";
     await db.batch([
       db.prepare('INSERT INTO sessions (hash, user) VALUES (?, ?)').bind(await hash(token), user.id),
       db.prepare(`DELETE FROM sessions WHERE user = ?1 AND hash NOT IN (SELECT hash FROM sessions WHERE user = ?1 ORDER BY created DESC LIMIT ${MAX_SESSIONS})`).bind(user.id),
       db.prepare("DELETE FROM signins WHERE created < datetime('now', '-1 day')"),
       // Looking for old rows reads the whole table, so only about one sign-in in fifty does it
       ...(Math.random() < 0.02 ? [`DELETE FROM results WHERE user IN (${old})`, `DELETE FROM sessions WHERE user IN (${old}) OR created < datetime('now', '-${DAYS} days')`,
-        "DELETE FROM users WHERE seen < date('now', '-2 years')"].map((q) => db.prepare(q)) : []),
+        "DELETE FROM users WHERE seen < date('now', '-1 year')"].map((q) => db.prepare(q)) : []),
     ]);
     return answer({ ...user, now: Date.now() }, 200, [cookie(SESSION, token, DAYS * 86400), cookie(NONCE, '', 0)]);
   },
@@ -67,20 +67,23 @@ const OPEN = {
   },
 };
 
+// The start of the game. The day of a daily challenge is its midnight in UTC, up to three hours after its start in Israel
+const gameOf = (r) => (r.mode !== 'training' && Number.isInteger(r.game) && r.game > r.at - 2 * 86400000 && r.game < r.at + 86400000 ? r.game : null);
+
 // With a session
 const MINE = {
   async results({ env }, body, user) {
     if (body.user !== user.id) return answer(null, 409); // another tab signed in to another account meanwhile
     if (!Array.isArray(body.results) || body.results.length > 60) return answer(null, 400);
-    const now = Date.now();
-    const rows = body.results.filter((r) => r && Number.isInteger(r.at) && r.at > now - 3 * 86400000 && r.at < now + 600000 && typeof r.hit === 'boolean'
+    const now = Date.now(); // a result older than a day is refused, so the count below covers everything that can be written
+    const rows = body.results.filter((r) => r && Number.isInteger(r.at) && r.at > now - 86400000 && r.at < now + 600000 && typeof r.hit === 'boolean'
       && Number.isFinite(r.seconds) && r.seconds >= 0 && MODES.includes(r.mode) && CAMERAS.includes(r.camera) && CRAFTS.includes(r.craft));
     if (!rows.length) return answer(null, 204);
     const { n } = await env.DB.prepare('SELECT count(*) AS n FROM results WHERE user = ? AND at > ?').bind(user.id, now - 86400000).first();
     if (n + rows.length > MAX_RESULTS) return answer(null, 429);
-    await env.DB.batch([...seen(env, user), ...rows.map((r) => env.DB.prepare(`INSERT INTO results (user, at, area, mode, level, hit, seconds, camera, craft)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`).bind(user.id, r.at, cleanName(r.area) || null, r.mode, LEVELS.includes(r.level) ? r.level : null,
-      r.hit ? 1 : 0, Math.round(Math.min(r.seconds, 3600) * 10) / 10, r.camera, r.craft))]);
+    await env.DB.batch([...seen(env, user), ...rows.map((r) => env.DB.prepare(`INSERT INTO results (user, at, area, mode, level, hit, seconds, camera, craft, game, distance)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`).bind(user.id, r.at, cleanName(r.area) || null, r.mode, LEVELS.includes(r.level) ? r.level : null,
+      r.hit ? 1 : 0, Math.round(Math.min(r.seconds, 3600) * 1000) / 1000, r.camera, r.craft, gameOf(r), !r.hit && Number.isInteger(r.distance) && r.distance >= 0 ? Math.min(r.distance, 100000) : null))]);
     return answer(null, 204);
   },
   async name({ env }, body, user) {
@@ -99,6 +102,7 @@ export async function onRequestPost(context) {
   // Only from our own pages. Another site cannot send this kind of content without asking, and we never agree
   if (request.headers.get('Origin') !== new URL(request.url).origin || !/^application\/json\b/.test(request.headers.get('Content-Type') ?? '')) return answer(null, 403);
   if (!CLIENT_ID) return answer(null, 404);
+  if (Number(request.headers.get('Content-Length')) > 40000) return answer(null, 413); // before reading it
   const raw = await request.text();
   if (raw.length > 20000) return answer(null, 413);
   let body;
@@ -119,6 +123,6 @@ export async function onRequestGet({ request, env, params }) {
   if (update.length) await env.DB.batch(update);
   const me = { id: user.id, name: user.name, now: Date.now() };
   if (params.action === 'me') return answer(me);
-  const { results } = await env.DB.prepare(`SELECT at, area, mode, level, hit, seconds, camera, craft FROM results WHERE user = ? ORDER BY at DESC LIMIT ${SHOWN}`).bind(user.id).all();
+  const { results } = await env.DB.prepare(`SELECT at, area, mode, level, hit, seconds, camera, craft, game, distance FROM results WHERE user = ? ORDER BY at DESC LIMIT ${SHOWN}`).bind(user.id).all();
   return answer({ ...me, results, more: results.length === SHOWN });
 }

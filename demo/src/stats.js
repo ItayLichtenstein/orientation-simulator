@@ -55,7 +55,7 @@ export function advice(rows) {
 // ---------- Drawing ----------
 const day = (at) => new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'numeric' }).format(at);
 const W = 380, H = 132, LEFT = 34, RIGHT = 14, TOP = 16, BOTTOM = 24;
-// One line, old on the left and new on the right. The last point says its value, the rest say it under the mouse
+// One line, old on the left and new on the right. The last point says its value, on the side the line does not come from; the rest say it under the mouse
 function line(title, points, valueOf, max, text) {
   const x = (i) => LEFT + (i * (W - LEFT - RIGHT)) / (points.length - 1), y = (v) => TOP + (1 - v / max) * (H - TOP - BOTTOM);
   const at = points.map((p, i) => [x(i), valueOf(p), p]).filter(([, v]) => v !== null);
@@ -65,7 +65,7 @@ function line(title, points, valueOf, max, text) {
     ${[0, max / 2, max].map((v) => `<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(v)}" y2="${y(v)}"/><text x="${LEFT - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}
     <polyline points="${at.map(([a, v]) => `${a.toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/>
     ${at.map(([a, v, p]) => `<g><circle cx="${a.toFixed(1)}" cy="${y(v).toFixed(1)}" r="4"/><rect x="${(a - step / 2).toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${H}"><title>${day(p.from)}–${day(p.to)}: ${text(v)}</title></rect></g>`).join('')}
-    <text class="value" x="${end[0]}" y="${y(end[1]) < TOP + 12 ? y(end[1]) + 20 : y(end[1]) - 9}" direction="rtl">${text(end[1])}</text>
+    <text class="value" x="${end[0]}" y="${y(end[1]) + (y(end[1]) < TOP + 12 || at.at(-2)?.[1] > end[1] ? 20 : -9)}" direction="rtl">${text(end[1])}</text>
     <text x="${LEFT}" y="${H - 5}">${day(points[0].from)}</text><text x="${W - RIGHT}" y="${H - 5}" text-anchor="end">${day(points.at(-1).to)}</text></svg></figure>`;
 }
 const table = (title, list, names) => `<table><caption>${title}</caption><thead><tr><th scope="col"><span class="unseen">${title}</span></th><th scope="col">נמצאו</th><th scope="col">זמן טיפוסי</th><th scope="col">מטרות</th></tr></thead><tbody>

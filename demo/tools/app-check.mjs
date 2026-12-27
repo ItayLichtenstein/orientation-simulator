@@ -144,7 +144,7 @@ export default function appRuns({ page, until, say, click, connect, lean, tap, s
       await tap(p, 'center'); await click(c, '#bar [data-dialog=settings]'); await click(c, '#settings [data-drone="1"]'); await sleep(200); await key(c, 'Escape');
       const look = async () => JSON.parse(await c.run('JSON.stringify([window.__sim.state.heading, window.__sim.state.pitch, window.__sim.state.fov])'));
       const p0 = await place(c), a = await look(); await lean(p, 25, 20); await sleep(900); await lean(p, 0, 0); await sleep(200); const b = await look();
-      say(b[0] > a[0] && b[1] < a[1], 'drone: the phone turns right and looks down', JSON.stringify([a, b]));
+      say(Math.sin(b[0] - a[0]) > 0 && b[1] < a[1], 'drone: the phone turns right and looks down', JSON.stringify([a, b]));
       const f = await look(); await p.run("press('in', 'pointerdown')"); await sleep(700); await p.run("press('in', 'pointerup')"); await sleep(200); say((await look())[2] < f[2], 'drone: + on the phone zooms');
       say(p0 === await place(c), 'drone: it stayed in its place');
       if (await c.run("document.getElementById('zoomLink').getAttribute('aria-pressed') === 'true'")) await click(c, '#zoomLink'); for (let i = 0; i < 4; i++) { await click(c, '#map .leaflet-control-zoom-out'); await sleep(400); }

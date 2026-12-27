@@ -16,16 +16,16 @@ async function api(action, body, keepalive = false) {
   return response.status === 204 ? null : response.json();
 }
 
-// ---------- The results. They wait in a short queue and go together, also when the page closes ----------
+// ---------- The results. They wait up to a minute and go together: at once when a game ends or the page closes ----------
 const queue = [];
 let clock = 0; // how far the clock of this computer is from the server's
 let timer = null, last = 0;
 export const serverNow = () => Math.round(Date.now() + clock);
-export function saveResult({ hit, seconds, distance, area, mode, level, game, thermal, drone }) {
+export function saveResult({ hit, seconds, distance, area, mode, level, game, thermal, drone, end }) {
   if (!me) return;
   last = Math.max(last + 1, serverNow());
   queue.push({ at: last, hit, seconds, area: area?.split(' – ')[0], mode, level, game, distance: hit ? undefined : Math.round(distance), camera: thermal ? 'thermal' : 'day', craft: drone ? 'drone' : 'plane' });
-  if (queue.length >= 5) flush(); else timer ??= setTimeout(flush, 60000);
+  if (end || queue.length >= 5) flush(); else timer ??= setTimeout(flush, 60000);
 }
 let sending = Promise.resolve(); // one batch after another, so that the personal page can wait for all of them
 const flush = () => (sending = sending.then(send));
@@ -42,7 +42,7 @@ async function send() {
     timer ??= setTimeout(flush, 60000);
   }
 }
-addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') send(); }); // without waiting for the batch before: the page may be gone by then
 
 // ---------- Who is signed in ----------
 function setMe(user) {

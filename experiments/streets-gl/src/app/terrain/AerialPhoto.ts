@@ -30,6 +30,12 @@ const Keyed = 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Image
 const keyedNow = (): boolean => !!key && (window.parent as any).esriKeyed?.() === true;
 
 // A photo that is still in the browser is used again without asking, however old. Esri does not count those
+// The newest photo: only the squares that are in the picture are asked for. The rest of the coarsest field shows a photo of two
+// levels up, a square of it for 16, so that a fast turn never shows bare ground
+const InPictureOnly = SharpestZoom === 19;
+const BaseZoom = 15;
+const LookAgain = 120; // ms
+const Around = 120; // meters. Roofs lean into the picture from outside of it
 const FromCache: RequestInit = {cache: 'force-cache'};
 
 function getTileURL(x: number, y: number, zoom: number): string {
@@ -56,6 +62,8 @@ export default class AerialPhoto {
 	private readonly cells: Map<number, string> = new Map(); // which tile is in each place of the texture
 	private readonly waiting: Map<string, Uint8Array> = new Map(); // loaded, not in the texture yet
 	private readonly parents: Map<string, Promise<Blob>> = new Map(); // photos of one level up, where there is nothing sharper
+	private loading: number = 0;
+	private lookedAt: number = 0;
 	private failed: number = 0; // photos that the network lost
 	private originX: number = null;
 	private originY: number = null;
@@ -102,6 +110,13 @@ export default class AerialPhoto {
 			Math.abs(center.x - this.originX - this.count / 2) < this.count / 8 &&
 			Math.abs(center.y - this.originY - this.count / 2) < this.count / 8
 		) {
+			// The same field, but other squares of it came into the picture
+			if (InPictureOnly && !this.loading && performance.now() - this.lookedAt > LookAgain) {
+				this.lookedAt = performance.now();
+				if (this.getPositions(this.originX, this.originY).some(([x, y]) => this.isMissing(x, y) && this.isInPicture(x, y))) {
+					this.load(this.originX, this.originY);
+				}
+			}
 			return;
 		}
 
@@ -116,9 +131,32 @@ export default class AerialPhoto {
 		this.load(this.originX, this.originY);
 	}
 
-	private async load(originX: number, originY: number): Promise<void> {
-		this.failed = 0;
-		const needed: Set<string> = new Set();
+	private isMissing(x: number, y: number): boolean {
+		return this.cells.get(this.getCell(x, y)) !== `${x},${y}` && !this.waiting.has(`${x},${y}`);
+	}
+
+	// Does the square touch the ground that is in the picture (two convex shapes: no line passes between them)
+	private isInPicture(x: number, y: number): boolean {
+		const corners = DroneState.footprint;
+
+		if (!InPictureOnly || !corners) {
+			return true;
+		}
+
+		const shape = corners.map(([a, b]) => MathUtils.meters2tile(a, b, this.zoom));
+		const pad = Around / MathUtils.getTileSizeInMeters(this.zoom);
+		const square = [[x - pad, y - pad], [x + 1 + pad, y - pad], [x + 1 + pad, y + 1 + pad], [x - pad, y + 1 + pad]];
+		const axes = [[1, 0], [0, 1], ...shape.map((p, i) => [p.y - shape[(i + 1) % 4].y, shape[(i + 1) % 4].x - p.x])];
+
+		return axes.every(([a, b]) => {
+			const one = shape.map(p => p.x * a + p.y * b);
+			const two = square.map(p => p[0] * a + p[1] * b);
+
+			return Math.max(...one) >= Math.min(...two) && Math.max(...two) >= Math.min(...one);
+		});
+	}
+
+	private getPositions(originX: number, originY: number): [number, number][] {
 		const positions: [number, number][] = [];
 
 		for (let x = originX; x < originX + this.count; x++) {
@@ -127,6 +165,19 @@ export default class AerialPhoto {
 			}
 		}
 
+		return positions;
+	}
+
+	private async load(originX: number, originY: number): Promise<void> {
+		this.loading++;
+		await this.loadField(originX, originY);
+		this.loading--;
+	}
+
+	private async loadField(originX: number, originY: number): Promise<void> {
+		this.failed = 0;
+		const needed: Set<string> = new Set();
+		const positions = this.getPositions(originX, originY);
 		const half = (this.count - 1) / 2;
 		positions.sort((a, b) =>
 			Math.hypot(a[0] - originX - half, a[1] - originY - half) - Math.hypot(b[0] - originX - half, b[1] - originY - half)
@@ -138,9 +189,24 @@ export default class AerialPhoto {
 			const key = `${x},${y}`;
 			needed.add(key);
 
-			if (this.cells.get(this.getCell(x, y)) !== key && !this.waiting.has(key)) {
+			if (this.isMissing(x, y) && this.isInPicture(x, y)) {
 				queue.push([x, y, key]);
 			}
+		}
+
+		if (InPictureOnly && this.zoom === BaseZoom) {
+			await Promise.all(positions.map(async ([x, y]) => {
+				const coarse = `${x},${y}~`;
+
+				if (this.isMissing(x, y) && !this.waiting.has(coarse) && this.cells.get(this.getCell(x, y)) !== coarse) {
+					const blob = await this.fetchParent(x >> 2, y >> 2, 2).catch((): Blob => null);
+
+					if (blob) {
+						const part = TilePixels / 4;
+						this.waiting.set(coarse, AerialPhoto.getPixels(await createImageBitmap(blob), (x & 3) * part, (y & 3) * part, part));
+					}
+				}
+			}));
 		}
 
 		// A few at a time, the center first. Stops when the camera has already moved on to another place
@@ -188,7 +254,7 @@ export default class AerialPhoto {
 			const [x, y] = key.split(',').map(Number);
 			const old = this.cells.get(this.getCell(x, y));
 
-			return this.isReady && old !== undefined && old !== key && this.isInDrawnSquare(old);
+			return this.isReady && old !== undefined && old !== key && old !== `${key}~` && this.isInDrawnSquare(old);
 		};
 		const keys = [...needed];
 		const perFrame = this.isReady ? TilesPerFrame : TilesPerFrame * 5;
@@ -197,9 +263,10 @@ export default class AerialPhoto {
 		for (const key of [...keys.filter(key => !replaces(key)), ...keys.filter(replaces)]) {
 			const [x, y] = key.split(',').map(Number);
 			const cell = this.getCell(x, y);
-			const image = this.waiting.get(key);
+			const sharp = this.waiting.get(key);
+			const image = sharp ?? this.waiting.get(`${key}~`);
 
-			if (!image && this.cells.get(cell) === key) {
+			if (!sharp && (this.cells.get(cell) === key || this.cells.get(cell) === `${key}~` || (!image && !this.cells.has(cell)))) {
 				continue;
 			}
 
@@ -213,8 +280,9 @@ export default class AerialPhoto {
 			);
 
 			if (image) {
-				this.cells.set(cell, key);
+				this.cells.set(cell, sharp ? key : `${key}~`);
 				this.waiting.delete(key);
+				this.waiting.delete(`${key}~`);
 			} else {
 				this.cells.delete(cell);
 			}
@@ -231,7 +299,7 @@ export default class AerialPhoto {
 		this.texture.generateMipmaps();
 
 		for (const key of this.waiting.keys()) {
-			if (!needed.has(key)) {
+			if (!needed.has(key.replace('~', ''))) {
 				this.waiting.delete(key);
 			}
 		}
@@ -254,6 +322,10 @@ export default class AerialPhoto {
 
 		for (const photo of AerialPhoto.all) {
 			for (const [cell, key] of [...photo.cells]) {
+				if (key.endsWith('~')) {
+					continue;
+				}
+
 				const [x, y] = key.split(',').map(Number);
 				const pixels = new Uint8ClampedArray(TilePixels * TilePixels * 4);
 				const framebuffer = gl.createFramebuffer();
@@ -294,7 +366,7 @@ export default class AerialPhoto {
 	}
 
 	private isInDrawnSquare(key: string): boolean {
-		const [x, y] = key.split(',').map(Number);
+		const [x, y] = key.replace('~', '').split(',').map(Number);
 
 		return x >= this.drawnX && x < this.drawnX + this.count && y >= this.drawnY && y < this.drawnY + this.count;
 	}
@@ -386,7 +458,7 @@ export default class AerialPhoto {
 
 		// Only right around the target (8 x 8 of the middle level, 6 x 6 of the sharpest): the rest comes if the player really
 		// looks there
-		for (const [photo, count] of AerialPhoto.all.slice(0, 2).reverse().map((p, i): [AerialPhoto, number] => [p, Math.min(i ? 6 : 8, p.count)])) {
+		for (const [photo, count] of AerialPhoto.all.slice(0, 2).reverse().map((p, i): [AerialPhoto, number] => [p, Math.min(InPictureOnly ? 4 : i ? 6 : 8, p.count)])) {
 			const center = MathUtils.meters2tile(x, z, photo.zoom);
 			const left = Math.round(center.x - count / 2);
 			const top = Math.round(center.y - count / 2);
@@ -405,11 +477,11 @@ export default class AerialPhoto {
 	}
 
 	// The same photo is often wanted for four tiles at once
-	private fetchParent(x: number, y: number): Promise<Blob> {
-		const key = `${x},${y}`;
+	private fetchParent(x: number, y: number, up: number = 1): Promise<Blob> {
+		const key = up === 1 ? `${x},${y}` : `${x},${y}/${up}`;
 
 		if (!this.parents.has(key)) {
-			const request = AerialPhoto.fetchPhoto(x, y, this.zoom - 1);
+			const request = AerialPhoto.fetchPhoto(x, y, this.zoom - up);
 			request.catch(() => this.parents.delete(key));
 			this.parents.set(key, request);
 		}

@@ -45,7 +45,9 @@ import {AircraftPartTextures} from "~/app/render/textures/createAircraftTexture"
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import isLight from "~/app/Light";
 
-const SharpPhotoWidth = 1400; // meters of ground across the picture
+// Meters of ground across the picture. The sensor shows about 450 dots across a wide picture and 1000 across a narrow one, so
+// a sharper photo than that is never seen
+const PhotoWidths = SharpestZoom === 19 ? [900, 1800] : [1400, Infinity];
 
 export default class GBufferPass extends Pass<{
 	GBufferRenderPass: {
@@ -129,7 +131,7 @@ export default class GBufferPass extends Pass<{
 		this.fullScreenTriangle = new FullScreenTriangle(this.renderer);
 
 		this.createMaterials();
-		this.photos = (DroneMode ? [[SharpestZoom, 10], [SharpestZoom - 2, 14], [14, 8]] : [[18, 14], [16, 14], [13, 14]])
+		this.photos = (DroneMode ? (SharpestZoom === 19 ? [[19, 10], [17, 10], [15, 14]] : [[18, 10], [16, 14], [14, 8]]) : [[18, 14], [16, 14], [13, 14]])
 			.map(([zoom, tiles]) => new AerialPhoto(this.renderer, zoom, AerialPhotoEnabled ? tiles : 1));
 		this.hiddenGround = new HiddenGround(this.renderer);
 	}
@@ -299,8 +301,8 @@ export default class GBufferPass extends Pass<{
 			const center = DroneState.lookAt;
 
 			// From far the sharpest photo looks the same as the next one, so it is not asked for (the monthly quota)
-			this.photos[0].isWanted = !DroneState.photoHeld && DroneState.pictureWidth < SharpPhotoWidth;
-			this.photos[1].isWanted = !DroneState.photoHeld;
+			this.photos[0].isWanted = !DroneState.photoHeld && DroneState.pictureWidth < PhotoWidths[0];
+			this.photos[1].isWanted = !DroneState.photoHeld && DroneState.pictureWidth < PhotoWidths[1];
 
 			if (center) {
 				this.hiddenGround.update(center.x, center.z);

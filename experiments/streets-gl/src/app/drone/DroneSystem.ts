@@ -114,7 +114,23 @@ export default class DroneSystem extends System {
 
 		const widthFactor = 2 * Math.tan(fov / 2) * camera.aspect;
 		DroneState.pictureWidth = height / Math.max(-direction.y, 0.05) * widthFactor;
+		DroneState.footprint = this.getFootprint(x, z, height * this.scale, heading, pitch, fov, camera.aspect);
 		DroneState.lookAt = {x: x + direction.x * distance, z: z + direction.z * distance};
+	}
+
+	private getFootprint(x: number, z: number, height: number, heading: number, pitch: number, fov: number, aspect: number): [number, number][] {
+		const ahead = MathUtils.polarToCartesian(heading, pitch);
+		const right = MathUtils.polarToCartesian(heading + Math.PI / 2, 0);
+		const above = MathUtils.polarToCartesian(heading, pitch + Math.PI / 2);
+		const up = Math.tan(fov / 2) * 1.12;
+		const aside = up * aspect;
+
+		return [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]): [number, number] => {
+			const ray = ['x', 'y', 'z'].map((k) => (ahead as any)[k] + (right as any)[k] * a * aside + (above as any)[k] * b * up);
+			const far = height / Math.max(-ray[1], 0.15);
+
+			return [x + ray[0] * far, z + ray[2] * far];
+		});
 	}
 
 	// One shadow map, stretched over the ground that is in the picture

@@ -78,5 +78,7 @@ export const DroneState = {
 	// The ground point in the center of the picture
 	lookAt: null as {x: number; z: number},
 	// How many meters of ground fit in the width of the picture, at its center
-	pictureWidth: 1000
+	pictureWidth: 1000,
+	// The ground that is in the picture, four corners in the meters of the map, a little wider than the picture
+	footprint: <[number, number][]>null
 };

@@ -29,13 +29,13 @@ const Keyless = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imag
 const Keyed = 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile';
 const keyedNow = (): boolean => !!key && (window.parent as any).esriKeyed?.() === true;
 
-// A photo that is still in the browser is used again without asking, however old. Esri does not count those
 // The newest photo: only the squares that are in the picture are asked for. The rest of the coarsest field shows a photo of two
 // levels up, a square of it for 16, so that a fast turn never shows bare ground
 const InPictureOnly = SharpestZoom === 19;
 const BaseZoom = 15;
 const LookAgain = 120; // ms
 const Around = 120; // meters. Roofs lean into the picture from outside of it
+// A photo that is still in the browser is used again without asking, however old. Esri does not count those
 const FromCache: RequestInit = {cache: 'force-cache'};
 
 function getTileURL(x: number, y: number, zoom: number): string {
@@ -62,6 +62,7 @@ export default class AerialPhoto {
 	private readonly cells: Map<number, string> = new Map(); // which tile is in each place of the texture
 	private readonly waiting: Map<string, Uint8Array> = new Map(); // loaded, not in the texture yet
 	private readonly parents: Map<string, Promise<Blob>> = new Map(); // photos of one level up, where there is nothing sharper
+	private readonly resting: Map<string, number> = new Map(); // squares that did not come, and when to ask for them again
 	private loading: number = 0;
 	private lookedAt: number = 0;
 	private failed: number = 0; // photos that the network lost
@@ -124,6 +125,7 @@ export default class AerialPhoto {
 		if (this.originX !== null && Math.hypot(center.x - this.originX - this.count / 2, center.y - this.originY - this.count / 2) > this.count) {
 			this.isReady = false;
 			this.parents.clear();
+			this.resting.clear();
 		}
 
 		this.originX = Math.round(center.x - this.count / 2);
@@ -132,7 +134,9 @@ export default class AerialPhoto {
 	}
 
 	private isMissing(x: number, y: number): boolean {
-		return this.cells.get(this.getCell(x, y)) !== `${x},${y}` && !this.waiting.has(`${x},${y}`);
+		const key = `${x},${y}`;
+
+		return this.cells.get(this.getCell(x, y)) !== key && !this.waiting.has(key) && !(this.resting.get(key) > performance.now());
 	}
 
 	// Does the square touch the ground that is in the picture (two convex shapes: no line passes between them)
@@ -170,8 +174,12 @@ export default class AerialPhoto {
 
 	private async load(originX: number, originY: number): Promise<void> {
 		this.loading++;
-		await this.loadField(originX, originY);
-		this.loading--;
+
+		try {
+			await this.loadField(originX, originY);
+		} finally {
+			this.loading--;
+		}
 	}
 
 	private async loadField(originX: number, originY: number): Promise<void> {
@@ -231,7 +239,8 @@ export default class AerialPhoto {
 		await loadUntil(0);
 		await this.show(originX, originY, needed);
 
-		if (this.failed > 0 && isCurrent()) {
+		// Where the picture is looked at again and again (update), the squares that failed come back by themselves
+		if (this.failed > 0 && isCurrent() && !InPictureOnly) {
 			await new Promise(resolve => setTimeout(resolve, RetryAfter));
 
 			if (isCurrent()) {
@@ -499,6 +508,7 @@ export default class AerialPhoto {
 				const parent = await this.fetchParent(x >> 1, y >> 1);
 
 				if (!parent) {
+					this.resting.set(key, Infinity); // no photo of this place at all
 					return;
 				}
 
@@ -510,6 +520,7 @@ export default class AerialPhoto {
 			this.waiting.set(key, AerialPhoto.getPixels(await createImageBitmap(blob), 0, 0, TilePixels));
 		} catch (error) {
 			this.failed++;
+			this.resting.set(key, performance.now() + RetryAfter - 100);
 			DroneState.photoFailing = true;
 		}
 	}

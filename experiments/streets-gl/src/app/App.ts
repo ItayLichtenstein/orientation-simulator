@@ -18,6 +18,7 @@ import SettingsSystem from "~/app/systems/SettingsSystem";
 import SlippyMapSystem from "~/app/systems/SlippyMapSystem";
 import DroneSystem from "~/app/drone/DroneSystem";
 import {DroneMode, DroneState} from "~/app/drone/Drone";
+import EsriElevationFetcher from "~/app/terrain/EsriElevationFetcher";
 
 class App {
 	private loop = (deltaTime: number): void => this.update(deltaTime);
@@ -25,6 +26,10 @@ class App {
 	private systemManager: SystemManager;
 
 	public constructor() {
+		if (DroneMode) {
+			(window as any).droneHeight = (lat: number, lon: number): Promise<number> => EsriElevationFetcher.getHeight(lat, lon);
+		}
+
 		this.init();
 	}
 

@@ -7,11 +7,13 @@ import { setupReport } from './report.js';
 import { openStart } from './start.js';
 import { today } from './daily-progress.js';
 import { setupAccount } from './account.js';
+import { openWorldEarly } from './world.js';
 
 // The same files from two servers. The hash makes sure that nobody changed them on the way
 const CDNS = ['https://cdn.jsdelivr.net/npm/', 'https://unpkg.com/'];
+const CESIUM = 'cesium@1.148.1/Build/Cesium/Cesium.js';
 const HASHES = {
-  'cesium@1.148.1/Build/Cesium/Cesium.js': 'NjnfFmgGsZtIySUfjWCAj8vyIDsmBcVTfQir26MMRe9pYb7nAJQbnclZdJ0QaMSp',
+  [CESIUM]: 'NjnfFmgGsZtIySUfjWCAj8vyIDsmBcVTfQir26MMRe9pYb7nAJQbnclZdJ0QaMSp',
   'leaflet@1.9.4/dist/leaflet.js': 'cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH',
   'leaflet@1.9.4/dist/leaflet.css': 'sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H',
 };
@@ -94,11 +96,15 @@ async function run() {
       reload, ['להמשיך בכל זאת', () => { location.search = '?slow'; }], report);
     return;
   }
-  openStart($('start'), { startMode: $('startMode'), play: qs.has('play') });
+  const { areas, area } = openStart($('start'), { startMode: $('startMode'), play: qs.has('play') });
+  // The 3D world starts now, before the code of the game is here: main.js finds it already on its way
+  if (!qs.has('cam')) openWorldEarly($('cesium'), (areas[qs.get('t') ?? area] ?? areas[0])?.world);
   try {
-    load('cesium@1.148.1/Build/Cesium/Widgets/widgets.css').catch(() => {});
-    await Promise.all(Object.keys(HASHES).map(load));
-    await import('./main.js');
+    // Cesium is large and only the other camera sources need it: main.js asks for it when one is chosen
+    let cesium = null;
+    globalThis.loadCesium = () => (cesium ??= Promise.all([load('cesium@1.148.1/Build/Cesium/Widgets/widgets.css').catch(() => {}), load(CESIUM)]).catch((e) => { cesium = null; throw e; }));
+    globalThis.simulatorLibraries = Promise.all(Object.keys(HASHES).filter((f) => f !== CESIUM).map(load));
+    await Promise.all([globalThis.simulatorLibraries, import('./main.js')]);
   } catch (error) {
     console.error(error);
     trackError(`load: ${error?.message ?? error}`);

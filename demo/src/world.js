@@ -1,6 +1,8 @@
 // The 3D world (our copy of Streets GL) as a camera source. It runs in a frame inside the camera pane, gets the camera
 // every frame, and answers one question: what is under the crosshair. Served by tools/serve-world.js.
 
+import './esri.js'; // the engine reads the photo key from this page when it starts
+
 // On the site the folder is named after the map data in it (tools/build-site.mjs). The browser keeps the data for a day, and
 // this way old data never meets a newer list of houses
 export const WORLD = import.meta.env.VITE_WORLD || '/world';
@@ -10,6 +12,34 @@ const NO_PHOTO = new URLSearchParams(location.search).has('nophoto');
 const TEX_FIX = new URLSearchParams(location.search).get('texfix') === '0' ? '&texfix=0' : '';
 const LEAST_WIDTH = 360; // a small window keeps enough dots to know a house
 const FADE = 14; // frames
+// photolater: the sharp photo waits for startPhoto() (the player starts), so a visitor who only looks costs little of
+// the monthly quota. nophoto: tests, no photo at all
+const address = (world) => `${WORLD}/?embed=1&roofs=1&set=${world.set}&photo=${world.photo}&photolater=1${NO_PHOTO ? '&nophoto=1' : ''}${TEX_FIX}`;
+// A frame with the engine in it, and what went wrong in it (the engine starts after the page has loaded, so a failure to start is heard here)
+function openFrame(container, url) {
+  try { sessionStorage.removeItem('world-pixel-scale'); } catch { /* private window */ }
+  const frame = document.createElement('iframe'), heard = { broken: null, noWebgl: '' };
+  frame.className = 'world';
+  frame.tabIndex = -1;
+  frame.src = url;
+  frame.addEventListener('load', () => {
+    const inside = frame.contentWindow;
+    if (!inside) return;
+    // The engine has a fallback of its own, only down and also in the middle of a zoom. It rests while its page is hidden,
+    // so it is told so: quality.js decides alone. Nothing else in the engine asks this
+    Object.defineProperty(inside.document, 'hidden', { value: true, configurable: true });
+    const keep = (e) => { if (!inside.droneWorld) heard.broken ??= [e.reason?.message ?? e.message, e.reason?.stack].filter(Boolean).join(' ').replace(/https?:\/\/[^\s)]*\//g, '').slice(0, 300); };
+    inside.addEventListener('unhandledrejection', keep);
+    inside.addEventListener('error', keep);
+    inside.document.getElementById('canvas')?.addEventListener('webglcontextcreationerror', (e) => console.error('[camera] no WebGL:', heard.noWebgl = e.statusMessage));
+  });
+  container.append(frame);
+  return { url, frame, heard };
+}
+// boot.js opens the world before the code of the game has arrived. The frame must stay where it is: moved, it would load again
+let early = null;
+export function openWorldEarly(container, world) { if (world) early = openFrame(container, address(world)); }
+
 export function createWorld(container) {
   let frame = null;
   let loaded = null; // which data the frame holds
@@ -21,10 +51,9 @@ export function createWorld(container) {
   credit.textContent = '© OpenStreetMap · Esri, Maxar · Streets GL';
 
   const api = () => frame?.contentWindow?.droneWorld ?? null;
-  let noWebgl = '';
   let area = null;
   let areaSent = null;
-  let broken = null; // why the engine did not start
+  let heard = { broken: null, noWebgl: '' }; // why the engine did not start
   let target = null; // red dot after declaring: {lat, lon, h}
   let view = null; // the last one that was sent
   let photoOn = false, photoSent = null;
@@ -35,34 +64,16 @@ export function createWorld(container) {
     // world: {set, photo} from areas.json
     show(world, lat, lon) {
       harsh = world.harsh ?? 0;
-      // photolater: the sharp photo waits for startPhoto() (the player starts), so a visitor who only looks costs little of
-      // the monthly quota. nophoto: tests, no photo at all
-      const url = `${WORLD}/?embed=1&roofs=1&set=${world.set}&photo=${world.photo}&photolater=1${NO_PHOTO ? '&nophoto=1' : ''}${TEX_FIX}`;
+      const url = address(world);
       if (loaded !== url) { frame?.remove(); this.start(url); }
       area = [lat, lon];
     },
     start(url) {
-      broken = null;
       sized = 1;
-      try { sessionStorage.removeItem('world-pixel-scale'); } catch { /* private window */ }
-      frame = document.createElement('iframe');
-      frame.className = 'world';
-      frame.tabIndex = -1;
-      frame.src = url;
-      // The engine starts after the page has loaded, so a failure to start is heard here
-      const mine = frame;
-      frame.addEventListener('load', () => {
-        if (frame !== mine) return;
-        const inside = frame.contentWindow;
-        // The engine has a fallback of its own, only down and also in the middle of a zoom. It rests while its page is hidden,
-        // so it is told so: quality.js decides alone. Nothing else in the engine asks this
-        Object.defineProperty(inside.document, 'hidden', { value: true, configurable: true });
-        const keep = (e) => { if (frame === mine && !api()) broken ??= [e.reason?.message ?? e.message, e.reason?.stack].filter(Boolean).join(' ').replace(/https?:\/\/[^\s)]*\//g, '').slice(0, 300); };
-        inside.addEventListener('unhandledrejection', keep);
-        inside.addEventListener('error', keep);
-        inside.document.getElementById('canvas')?.addEventListener('webglcontextcreationerror', (e) => console.error('[camera] no WebGL:', noWebgl = e.statusMessage));
-      });
-      container.append(frame, marker, credit);
+      if (early?.url !== url) { early?.frame.remove(); early = null; }
+      ({ frame, heard } = early ?? openFrame(container, url));
+      early = null;
+      container.append(marker, credit);
       loaded = url;
       areaSent = null;
     },
@@ -102,13 +113,22 @@ export function createWorld(container) {
     // Starts the engine again from nothing. The browser may take the graphics card away from it when memory runs out
     reload() {
       const url = loaded;
-      loaded = broken = null;
+      loaded = null;
       frame?.remove();
       frame = null; // the old one may still report errors
       setTimeout(() => { if (!loaded) { this.start(`${url}&again=1`); loaded = url; } }, 1500); // gives the browser time to let go of the first one
     },
-    problem: () => (broken && !api() ? 'crash' : api()?.getProblem() ?? null),
-    why: () => [noWebgl, broken].filter(Boolean).join(' / '),
+    // Metres above the sea. The engine can tell it before it has a picture, as soon as its code is here
+    async groundHeight(lat, lon) {
+      for (let i = 0; i < 400; i++) {
+        const ask = frame?.contentWindow?.droneHeight;
+        if (ask) return ask(lat, lon);
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      return null;
+    },
+    problem: () => (heard.broken && !api() ? 'crash' : api()?.getProblem() ?? null),
+    why: () => [heard.noWebgl, heard.broken].filter(Boolean).join(' / '),
     photoDenied: () => api()?.isPhotoDenied() ?? false,
     photoFailing: () => api()?.isPhotoFailing() ?? false,
     device: () => api()?.getDevice() ?? '',

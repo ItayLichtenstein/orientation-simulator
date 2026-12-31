@@ -30,10 +30,12 @@ export function createPhone(dialog, { declare, pointTo }) {
   function lost(text) { drop(); qr.hidden = true; say(text); again.hidden = false; }
 
   // A link to offer: the direct way's offer, left on our server for a code. It takes a second or two (gathering the
-  // routes), so it begins as soon as a phone button is pressed, before the click is complete. Not when the button only has
-  // the focus or the mouse passes over it: the offer before the first game gives it the focus by itself. Nothing listens
+  // routes), so it begins when the mouse rests on a phone button, or when it is pressed, before the click is complete. Not
+  // when the button only has the focus (the offer before the first game gives it by itself), when a window opens under a
+  // mouse that does not move, or when the mouse only passes over it. Nothing listens
   // on it until the window opens; one not used within two minutes is thrown away
   const PREPARED_MS = 2 * 60 * 1000;
+  const REST_MS = 80;
   let ready = null;
   async function make() {
     const made = new RTCPeerConnection(ICE);
@@ -54,7 +56,13 @@ export function createPhone(dialog, { declare, pointTo }) {
     mine.catch(() => { if (ready === mine) ready = null; });
     setTimeout(() => { if (ready !== mine) return; ready = null; mine.then((m) => m.peer.close(), () => {}); }, PREPARED_MS);
   }
-  document.addEventListener('pointerdown', (e) => { if (e.target.closest?.('[data-dialog="phone"], #phoneOffer button[value="phone"]')) prepare(); }, { capture: true, passive: true });
+const phoneButton = (e) => e.target.closest?.('[data-dialog="phone"], #phoneOffer button[value="phone"]');
+  document.addEventListener('pointerdown', (e) => { if (phoneButton(e)) prepare(); }, { capture: true, passive: true });
+  let resting = 0;
+  document.addEventListener('pointermove', (e) => {
+    const button = e.pointerType === 'mouse' && !ready && phoneButton(e);
+    if (button && !resting) resting = setTimeout(() => { resting = 0; if (button.matches(':hover')) prepare(); }, REST_MS);
+  }, { capture: true, passive: true });
 
   async function invite() {
     drop();

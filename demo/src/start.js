@@ -48,10 +48,12 @@ function askPhone(go) {
 // In two steps. openStart runs with the first code on the page (boot.js) and shows the card as it stays: what this visitor
 // chose, its height and its place. createStart runs when the simulator has arrived, a second or more later, and connects
 // the same card to it. Until openStart is done the card is hidden (style.css), so its raw HTML is never seen
+// Names and worlds of the areas, without their houses (vite.config.js): enough to know which one opens first
+const AREA_LIST = __AREA_LIST__;
 let connect;
 export const createStart = (simulator) => connect(simulator);
 export function openStart(root, { startMode, play }) {
-  let areas, preset, look, onPlay, onRetry, dailyOver; // from createStart
+  let areas = AREA_LIST, preset, look, onPlay, onRetry, dailyOver; // from createStart
   const $ = (selector) => root.querySelector(selector);
   let view = play ? 'game' : 'choose'; // choose -> loading -> game, and in training game -> switching -> game
   const cover = document.getElementById('areaLoading');
@@ -61,7 +63,7 @@ export function openStart(root, { startMode, play }) {
 
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* first visit */ }
-  let ready;
+  let ready = areas.map((a, i) => ({ ...a, i })).filter((a) => a.world);
   const regionOf = (i) => areas[i] && REGIONS.find((r) => areas[i].name.startsWith(r.starts) || areas[i].region === r.region);
   // Plane or drone: a hidden checkbox keeps it, and main.js draws its two buttons, here and in the settings
   const drone = document.getElementById('droneOn');
@@ -76,7 +78,8 @@ export function openStart(root, { startMode, play }) {
   const fitting = () => ready.filter((a) => regionOf(a.i) === region && (!region.within
     || (a.name.startsWith(place.value) && (a.world.photo === 'now') === (time.value === 'now'))));
   const next = (last) => (fitting().find((a) => a.i > last) ?? fitting()[0]).i;
-  let area;
+  if (!REGIONS.some((r) => r.id === saved.region)) region = regionOf(saved.area) ?? region;
+  let area = next(saved.area ?? -1);
   let level = saved.level === 'pro' ? 'pro' : 'regular';
   // The page always opens on competitive: on the game played last there, or on today's challenge while it is open
   const returning = Object.keys(saved).length > 0;
@@ -134,7 +137,7 @@ export function openStart(root, { startMode, play }) {
     root.dataset.view = view;
     root.hidden = view === 'game' || view === 'switching';
     cover.hidden = view !== 'switching';
-    if (areas) cover.querySelector('.name').textContent = areas[area].name;
+    cover.querySelector('.name').textContent = areas[area].name;
     for (const b of picker.querySelectorAll('[data-region]')) mark(b, b.dataset.region === region.id);
     for (const z of picker.querySelectorAll('[data-zone]')) z.classList.toggle('active', z.dataset.zone === region.id);
     within.hidden = !region.within;
@@ -165,7 +168,7 @@ export function openStart(root, { startMode, play }) {
   }
   const mark = (button, on) => { button.classList.toggle('active', on); button.setAttribute('aria-pressed', on); };
   const restart = () => { shown = 0; since = performance.now(); };
-  const save = () => areas && localStorage.setItem(STORE, JSON.stringify({
+  const save = () => look && localStorage.setItem(STORE, JSON.stringify({
     region: region.id, area, kind, place: place.value, time: time.value, mode: look.mode, start: startMode.value, level,
     northOn: document.getElementById('northOn').checked, footprintOn: document.getElementById('footprintOn').checked,
     droneOn: drone.checked,
@@ -204,9 +207,7 @@ export function openStart(root, { startMode, play }) {
   connect = (simulator) => {
     ({ areas, preset, look, onPlay, onRetry, dailyOver } = simulator);
     ready = areas.map((a, i) => ({ ...a, i })).filter((a) => a.world);
-    if (!REGIONS.some((r) => r.id === saved.region)) region = regionOf(saved.area) ?? region;
-    area = next(saved.area ?? -1);
-
+    area = next(saved.area ?? -1); // again: the city or the year may have been changed meanwhile
     // Loads the area now, behind this page. False = it is the one already loaded
     function load(i) {
       if (area === i) { draw(); return false; }
@@ -325,4 +326,5 @@ export function openStart(root, { startMode, play }) {
       },
     };
   };
+  return { areas, area };
 }

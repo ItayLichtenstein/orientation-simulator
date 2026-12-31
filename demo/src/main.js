@@ -1,5 +1,7 @@
 // סימולטור הזדהות – דמו
 // חצי אחד: מפה דו־ממדית (Leaflet) עם המטרה. חצי שני: "חוזי" תלת־ממדי (CesiumJS) מכלי טיס רחוק.
+import './libraries.js';
+import { Earth } from './earth.js';
 import { houseAt, inBuilding } from './houses.js';
 import AREAS from './areas.json'; // buildings per area: footprint polygon + roof target point (Microsoft Building Footprints, ODbL); rebuilt by tools/build_areas.py
 import { createEffectStage } from './effects.js';
@@ -24,7 +26,7 @@ import { saveResult, serverNow } from './account.js';
 import { createZoomLink } from './zoom-link.js';
 import { esriPhoto, esriKeyed, useEsriKey, onEsriKey } from './esri.js';
 
-const Cesium = window.Cesium;
+let Cesium = Earth; // the real one only when another camera source is chosen (startCesium)
 const L = window.L;
 const $ = (id) => document.getElementById(id);
 const DEG = Math.PI / 180;
@@ -32,8 +34,6 @@ const DEG = Math.PI / 180;
 // ---------- מפתחות (מגיעים מהקובץ demo/.env, Vite מכניס אותם בזמן הרצה) ----------
 const GOOGLE_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY || '').trim();
 const ION_TOKEN = (import.meta.env.VITE_CESIUM_ION_TOKEN || '').trim();
-if (ION_TOKEN) Cesium.Ion.defaultAccessToken = ION_TOKEN;
-if (GOOGLE_KEY) Cesium.GoogleMaps.defaultApiKey = GOOGLE_KEY;
 
 // ---------- מקורות לחוזי ----------
 const CAM_SOURCES = [
@@ -87,10 +87,16 @@ const phone = createPhone($('phone'), { declare: () => mainAction(), pointTo: ()
 
 // ============================== CESIUM ==============================
 // Cesium draws only the sources that are not our own world. It takes a second share of the graphics card, so it starts
-// only when one of them is chosen. Its mathematics and ground heights work without it
+// only when one of them is chosen, and is not even downloaded before (it was a fifth of the first visit). For our own world
+// earth.js does the same mathematics, and the engine tells the height of the ground
 let viewer = null, scene = null, camera = null;
-function startCesium() {
+async function startCesium() {
   if (viewer) return;
+  await globalThis.loadCesium();
+  if (viewer) return;
+  Cesium = window.Cesium;
+  if (ION_TOKEN) Cesium.Ion.defaultAccessToken = ION_TOKEN;
+  if (GOOGLE_KEY) Cesium.GoogleMaps.defaultApiKey = GOOGLE_KEY;
   viewer = new Cesium.Viewer('cesium', {
     baseLayer: false,
     baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false,
@@ -138,14 +144,12 @@ function getTerrain() {
 const HEIGHT_WAIT_MS = 8000;
 let lastHeight = 0; // of the previous target: a better guess than sea level when the server does not answer
 async function groundHeight(lat, lon) {
-  const c = [Cesium.Cartographic.fromDegrees(lon, lat)];
   const ask = async () => {
+    if (inWorld()) return world.groundHeight(lat, lon);
+    const c = [Cesium.Cartographic.fromDegrees(lon, lat)];
     const tp = await getTerrain();
     try {
-      // The most detailed height is found level by level, some 17 requests one after another (1-3 s, and the world waits
-      // for it). One request at level 15 is less than a metre away from it, too little to see from the air
-      if (inWorld()) await Cesium.sampleTerrain(tp, 15, c).catch(() => {});
-      if (!Number.isFinite(c[0].height) || c[0].height === 0) await Cesium.sampleTerrainMostDetailed(tp, c);
+      await Cesium.sampleTerrainMostDetailed(tp, c);
     } catch {
       try { await Cesium.sampleTerrain(tp, 12, c); } catch { /* שטוח */ }
     }
@@ -162,7 +166,13 @@ async function applyCamSource(id) {
   setStatus('טוען מקור…');
   if (state.tileset) { scene.primitives.remove(state.tileset); state.tileset = null; }
   if (id !== 'esri3d') dropBuildings3D();
-  if (id !== 'world') startCesium();
+  if (id !== 'world') try { await startCesium(); } catch (e) {
+    console.error(e);
+    setStatus('לא הצלחתי לטעון את המקור. בדקו את החיבור לאינטרנט');
+    $('camSource').value = state.camSource = 'world';
+    return;
+  }
+  if (state.camSource !== id) return; // another one was chosen meanwhile
   viewer?.imageryLayers.removeAll();
   if (viewer) viewer.useDefaultRenderLoop = id !== 'world';
   if (id === 'world') { setStatus(''); return; } // shown by newScenario, when the target is known
